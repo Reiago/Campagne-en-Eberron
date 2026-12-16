@@ -2,20 +2,24 @@
 
 Usage :
     python outils/bd_convertir.py "bd-comics/01-La Marque Noire.pdf" 01-la-marque-noire
+    python outils/bd_convertir.py "bd-comics/01-La Marque Noire.pdf" 01-la-marque-noire --couverture "bd-comics/couverture.jpeg"
+
+Avec --couverture, l'image fournie devient la première page (p01), avant les planches du PDF.
 
 Produit dans bd/<slug>/ :
     p01.webp ... pNN.webp  (1080 px de large, qualité 82)
-    couverture.webp        (vignette 360 px de large, pour l'accueil)
+    couverture.webp        (vignette 360 px de large de la première page, pour l'accueil)
     <slug>.pdf             (PDF compressé reconstruit à partir des pages, pour le téléchargement)
 
-Ensuite, ajouter (ou mettre à jour) l'album dans bd/albums.js avec le nombre de pages affiché.
+Ensuite, ajouter (ou mettre à jour) l'album dans bd/albums.js avec les valeurs affichées.
 
 Dépendances : pymupdf, Pillow.
 """
 
+import argparse
+import glob
 import io
 import os
-import sys
 
 import pymupdf
 from PIL import Image
@@ -45,43 +49,60 @@ def redimensionner(image, largeur):
 
 
 def main():
-    if len(sys.argv) != 3:
-        print(__doc__)
-        sys.exit(1)
+    parser = argparse.ArgumentParser(description="Convertit un PDF de BD pour le lecteur bd.html.")
+    parser.add_argument("source", help="PDF de la BD")
+    parser.add_argument("slug", help="nom du dossier dans bd/ (ex. 01-la-marque-noire)")
+    parser.add_argument("--couverture", help="image à placer en première page")
+    args = parser.parse_args()
 
-    source, slug = sys.argv[1], sys.argv[2]
     racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    sortie = os.path.join(racine, "bd", slug)
+    sortie = os.path.join(racine, "bd", args.slug)
     os.makedirs(sortie, exist_ok=True)
+    for ancienne in glob.glob(os.path.join(sortie, "p*.webp")):
+        os.remove(ancienne)
 
-    doc = pymupdf.open(source)
+    doc = pymupdf.open(args.source)
+    largeur_pdf = doc[0].rect.width
+
+    # (fonction qui charge l'image, largeur de la page dans le PDF)
+    pages = []
+    if args.couverture:
+        pages.append(lambda: Image.open(args.couverture).convert("RGB"))
+    pages += [lambda i=i: rendre_page(doc, i) for i in range(doc.page_count)]
+
     pdf = pymupdf.open()
     total = 0
+    tailles = []
 
-    for i in range(doc.page_count):
-        image = redimensionner(rendre_page(doc, i), LARGEUR)
-        chemin = os.path.join(sortie, f"p{i + 1:02d}.webp")
+    for numero, charger in enumerate(pages, start=1):
+        image = redimensionner(charger(), LARGEUR)
+        chemin = os.path.join(sortie, f"p{numero:02d}.webp")
         image.save(chemin, "WEBP", quality=QUALITE, method=6)
         total += os.path.getsize(chemin)
 
-        if i == 0:
+        tailles.append(image.size)
+        if numero == 1:
             redimensionner(image, LARGEUR_COUVERTURE).save(
                 os.path.join(sortie, "couverture.webp"), "WEBP", quality=80, method=6
             )
 
-        # Page du PDF compressé : JPEG, même format que la page d'origine
+        # Page du PDF compressé : JPEG, même largeur que les pages d'origine, hauteur selon l'image
         tampon = io.BytesIO()
         image.save(tampon, "JPEG", quality=80, optimize=True)
-        rect = doc[i].rect
-        page = pdf.new_page(width=rect.width, height=rect.height)
+        page = pdf.new_page(width=largeur_pdf, height=largeur_pdf * image.height / image.width)
         page.insert_image(page.rect, stream=tampon.getvalue())
 
-    chemin_pdf = os.path.join(sortie, f"{slug}.pdf")
+    chemin_pdf = os.path.join(sortie, f"{args.slug}.pdf")
     pdf.save(chemin_pdf, garbage=4, deflate=True)
 
-    print(f"{doc.page_count} pages -> {sortie}")
+    print(f"{len(pages)} pages -> {sortie}")
     print(f"  WebP : {total / 1e6:.1f} Mo")
     print(f"  PDF  : {os.path.getsize(chemin_pdf) / 1e6:.1f} Mo")
+    print(f"Dans bd/albums.js : pages: {len(pages)}", end="")
+    if len(tailles) > 1 and tailles[0] != tailles[1]:
+        # Couverture d'un autre format que les planches : le lecteur doit le savoir
+        print(f", couverture: {{ largeur: {tailles[0][0]}, hauteur: {tailles[0][1]} }}", end="")
+    print()
 
 
 if __name__ == "__main__":

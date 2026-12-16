@@ -36,6 +36,12 @@
   function ecrire(cle, val) { try { localStorage.setItem(cle, val); } catch (e) {} }
   function src(p) { return dossier + "p" + String(p).padStart(2, "0") + ".webp"; }
   function borner(p) { return Math.min(n, Math.max(1, p)); }
+  function libelle(p) { return "Page " + p; }
+  // Dimensions d'une page (la couverture peut avoir un autre format que les planches)
+  function taille(p) {
+    // Optionnel dans albums.js : couverture: { largeur, hauteur } si elle n'est pas en 1080 × 1920
+    return p === 1 && album.couverture ? album.couverture : { largeur: 1080, hauteur: 1920 };
+  }
 
   // ── En-tête ──
   document.title = album.titre + " — Bande dessinée — Eberron";
@@ -52,9 +58,9 @@
     var img = document.createElement("img");
     img.id = "p" + i;
     img.src = src(i);
-    img.alt = "Planche " + i;
-    img.width = 1080;
-    img.height = 1920;
+    img.alt = libelle(i);
+    img.width = taille(i).largeur;
+    img.height = taille(i).hauteur;
     img.loading = i <= 2 ? "eager" : "lazy";
     img.decoding = "async";
     defilement.appendChild(img);
@@ -76,7 +82,8 @@
     var g = groupe(page);
     plancheImages.classList.toggle("double", g.length > 1);
     plancheImages.innerHTML = g.map(function (p) {
-      return '<img src="' + src(p) + '" alt="Planche ' + p + '" width="1080" height="1920" />';
+      var t = taille(p);
+      return '<img src="' + src(p) + '" alt="' + libelle(p) + '" width="' + t.largeur + '" height="' + t.hauteur + '" />';
     }).join("");
     // Préchargement des voisines
     [g[0] - 1, g[g.length - 1] + 1, g[g.length - 1] + 2].forEach(function (p) {

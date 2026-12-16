@@ -8,7 +8,7 @@ window.BD_ALBUMS = [
     titre: "La Marque Noire",
     chapitre: "La nuit du sceau brisé",
     resume: "Trois ans après la disparition de Cyre, sous la pluie de Sharn, la Compagnie des Marqués trouve un homme agonisant sur les pavés…",
-    pages: 28,
+    pages: 29,
     session: "session-20260905.html",
   },
 ];
@@ -22,10 +22,10 @@ window.renderBdCartes = function (container, base) {
     return (
       '<div class="bd-carte">' +
         '<a class="bd-carte-couv" href="' + lire + '">' +
-          '<img src="' + dossier + 'couverture.webp" alt="Couverture : ' + a.titre + '" width="360" height="640" loading="lazy" />' +
+          '<img src="' + dossier + 'couverture.webp" alt="Couverture : ' + a.titre + '" width="360" loading="lazy" />' +
         "</a>" +
         '<div class="bd-carte-corps">' +
-          '<div class="bd-carte-num">Tome ' + a.numero + " · " + a.pages + " planches</div>" +
+          '<div class="bd-carte-num">Tome ' + a.numero + " · " + a.pages + " pages</div>" +
           '<a class="bd-carte-titre" href="' + lire + '">' + a.titre + "</a>" +
           (a.chapitre ? '<div class="bd-carte-chapitre">' + a.chapitre + "</div>" : "") +
           '<p class="bd-carte-resume">' + a.resume + "</p>" +
