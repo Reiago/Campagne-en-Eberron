@@ -21,3 +21,6 @@ node_modules/
 dist/
 .env
 .env.*
+
+# Fichiers sources de la BD (trop lourds pour GitHub, > 100 Mo)
+bd-comics/
