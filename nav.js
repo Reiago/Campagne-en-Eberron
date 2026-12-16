@@ -1,94 +1,74 @@
-
 document.addEventListener("DOMContentLoaded", function() {
   const path = window.location.pathname.replace(/\\/g, "/");
   const inRaces = /\/races(?:\/|$)/.test(path);
 
   const root = inRaces ? "../" : "";
-  const races = inRaces ? "" : "races/";
-
-  const raceLinks = [
-    { href: races + "Nains.html", label: "Nains" },
-    { href: races + "Elfe.html", label: "Elfes" },
-    { href: races + "Humain.html", label: "Humains" },
-    { href: races + "Hobbit.html", label: "Hobbits" },
-    { href: races + "Gnome.html", label: "Gnomes" },
-    { href: races + "Demi_Elfe.html", label: "Demi-Elfes" },
-    { href: races + "Demi_Orc.html", label: "Demi-Orcs" },
-    { href: races + "Changelin.html", label: "Changelins" },
-    { href: races + "Drakeide.html", label: "Drakeides" },
-    { href: races + "Féral.html", label: "Féraux" },
-    { href: races + "Forgelier.html", label: "Forgeliers" },
-    { href: races + "Kalashtar.html", label: "Kalashtars" },
-  ];
 
   const links = [
     { href: root + "index.html", label: "Accueil" },
-    { href: root + "fiche.html", label: "Fiche" },
-    { href: root + "maisons_draconiques.html", label: "Maisons" },
-    { href: root + "Marques_draconiques.html", label: "Marques" },
-    { href: root + "Dons.html", label: "Dons" },
-    { href: root + "Liens_Ideaux.html", label: "Liens & Idéaux" },
+    { href: root + "bd.html", label: "BD" },
     { href: root + "relations.html", label: "Relations" },
   ];
 
-  const raceMenuHTML =
-    '<div class="nav-dropdown">' +
-    '<button type="button" class="nav-dropdown-toggle" aria-expanded="false">Races</button>' +
-    '<div class="nav-dropdown-menu">' +
-    raceLinks.map(function(l) {
-      return '<a href="' + l.href + '">' + l.label + "</a>";
-    }).join("") +
+  // Menu utilisateur (à droite) : l'e-mail s'affiche, le menu se déroule au survol.
+  // "Maître du jeu" est ajouté plus bas, une fois le rôle MJ vérifié.
+  const userMenuHTML =
+    '<div class="nav-user" hidden>' +
+    '<button type="button" class="nav-user-toggle" aria-haspopup="true" aria-expanded="false"></button>' +
+    '<div class="nav-user-menu">' +
+    '<a href="' + root + 'fiche.html">Fiche</a>' +
+    '<button type="button" class="nav-user-logout">Déconnexion</button>' +
     "</div>" +
     "</div>";
 
   const navHTML =
     '<nav class="main-nav">\n' +
-    '  <a href="' + links[0].href + '">' + links[0].label + "</a>\n" +
-    '  <a href="' + links[1].href + '">' + links[1].label + "</a>\n" +
-    "  " + raceMenuHTML + "\n" +
-    links.slice(2).map(function(l) {
-      return '  <a href="' + l.href + '">' + l.label + "</a>";
-    }).join("\n") +
-    "\n</nav>";
+    '  <div class="nav-links">' +
+    links.map(function(l) {
+      return '<a href="' + l.href + '">' + l.label + "</a>";
+    }).join("") +
+    "</div>\n" +
+    "  " + userMenuHTML + "\n" +
+    "</nav>";
 
   const container = document.getElementById("nav-container");
-  if (container) {
-    container.innerHTML = navHTML;
+  if (!container) return;
+  container.innerHTML = navHTML;
 
-    const dropdown = container.querySelector(".nav-dropdown");
-    const toggle = container.querySelector(".nav-dropdown-toggle");
-    if (dropdown && toggle) {
-      toggle.addEventListener("click", function(e) {
-        e.stopPropagation();
-        const isOpen = dropdown.classList.toggle("open");
-        toggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
-      });
-      document.addEventListener("click", function(e) {
-        if (!dropdown.contains(e.target)) {
-          dropdown.classList.remove("open");
-          toggle.setAttribute("aria-expanded", "false");
-        }
-      });
-      document.addEventListener("keydown", function(e) {
-        if (e.key === "Escape") {
-          dropdown.classList.remove("open");
-          toggle.setAttribute("aria-expanded", "false");
-        }
-      });
-    }
+  const userMenu = container.querySelector(".nav-user");
+  const userToggle = container.querySelector(".nav-user-toggle");
+  const userList = container.querySelector(".nav-user-menu");
+
+  function setOpen(isOpen) {
+    userMenu.classList.toggle("open", isOpen);
+    userToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
   }
+
+  // Le survol est géré en CSS ; le clic sert aux écrans tactiles et au clavier.
+  userToggle.addEventListener("click", function(e) {
+    e.stopPropagation();
+    setOpen(!userMenu.classList.contains("open"));
+  });
+  document.addEventListener("click", function(e) {
+    if (!userMenu.contains(e.target)) setOpen(false);
+  });
+  document.addEventListener("keydown", function(e) {
+    if (e.key === "Escape") setOpen(false);
+  });
 
   import("./" + root + "auth.js").then(function(auth) {
     return auth.getCurrentUser().then(function(user) {
-      return auth.isMJ(user);
+      if (!user) return;
+      userToggle.textContent = user.email;
+      userMenu.hidden = false;
+      container.querySelector(".nav-user-logout").addEventListener("click", auth.logout);
+      return auth.isMJ(user).then(function(userIsMJ) {
+        if (!userIsMJ) return;
+        const link = document.createElement("a");
+        link.href = root + "mj.html";
+        link.textContent = "Maître du jeu";
+        userList.insertBefore(link, userList.querySelector(".nav-user-logout"));
+      });
     });
-  }).then(function(userIsMJ) {
-    if (!userIsMJ || !container) return;
-    const nav = container.querySelector(".main-nav");
-    if (!nav || nav.querySelector('a[href="' + root + 'mj.html"]')) return;
-    const link = document.createElement("a");
-    link.href = root + "mj.html";
-    link.textContent = "Maître du Jeu";
-    nav.appendChild(link);
   }).catch(function() {});
 });
