@@ -4,7 +4,7 @@
 // automatique sur le navigateur (localStorage) tant que les tables n'existent
 // pas — voir le bandeau affiché en haut de page dans ce cas.
 
-import { requireAuth, logout } from './auth.js';
+import { requireAuth } from './auth.js';
 import * as db from './db.js';
 import { SEED_NODES, SEED_LINKS, SEED_LABEL } from './relations-seed.js';
 import { SESSION2_LABEL, SESSION2_MARKER, SESSION2_NOTE, SESSION2_NODES, SESSION2_LINKS, SESSION2_UPDATES } from './relations-session2.js';
@@ -30,14 +30,6 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const user = await requireAuth('login.html');
 if (!user) throw new Error();
-
-const authBar = document.getElementById('auth-bar');
-authBar.innerHTML = `
-  <span style="font-family:var(--font-heading);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;"></span>
-  <button style="background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--text-muted);cursor:pointer;font-family:var(--font-heading);font-size:9px;letter-spacing:0.12em;text-transform:uppercase;padding:0.3rem 0.7rem;" id="btn-logout">Déconnexion</button>
-`;
-authBar.querySelector('span').textContent = user.email;
-document.getElementById('btn-logout').addEventListener('click', logout);
 
 // ── Utilitaires ───────────────────────────────────────────────────────────────
 

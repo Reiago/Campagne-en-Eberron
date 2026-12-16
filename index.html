@@ -19,31 +19,14 @@
 <body>
 <div class="container">
   <div id="nav-container"></div>
-  <div id="auth-bar" style="display:flex;align-items:center;justify-content:flex-end;gap:1rem;font-size:0.85rem;color:var(--text-muted);margin-bottom:1rem;min-height:1.5rem;"></div>
 
-  <header>
-    <div class="eyebrow">Encyclopédie</div>
+  <header class="header-accueil">
+    <div class="eyebrow">La Marque Noire</div>
     <h1>Eberron</h1>
     <p class="subtitle">Le Monde de la Magie Industrielle et de l'Aventure Noire</p>
   </header>
 
-  <p class="intro">Bienvenue dans les archives du Khorvaire. Ce recueil contient les informations essentielles sur les peuples, les pouvoirs et les organisations qui façonnent ce monde déchiré par la Dernière Guerre.</p>
-
-  <div class="section-label">Contenu</div>
-  <div class="stat-grid">
-    <div class="stat-card">
-      <div class="s-label">Peuples</div>
-      <div class="s-value">12 Races</div>
-    </div>
-    <div class="stat-card">
-      <div class="s-label">Pouvoirs</div>
-      <div class="s-value">12 Marques</div>
-    </div>
-    <div class="stat-card">
-      <div class="s-label">Organisations</div>
-      <div class="s-value">13 Maisons</div>
-    </div>
-  </div>
+  <p class="intro">Bienvenue dans les archives du Khorvaire. Ce site suit notre campagne en cours, <em>La Marque Noire</em>. À Sharn, la Cité des Tours, six compagnons réunis par hasard une nuit de pluie — deux frères féraux, deux gnomes et deux forgeliers — se découvrent porteurs d'une marque maudite qui grandit chaque nuit et finira par les dévorer s'ils n'en percent pas le secret.</p>
 
   <div class="section-label">Chroniques de session</div>
   <div class="trait-list chroniques" style="margin-bottom:2rem;">
@@ -101,17 +84,9 @@
 <script src="bd/albums.js"></script>
 <script>renderBdCartes(document.getElementById('bd-cartes'), '');</script>
 <script type="module">
-  import { requireAuth, logout } from './auth.js';
+  import { requireAuth } from './auth.js';
 
-  const user = await requireAuth('login.html');
-  if (!user) throw new Error();
-
-  const bar = document.getElementById('auth-bar');
-  bar.innerHTML = `
-    <span style="font-family:var(--font-heading);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;">${user.email}</span>
-    <button onclick="" style="background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--text-muted);cursor:pointer;font-family:var(--font-heading);font-size:9px;letter-spacing:0.12em;text-transform:uppercase;padding:0.3rem 0.7rem;" id="btn-logout">Déconnexion</button>
-  `;
-  document.getElementById('btn-logout').addEventListener('click', logout);
+  await requireAuth('login.html');
 </script>
 </body>
 </html>
