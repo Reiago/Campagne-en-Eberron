@@ -220,6 +220,10 @@ header {
   padding: 2rem 1rem 2.5rem;
   position: relative;
 }
+/* Accueil : le menu est juste au-dessus, inutile d'ajouter un grand espace */
+header.header-accueil {
+  padding-top: 0;
+}
 header::after {
   content: '';
   display: block;
