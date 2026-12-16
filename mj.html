@@ -3,6 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    try {
+      var t = localStorage.getItem('eberron-theme');
+      if (t && t !== 'eberron-gold') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
   <title>Maître du Jeu — Eberron</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -19,7 +25,7 @@
     }
 
     .mj-header h1 {
-      font-family: 'Cinzel', serif;
+      font-family: var(--font-heading);
       font-size: 1.6rem;
       font-weight: 600;
       color: var(--gold);
@@ -39,7 +45,7 @@
       border-radius: 2px;
       color: var(--text-muted);
       cursor: pointer;
-      font-family: 'Cinzel', serif;
+      font-family: var(--font-heading);
       font-size: 9px;
       letter-spacing: 0.12em;
       text-transform: uppercase;
@@ -55,7 +61,7 @@
     .btn-portail {
       display: inline-block;
       color: var(--text-muted);
-      font-family: 'Cinzel', serif;
+      font-family: var(--font-heading);
       font-size: 10px;
       letter-spacing: 0.12em;
       text-transform: uppercase;
@@ -70,7 +76,7 @@
     .btn-base-link {
       display: inline-block;
       color: var(--text-muted);
-      font-family: 'Cinzel', serif;
+      font-family: var(--font-heading);
       font-size: 10px;
       letter-spacing: 0.12em;
       text-transform: uppercase;
@@ -83,7 +89,7 @@
     .btn-base-link::before { content: '⚒ '; }
 
     .section-label {
-      font-family: 'Cinzel', serif;
+      font-family: var(--font-heading);
       font-size: 10px;
       letter-spacing: 0.2em;
       text-transform: uppercase;
@@ -117,7 +123,7 @@
     }
 
     .perso-nom {
-      font-family: 'Cinzel', serif;
+      font-family: var(--font-heading);
       font-size: 1.05rem;
       font-weight: 600;
       color: var(--gold);
