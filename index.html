@@ -50,6 +50,7 @@
         </span>
       </a>
       <a class="podcast-link" href="session-20260905.html#podcast"><span class="podcast-icon">♪</span>Écouter le podcast</a>
+      <a class="podcast-link" href="bd.html?album=01-la-marque-noire"><span class="podcast-icon">❖</span>Lire la BD</a>
     </div>
     <div class="trait-item trait-split">
       <a class="trait-main" href="session-20261024.html">
@@ -70,6 +71,9 @@
     </a>
   </div>
 
+  <div class="section-label">Bande dessinée</div>
+  <div class="bd-cartes" id="bd-cartes"></div>
+
   <section class="podcast-block" id="musique" style="margin:0 0 2rem;">
     <div class="section-label">Chanson de taverne</div>
     <div class="podcast-title">La Compagnie des Marqués</div>
@@ -88,6 +92,8 @@
 </div>
 <script src="nav.js"></script>
 <script src="audio-player.js"></script>
+<script src="bd/albums.js"></script>
+<script>renderBdCartes(document.getElementById('bd-cartes'), '');</script>
 <script type="module">
   import { requireAuth, logout } from './auth.js';
 

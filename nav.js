@@ -29,6 +29,7 @@ document.addEventListener("DOMContentLoaded", function() {
     { href: root + "Dons.html", label: "Dons" },
     { href: root + "Liens_Ideaux.html", label: "Liens & Idéaux" },
     { href: root + "relations.html", label: "Relations" },
+    { href: root + "bd.html", label: "BD" },
   ];
 
   const raceMenuHTML =
