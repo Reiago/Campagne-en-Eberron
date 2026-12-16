@@ -52,7 +52,7 @@
   --red-accent: #A0552E;
   --border:     rgba(155,203,126,0.18);
   --border-strong: rgba(155,203,126,0.4);
-  --font-heading: 'Quicksand', sans-serif;
+  --font-heading: 'Macondo', cursive;
   --font-body:    'Lora', Georgia, serif;
 }
 
@@ -401,6 +401,47 @@ h1 {
   padding-top: 1rem;
   border-top: 1px solid var(--border);
 }
+/* ── Cartes d'albums de BD (accueil, bibliothèque bd.html) ── */
+.bd-cartes { display: flex; flex-direction: column; gap: 12px; margin-bottom: 2rem; }
+.bd-carte {
+  display: flex;
+  gap: 1.1rem;
+  background: var(--stone-mid);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.9rem;
+}
+.bd-carte-couv { flex: 0 0 96px; display: block; }
+.bd-carte-couv img {
+  width: 96px;
+  height: auto;
+  display: block;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  transition: transform 0.2s;
+}
+.bd-carte-couv:hover img { transform: scale(1.03); }
+.bd-carte-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bd-carte-num {
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.bd-carte-titre {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--gold-light);
+  text-decoration: none;
+  margin-top: 2px;
+}
+.bd-carte-titre:hover { color: var(--gold); }
+.bd-carte-chapitre { font-style: italic; color: var(--text-muted); font-size: 15px; }
+.bd-carte-resume { font-size: 15px; color: var(--text-muted); line-height: 1.55; margin: 0.4rem 0 0.8rem; }
+.bd-carte-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+
 .podcast-note {
   margin-top: 0.6rem;
   font-size: 14px;

@@ -12,6 +12,9 @@ ehthumbs.db
 *.swp
 *~
 
+# PDF sources des BD (trop lourds pour GitHub : publiés via outils/bd_convertir.py dans bd/)
+bd-comics/
+
 # Notes personnelles (non publiées)
 draft/
 _TODO_.txt
@@ -21,6 +24,3 @@ node_modules/
 dist/
 .env
 .env.*
-
-# Fichiers sources de la BD (trop lourds pour GitHub, > 100 Mo)
-bd-comics/

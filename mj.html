@@ -3,10 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    try {
+      var t = localStorage.getItem('eberron-theme');
+      if (t && t !== 'eberron-gold') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
   <title>Maître du Jeu — Eberron</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Quicksand:wght@500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Macondo&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <style>
     .mj-header {
@@ -19,43 +25,16 @@
     }
 
     .mj-header h1 {
-      font-family: 'Cinzel', serif;
+      font-family: var(--font-heading);
       font-size: 1.6rem;
       font-weight: 600;
-      color: var(--gold);
-    }
-
-    .auth-bar {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      font-size: 0.85rem;
-      color: var(--text-muted);
-    }
-
-    .btn-logout {
-      background: transparent;
-      border: 1px solid var(--border);
-      border-radius: 2px;
-      color: var(--text-muted);
-      cursor: pointer;
-      font-family: 'Cinzel', serif;
-      font-size: 9px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      padding: 0.3rem 0.7rem;
-      transition: border-color 0.2s, color 0.2s;
-    }
-
-    .btn-logout:hover {
-      border-color: var(--gold-dim);
       color: var(--gold);
     }
 
     .btn-portail {
       display: inline-block;
       color: var(--text-muted);
-      font-family: 'Cinzel', serif;
+      font-family: var(--font-heading);
       font-size: 10px;
       letter-spacing: 0.12em;
       text-transform: uppercase;
@@ -70,7 +49,7 @@
     .btn-base-link {
       display: inline-block;
       color: var(--text-muted);
-      font-family: 'Cinzel', serif;
+      font-family: var(--font-heading);
       font-size: 10px;
       letter-spacing: 0.12em;
       text-transform: uppercase;
@@ -83,7 +62,7 @@
     .btn-base-link::before { content: '⚒ '; }
 
     .section-label {
-      font-family: 'Cinzel', serif;
+      font-family: var(--font-heading);
       font-size: 10px;
       letter-spacing: 0.2em;
       text-transform: uppercase;
@@ -117,7 +96,7 @@
     }
 
     .perso-nom {
-      font-family: 'Cinzel', serif;
+      font-family: var(--font-heading);
       font-size: 1.05rem;
       font-weight: 600;
       color: var(--gold);
@@ -153,7 +132,6 @@
 
   <div class="mj-header">
     <h1>Maître du Jeu</h1>
-    <div class="auth-bar" id="auth-bar"></div>
   </div>
 
   <a href="index.html" class="btn-portail">Retour au portail</a>
@@ -169,19 +147,11 @@
 
 <script src="nav.js"></script>
 <script type="module">
-  import { requireMJ, logout, getCurrentUser } from './auth.js';
+  import { requireMJ } from './auth.js';
   import { getAllPersonnages } from './db.js';
 
   const user = await requireMJ();
   if (!user) throw new Error('Accès refusé');
-
-  // Auth bar
-  const authBar = document.getElementById('auth-bar');
-  authBar.innerHTML = `
-    <span>${user.email}</span>
-    <button class="btn-logout" id="btn-logout">Déconnexion</button>
-  `;
-  document.getElementById('btn-logout').addEventListener('click', logout);
 
   // Liste des personnages
   const grid = document.getElementById('perso-grid');

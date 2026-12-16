@@ -4,10 +4,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    try {
+      var t = localStorage.getItem('eberron-theme');
+      if (t && t !== 'eberron-gold') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
   <title>Eberron — Encyclopédie du Khorvaire</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Quicksand:wght@500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Macondo&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -33,6 +39,7 @@
         </span>
       </a>
       <a class="podcast-link" href="session-20260905.html#podcast"><span class="podcast-icon">♪</span>Écouter le podcast</a>
+      <a class="podcast-link" href="bd.html?album=01-la-marque-noire"><span class="podcast-icon">❖</span>Lire la BD</a>
     </div>
     <div class="trait-item trait-split">
       <a class="trait-main" href="session-20261024.html">
@@ -53,6 +60,9 @@
     </a>
   </div>
 
+  <div class="section-label">Bande dessinée</div>
+  <div class="bd-cartes" id="bd-cartes"></div>
+
   <section class="podcast-block" id="musique" style="margin:0 0 2rem;">
     <div class="section-label">Chanson de taverne</div>
     <div class="podcast-title">La Compagnie des Marqués</div>
@@ -71,6 +81,8 @@
 </div>
 <script src="nav.js"></script>
 <script src="audio-player.js"></script>
+<script src="bd/albums.js"></script>
+<script>renderBdCartes(document.getElementById('bd-cartes'), '');</script>
 <script type="module">
   import { requireAuth } from './auth.js';
 

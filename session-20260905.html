@@ -4,10 +4,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    try {
+      var t = localStorage.getItem('eberron-theme');
+      if (t && t !== 'eberron-gold') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
   <title>La Marque Noire — Eberron</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Quicksand:wght@500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Macondo&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <style>
     /* ── Extensions locales à cette page (Chronique de session) ─────────── */
@@ -113,6 +119,15 @@
       Votre navigateur ne sait pas lire ce fichier audio.
       <a href="podcast/L_apocalypse_silencieuse_de_la_Marque_Noire.m4a">Télécharger le podcast</a>.
     </audio>
+  </section>
+
+  <section class="podcast-block" id="bd">
+    <div class="section-label">Version bande dessinée</div>
+    <div class="podcast-title">La Marque Noire — La nuit du sceau brisé</div>
+    <div class="podcast-downloads" style="margin-top:0;padding-top:0;border-top:none;">
+      <a class="podcast-link" href="bd.html?album=01-la-marque-noire"><span class="podcast-icon">❖</span>Lire la BD</a>
+      <a class="podcast-link" href="bd/01-la-marque-noire/01-la-marque-noire.pdf" download><span class="podcast-icon">↓</span>Télécharger le PDF</a>
+    </div>
   </section>
 
   <div class="section-label">Compagnons</div>

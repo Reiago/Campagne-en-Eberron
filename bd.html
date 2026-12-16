@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    try {
+      var t = localStorage.getItem('eberron-theme');
+      if (t && t !== 'eberron-gold') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
+  <title>Bande dessinée — Eberron</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Macondo&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="bd.css" />
+</head>
+<body>
+<div class="container">
+  <div id="nav-container"></div>
+
+  <!-- Bibliothèque : bd.html sans album -->
+  <section id="bd-bibliotheque" hidden>
+    <header>
+      <div class="eyebrow">Bande dessinée</div>
+      <h1>La Compagnie des Marqués</h1>
+      <p class="subtitle">Les aventures de la campagne, planche après planche</p>
+    </header>
+    <p class="bd-message" id="bd-introuvable" hidden>Cet album est introuvable : choisissez-en un ci-dessous.</p>
+    <div class="bd-cartes" id="bd-cartes"></div>
+  </section>
+
+  <!-- En-tête de l'album -->
+  <section id="bd-album" hidden>
+    <a class="bd-retour" href="bd.html">‹ Tous les albums</a>
+    <header class="bd-header">
+      <div class="eyebrow" id="bd-eyebrow">Bande dessinée</div>
+      <h1 id="bd-titre"></h1>
+      <p class="subtitle" id="bd-chapitre"></p>
+    </header>
+    <div class="bd-reprise" id="bd-reprise" hidden>
+      <span id="bd-reprise-texte"></span>
+      <button type="button" class="bd-btn" id="bd-reprendre">Reprendre</button>
+      <button type="button" class="bd-btn" id="bd-debut">Depuis le début</button>
+    </div>
+  </section>
+</div>
+
+<div class="bd-reader" id="bd-reader" hidden>
+  <div class="bd-barre">
+    <div class="bd-barre-ligne">
+      <div class="bd-groupe">
+        <button type="button" class="bd-btn bd-btn-icone" id="bd-prec" aria-label="Page précédente">‹</button>
+        <span class="bd-compteur" id="bd-compteur" aria-live="polite"></span>
+        <button type="button" class="bd-btn bd-btn-icone" id="bd-suiv" aria-label="Page suivante">›</button>
+      </div>
+      <div class="bd-groupe">
+        <div class="bd-modes" role="group" aria-label="Mode de lecture">
+          <button type="button" class="bd-btn" data-mode="defilement" title="Défilement vertical">↕<span class="bd-libelle">&nbsp;Défilement</span></button>
+          <button type="button" class="bd-btn" data-mode="page" title="Page par page">▯<span class="bd-libelle">&nbsp;Page</span></button>
+        </div>
+        <button type="button" class="bd-btn bd-btn-icone" id="bd-plein-ecran" title="Plein écran (F)" aria-label="Plein écran" hidden>⛶</button>
+        <a class="bd-btn" id="bd-pdf" download title="Télécharger le PDF">↓<span class="bd-libelle">&nbsp;PDF</span></a>
+      </div>
+    </div>
+    <div class="bd-progression"><span id="bd-progression"></span></div>
+  </div>
+
+  <div class="bd-defilement" id="bd-defilement"></div>
+
+  <div class="bd-planche" id="bd-planche">
+    <button type="button" class="bd-fleche bd-fleche-prec" id="bd-fleche-prec" aria-label="Page précédente">‹</button>
+    <div class="bd-planche-pages" id="bd-planche-pages"></div>
+    <button type="button" class="bd-fleche bd-fleche-suiv" id="bd-fleche-suiv" aria-label="Page suivante">›</button>
+  </div>
+</div>
+
+<script src="nav.js"></script>
+<script src="bd/albums.js"></script>
+<script src="bd.js"></script>
+<script type="module">
+  import { requireAuth } from './auth.js';
+
+  await requireAuth('login.html');
+</script>
+</body>
+</html>
