@@ -4,7 +4,7 @@
 // automatique sur le navigateur (localStorage) tant que les tables n'existent
 // pas — voir le bandeau affiché en haut de page dans ce cas.
 
-import { requireAuth } from './auth.js';
+import { getCurrentUser } from './auth.js';
 import * as db from './db.js';
 import { SEED_NODES, SEED_LINKS, SEED_LABEL } from './relations-seed.js';
 import { SESSION2_LABEL, SESSION2_MARKER, SESSION2_NOTE, SESSION2_NODES, SESSION2_LINKS, SESSION2_UPDATES } from './relations-session2.js';
@@ -27,9 +27,10 @@ const LOCAL_SNAP_KEY = 'eberron-relations-snapshots';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // ── Authentification ──────────────────────────────────────────────────────────
+// La toile est publique : les visiteurs la consultent, seuls les comptes connectés la modifient.
 
-const user = await requireAuth('login.html');
-if (!user) throw new Error();
+const user = await getCurrentUser();
+const canEdit = !!user;
 
 // ── Utilitaires ───────────────────────────────────────────────────────────────
 
@@ -183,7 +184,8 @@ const nodeById = new Map();
 const nodeEls = new Map();
 const linkEls = new Map();
 
-let readOnly = false;         // true quand on consulte un instantané
+let viewingSnapshot = false;  // true quand on consulte un instantané
+let readOnly = !canEdit;      // true quand rien ne peut être modifié (instantané ou visiteur)
 let currentVersion = 'live';  // 'live' ou l'id de l'instantané affiché
 let snapshots = [];           // { id, libelle, created_at }, du plus ancien au plus récent
 let snapshotsAvailable = true;
@@ -540,7 +542,7 @@ function updatePrintSheet() {
   const visibleLinks = links.filter((l) => !hiddenLinkTypes.has(l.type)).length;
   const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   const hidden = [...hiddenLinkTypes].map((t) => LINK_TYPES[t]).join(', ');
-  const snapLine = readOnly ? `Instantané : ${esc(snapshots.find((s) => s.id === currentVersion)?.libelle || '')}<br>` : '';
+  const snapLine = viewingSnapshot ? `Instantané : ${esc(snapshots.find((s) => s.id === currentVersion)?.libelle || '')}<br>` : '';
   $('print-meta').innerHTML = `${snapLine}${esc(date)}<br>${nodes.length} personnages · ${visibleLinks} liens`
     + (hidden ? `<br>Liens masqués : ${esc(hidden)}` : '');
 
@@ -588,7 +590,7 @@ function renderPanel() {
     <div class="panel-title">La toile</div>
     <div class="panel-help">
       ${readOnly
-        ? `<p>Cliquez un personnage ou un lien pour le consulter. Cet instantané est en lecture seule : la molette zoome, le fond permet de se déplacer.</p>`
+        ? `<p>Cliquez un personnage ou un lien pour le consulter. ${viewingSnapshot ? 'Cet instantané est' : 'La toile est'} en lecture seule : la molette zoome, le fond permet de se déplacer.</p>`
         : `<p>Cliquez un personnage ou un lien pour le consulter. Glissez un personnage pour le déplacer, la molette pour zoomer, le fond pour vous déplacer.</p>
       <p><kbd>+ Personnage</kbd> ajoute une fiche. <kbd>⟷ Créer un lien</kbd> puis deux clics sur deux personnages tracent une relation.</p>`}
       <p>Les pastilles en bas du canevas masquent ou affichent chaque nature de lien.</p>
@@ -1122,17 +1124,21 @@ function populateVersionSelect() {
 
 // Boutons, bandeaux et notes qui dépendent de la version affichée
 function updateVersionUi() {
-  for (const id of ['btn-add-node', 'btn-add-node-empty', 'btn-link-mode', 'btn-import', 'btn-seed']) $(id).disabled = readOnly;
+  for (const id of ['btn-add-node', 'btn-add-node-empty', 'btn-link-mode', 'btn-import', 'btn-seed']) {
+    $(id).disabled = readOnly;
+    $(id).hidden = !canEdit;
+  }
   $('btn-snapshot').disabled = readOnly || !snapshotsAvailable;
-  $('btn-snapshot-delete').hidden = !readOnly;
+  $('btn-snapshot').hidden = !canEdit;
+  $('btn-snapshot-delete').hidden = !viewingSnapshot || !canEdit;
   $('btn-session2').hidden = readOnly || !nodes.length || sessionLoaded();
   const snap = currentSnapshot();
-  $('snapshot-banner').hidden = !readOnly;
-  if (readOnly && snap) {
+  $('snapshot-banner').hidden = !viewingSnapshot;
+  if (viewingSnapshot && snap) {
     $('snapshot-banner-text').innerHTML = `<strong>Instantané en lecture seule.</strong> « ${esc(snap.libelle)} », pris le ${esc(fmtDate(snap.created_at))}. Rien ne peut y être modifié.`;
   }
   const note = $('version-note');
-  note.hidden = snapshotsAvailable;
+  note.hidden = snapshotsAvailable || !canEdit;
   note.textContent = snapshotsAvailable ? '' : 'Instantanés indisponibles : exécutez supabase/migrations/20261101120000_graphe_instantanes.sql dans Supabase.';
 }
 
@@ -1166,12 +1172,13 @@ async function showVersion(id) {
   // sur les éléments SVG du graphe encore affiché
   setLinkMode(false);
   currentVersion = id;
-  readOnly = id !== 'live';
+  viewingSnapshot = id !== 'live';
+  readOnly = viewingSnapshot || !canEdit;
   nodes = (data.nodes || []).map((n) => ({ ...n }));
   links = (data.links || []).map(({ _offset, ...l }) => l);
   selected = null;
   const url = new URL(location.href);
-  if (readOnly) url.searchParams.set('v', id); else url.searchParams.delete('v');
+  if (viewingSnapshot) url.searchParams.set('v', id); else url.searchParams.delete('v');
   history.replaceState(null, '', url);
   $('version-select').value = id;
   render();

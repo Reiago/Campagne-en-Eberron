@@ -208,7 +208,7 @@
 
 <script type="module">
   import { supabase } from './supabase_config.js';
-  import { login, getCurrentUser, isMJ } from './auth.js';
+  import { login, getCurrentUser, redirectAfterLogin } from './auth.js';
 
   // Détecter un token d'invitation ou de récupération dans le hash URL
   const hash = new URLSearchParams(window.location.hash.slice(1));
@@ -264,8 +264,7 @@
 
         // Rediriger selon le rôle une fois le mot de passe défini
         const user = await getCurrentUser();
-        const mj = await isMJ(user);
-        window.location.href = mj ? 'mj.html' : 'fiche.html';
+        await redirectAfterLogin(user);
       } catch (error) {
         err.textContent = error.message;
         err.classList.add('visible');
@@ -278,10 +277,7 @@
     // Connexion classique — rediriger si déjà connecté
     (async () => {
       const user = await getCurrentUser();
-      if (user) {
-        const mj = await isMJ(user);
-        window.location.href = mj ? 'mj.html' : 'fiche.html';
-      }
+      if (user) await redirectAfterLogin(user);
     })();
 
     const form = document.getElementById('login-form');
