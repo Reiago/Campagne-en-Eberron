@@ -126,7 +126,8 @@ nav.main-nav a:hover {
 }
 
 .nav-sep[hidden],
-.nav-theme[hidden] {
+.nav-theme[hidden],
+.nav-login[hidden] {
   display: none;
 }
 

@@ -10,7 +10,11 @@ WHERE email = 'email_du_joueur@example.com';
 ```
 
 Notes pour le dévellopement uniquement :
-- **auth.js** : toutes les fonctions retournent un faux utilisateur `{ id: 'dev-placeholder-uuid', email: 'dev@eberron.local' }` sans toucher Supabase. `isMJ` retourne toujours `true`.
+- **auth.js** : authentification Supabase réactivée (décembre 2026).
+  - Pages publiques : Accueil (`index.html`), BD, Relations (lecture seule pour les visiteurs), comptes rendus de session.
+  - Pages réservées aux comptes connectés (joueurs et MJ) : Fiche, Paramètres.
+  - Pages réservées au MJ (`profils.is_mj = true`) : Maître du jeu, base d'équipement, races & classes.
+  - Après connexion, l'utilisateur revient sur la page qu'il voulait ouvrir (mémorisée en `sessionStorage`), sinon MJ → `mj.html`, joueur → `fiche.html`.
 
-**Important** : pour que `fiche.html` charge un personnage sans passer par `?id=`, remplace `'dev-placeholder-uuid'` dans [auth.js](auth.js) par le vrai `user_id` d'un personnage existant dans ta table `personnages` (Supabase → Table Editor → `personnages` → colonne `user_id`).
+Sans `?id=`, `fiche.html` charge le personnage dont `personnages.user_id` correspond au compte connecté.
 

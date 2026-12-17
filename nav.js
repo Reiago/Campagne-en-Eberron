@@ -40,6 +40,7 @@ document.addEventListener("DOMContentLoaded", function() {
     themeMenuHTML +
     '<span class="nav-sep" aria-hidden="true" hidden>◆</span>' +
     userMenuHTML +
+    '<a class="nav-login" href="' + root + 'login.html" hidden>Connexion</a>' +
     "</div>\n" +
     "</nav>";
 
@@ -105,7 +106,15 @@ document.addEventListener("DOMContentLoaded", function() {
 
   import("./" + root + "auth.js").then(function(auth) {
     return auth.getCurrentUser().then(function(user) {
-      if (!user) return;
+      if (!user) {
+        // Visiteur : lien de connexion, qui ramène ensuite sur la page en cours
+        if (/\/login(?:\.html)?$/.test(path)) return;
+        const loginLink = container.querySelector(".nav-login");
+        loginLink.addEventListener("click", auth.rememberCurrentPage);
+        loginLink.hidden = false;
+        container.querySelector(".nav-sep").hidden = false;
+        return;
+      }
       userToggle.textContent = user.email;
       userMenu.hidden = false;
       container.querySelector(".nav-sep").hidden = false;
