@@ -601,6 +601,21 @@ CREATE TRIGGER trig_graphe_personnages_updated_at
 -- récursion si un conteneur contient un autre conteneur ; aucun cycle
 -- n'est possible puisqu'un objet ne peut pas se contenir lui-même (le
 -- conteneur est lié au tag, pas directement à l'objet contenu).
+--
+-- Trigger AFTER (et non BEFORE) : un BEFORE DELETE qui supprime d'autres
+-- lignes de equipement échoue (erreur 27000, « tuple to be updated was
+-- already modified… ») dès que ces lignes font partie de la même
+-- suppression : suppression d'un personnage (cascade sur tout son
+-- équipement) ou DELETE d'un conteneur et de son contenu en une requête.
+-- En AFTER, les lignes déjà supprimées sont simplement ignorées.
+--
+-- Son nom, entre guillemets avec une majuscule, est VOULU : les triggers
+-- AFTER d'une même table se déclenchent par ordre alphabétique de nom
+-- (ordre des octets), et celui-ci doit passer AVANT les triggers internes
+-- des clés étrangères (« RI_ConstraintTrigger_… »). Sinon la cascade
+-- ON DELETE a déjà supprimé le tag-conteneur et ses liens quand il
+-- s'exécute, et le contenu n'est plus retrouvé. Un nom en minuscules
+-- (ex. trig_cascade_conteneur) casserait la cascade.
 CREATE OR REPLACE FUNCTION cascade_delete_conteneur()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -611,12 +626,12 @@ BEGIN
     JOIN tags t ON t.id = et.tag_id
     WHERE t.conteneur_equipement_id = OLD.id
   );
-  RETURN OLD;
+  RETURN NULL;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trig_cascade_conteneur
-  BEFORE DELETE ON equipement
+CREATE TRIGGER "Cascade_conteneur"
+  AFTER DELETE ON equipement
   FOR EACH ROW EXECUTE FUNCTION cascade_delete_conteneur();
 
 
