@@ -445,6 +445,15 @@
   opacity: 1;
 }
 
+/* Seconde ligne, plus discrète, d'une boîte d'identité :
+   sous-classe sous la Classe, marque draconique sous la Race */
+.id-box .id-box-sous-champ {
+  margin-top: 4px;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text-dim);
+}
+
 /* ── Grille 2 colonnes ──────────────────────────────────────────────────────── */
 .fiche-grid-2 {
   display: grid;
@@ -2606,6 +2615,37 @@ body.mode-jeu input[type="checkbox"].mode-jeu-ok:checked {
   border-color: rgba(143,168,216,0.4);
   background: rgba(143,168,216,0.08);
 }
+.capacite-origine-badge[data-origine="marque"] {
+  color: #D8A86F;
+  border-color: rgba(216,168,111,0.45);
+  background: rgba(216,168,111,0.08);
+}
+.capacite-origine-badge[data-origine="don"] {
+  color: #C59AD8;
+  border-color: rgba(197,154,216,0.4);
+  background: rgba(197,154,216,0.08);
+}
+.capacite-origine-badge[data-origine="objet"] {
+  color: #7FC4C4;
+  border-color: rgba(127,196,196,0.4);
+  background: rgba(127,196,196,0.08);
+}
+
+/* Origine modifiable (Mode Édition) : même gabarit que le badge */
+.capacite-origine-select {
+  flex-shrink: 0;
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 2px 4px;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+  background: var(--stone-light);
+  color: var(--text-main);
+  cursor: pointer;
+}
+.capacite-origine-select option { background: var(--stone-mid); }
 
 .capacite-del-btn {
   background: transparent;
@@ -2660,6 +2700,63 @@ body.mode-jeu input[type="checkbox"].mode-jeu-ok:checked {
 }
 .btn-capacite-utiliser:hover { background: rgba(201,168,108,0.18); }
 .btn-capacite-utiliser:disabled { opacity: 0.4; cursor: default; }
+
+/* Durée / dé / PV temporaires (Mode Édition) */
+.capacite-details-row {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.capacite-duree-field { flex: 1 1 140px; min-width: 0; }
+.capacite-de-field { flex: 0 0 90px; }
+.capacite-pvtemp-field { flex: 0 0 90px; }
+
+/* Ligne compacte du Mode Jeu : « 1 minute · 1d4 · 4 PV temp. » */
+.capacite-infos {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-style: italic;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+body.mode-jeu .capacite-infos.jeu-only { display: flex !important; }
+body.mode-jeu .capacite-infos.vide { display: none !important; }
+
+.capacite-de-btn {
+  background: transparent;
+  border: 1px solid var(--gold-dim);
+  border-radius: 3px;
+  color: var(--gold-light);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+  padding: 0.05rem 0.45rem;
+  transition: background 0.15s;
+}
+.capacite-de-btn:hover { background: rgba(201,168,108,0.15); }
+
+/* Nombre d'utilisations à dépenser d'un coup (capacités à plusieurs utilisations) */
+.capacite-depense-input,
+body.mode-jeu input.capacite-depense-input {
+  width: 44px;
+  height: 24px;
+  padding: 0 0.25rem;
+  text-align: center;
+  background: var(--stone-light) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 3px;
+  color: var(--text-main) !important;
+  font-family: var(--font-heading);
+  font-size: 12px;
+  cursor: text !important;
+}
+.capacite-depense-input:focus { outline: none; border-color: var(--gold-dim) !important; }
+.capacite-depense-input::-webkit-inner-spin-button { display: none; }
+.capacite-depense-input[hidden] { display: none; }
 
 .capacite-categorie-input {
   flex: 1 1 auto;

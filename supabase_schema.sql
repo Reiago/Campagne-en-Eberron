@@ -101,8 +101,10 @@ CREATE TABLE personnages (
   -- Bloc 1 · Identité
   nom                         text        NOT NULL DEFAULT 'Nouveau personnage',
   classe_id                   uuid        REFERENCES classes_catalogue(id) ON DELETE SET NULL,
+  sous_classe                 text,
   niveau                      int         NOT NULL DEFAULT 1 CHECK (niveau BETWEEN 1 AND 20),
   race_id                     uuid        REFERENCES races_catalogue(id) ON DELETE SET NULL,
+  marque_draconique           text,
   age                         int,
   taille_cm                   int,
   poids_kg                    numeric(5,1),
@@ -112,11 +114,11 @@ CREATE TABLE personnages (
   alignement                  text,
   description_physique        text,
 
-  -- Bloc 3 · Vitesses (en mètres)
-  vitesse_base_m              int         NOT NULL DEFAULT 9,
-  vitesse_nage_m              int,
-  vitesse_escalade_m          int,
-  vitesse_vol_m               int,
+  -- Bloc 3 · Vitesses (en mètres, décimales : pas de 1,5 m)
+  vitesse_base_m              numeric(4,1) NOT NULL DEFAULT 9,
+  vitesse_nage_m              numeric(4,1),
+  vitesse_escalade_m          numeric(4,1),
+  vitesse_vol_m               numeric(4,1),
 
   -- Bloc 4 · Armure
   -- type_armure : 'sans' | 'legere' | 'intermediaire' | 'lourde'
@@ -286,7 +288,8 @@ CREATE TABLE sorts (
 -- 9. CAPACITÉS (traits raciaux, capacités de classe & à utilisations
 --    limitées — N lignes par personnage)
 -- ══════════════════════════════════════════════════════════════
--- origine : 'perso' (créée librement par le joueur) | 'race' | 'classe'.
+-- origine : 'perso' (créée librement par le joueur) | 'race' | 'classe'
+--   | 'marque' (marque draconique) | 'don' | 'objet' (objet magique).
 -- categorie/catalogue_id ne sont renseignés que pour les capacités copiées
 -- depuis capacites_catalogue (voir section 1) ; catalogue_id est une
 -- référence informative (NULL si capacité personnalisée ou si l'entrée du
@@ -297,7 +300,7 @@ CREATE TABLE capacites (
   id                     uuid        DEFAULT gen_random_uuid() PRIMARY KEY,
   personnage_id          uuid        NOT NULL REFERENCES personnages(id) ON DELETE CASCADE,
   nom                    text        NOT NULL,
-  origine                text        NOT NULL DEFAULT 'perso' CHECK (origine IN ('perso', 'race', 'classe')),
+  origine                text        NOT NULL DEFAULT 'perso' CHECK (origine IN ('perso', 'race', 'classe', 'marque', 'don', 'objet')),
   categorie              text,
   catalogue_id           uuid        REFERENCES capacites_catalogue(id) ON DELETE SET NULL,
   max_utilisations       int         NOT NULL DEFAULT 1,
@@ -307,6 +310,12 @@ CREATE TABLE capacites (
   -- action_requise : 'Action' | 'Action bonus' | 'Réaction' | 'Libre'
   action_requise         text,
   description            text,
+  -- duree : texte libre ('1 minute', '1 heure'…)
+  duree                  text,
+  -- de : dé associé, lançable depuis la carte ('1d4', '1d6+2'…)
+  de                     text,
+  -- pv_temporaires : PV temporaires accordés à l'utilisation (non cumulables)
+  pv_temporaires         int,
   ordre                  int         NOT NULL DEFAULT 0,
   created_at             timestamptz DEFAULT now()
 );
