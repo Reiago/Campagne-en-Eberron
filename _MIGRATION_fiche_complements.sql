@@ -11,16 +11,16 @@
 -- supabase_schema.sql reste la référence de l'état cible.
 --
 -- Suivi :
---   [x] Étape 1 — exécutée en local   [x] testée   [ ] exécutée en prod
---   [x] Étape 2 — exécutée en local   [x] testée   [ ] exécutée en prod
---   [x] Étape 3 — exécutée en local   [x] testée   [ ] exécutée en prod
---   [x] Étape 4 — exécutée en local   [x] testée   [ ] exécutée en prod
---   [x] Étape 5 — exécutée en local   [x] testée   [ ] exécutée en prod
---   [x] Étape 6 — exécutée en local   [x] testée   [ ] exécutée en prod
---   [x] Étape 7 — exécutée en local   [x] testée   [ ] exécutée en prod
---   [x] Étape 8 — exécutée en local   [x] testée   [ ] exécutée en prod
---   [x] Étape 9 — exécutée en local   [x] testée   [ ] exécutée en prod
---   [x] Étape 10 — exécutée en local  [x] testée   [ ] exécutée en prod
+--   [x] Étape 1 — exécutée en local   [x] testée   [x] exécutée en prod (2026-12-19)
+--   [x] Étape 2 — exécutée en local   [x] testée   [x] exécutée en prod (2026-12-19)
+--   [x] Étape 3 — exécutée en local   [x] testée   [x] exécutée en prod (2026-12-19)
+--   [x] Étape 4 — exécutée en local   [x] testée   [x] exécutée en prod (2026-12-19)
+--   [x] Étape 5 — exécutée en local   [x] testée   [x] exécutée en prod (2026-12-19)
+--   [x] Étape 6 — exécutée en local   [x] testée   [x] exécutée en prod (2026-12-19)
+--   [x] Étape 7 — exécutée en local   [x] testée   [x] exécutée en prod (2026-12-19)
+--   [x] Étape 8 — exécutée en local   [x] testée   [x] exécutée en prod (2026-12-19)
+--   [x] Étape 9 — exécutée en local   [x] testée   [x] exécutée en prod (2026-12-19)
+--   [x] Étape 10 — exécutée en local  [x] testée   [x] exécutée en prod (2026-12-19)
 -- ============================================================
 
 
