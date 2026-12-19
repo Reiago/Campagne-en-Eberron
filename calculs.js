@@ -10,8 +10,9 @@ export function bonusMaitrise(niveau) {
   return Math.ceil((niveau || 1) / 4) + 1;
 }
 
-// CA calculée selon le type d'armure
-export function caCalculee(typeArmure, bonusArmure, modDex, bouclier, magie, autre) {
+// CA calculée selon le type d'armure, plus les bonus optionnels cochés
+// (bouclier, combat à deux armes…)
+export function caCalculee(typeArmure, bonusArmure, modDex, bonusOptionnels = 0) {
   let ca;
   switch (typeArmure) {
     case 'legere':        ca = (bonusArmure || 0) + modDex; break;
@@ -19,8 +20,12 @@ export function caCalculee(typeArmure, bonusArmure, modDex, bouclier, magie, aut
     case 'lourde':        ca = (bonusArmure || 0); break;
     default:              ca = 10 + modDex; // sans armure
   }
-  if (bouclier) ca += 2;
-  return ca + (magie || 0) + (autre || 0);
+  return ca + (bonusOptionnels || 0);
+}
+
+// Somme des bonus de CA optionnels cochés : [{ nom, bonus, actif }, …]
+export function sommeBonusCA(lignes) {
+  return (lignes || []).reduce((s, l) => s + (l?.actif ? (Number(l.bonus) || 0) : 0), 0);
 }
 
 // PV gagnés à un niveau : dé (ou jet) + mod Con, minimum 1, puis le bonus

@@ -305,13 +305,6 @@
     <div class="ca-display">
       <div class="ca-display-label">Classe d'Armure totale</div>
       <div class="ca-display-val champ-calcule" id="ca-totale">10</div>
-      <div class="armure-bouclier-row">
-        <div class="armure-bouclier-control">
-          <input type="checkbox" class="case-maitrise armure-bouclier-cb" id="armure-bouclier" />
-          <span class="armure-bouclier-bonus">+2</span>
-        </div>
-        <label for="armure-bouclier" class="armure-bouclier-tag">Bouclier</label>
-      </div>
     </div>
 
     <div class="fiche-grid-2">
@@ -328,14 +321,13 @@
         <label for="armure-bonus_armure">Bonus d'armure de base</label>
         <input id="armure-bonus_armure" type="number" min="0" value="0" />
       </div>
-      <div class="fiche-field armure-field">
-        <label for="armure-bonus_armure_magie">Bonus magique</label>
-        <input id="armure-bonus_armure_magie" type="number" min="0" value="0" />
-      </div>
-      <div class="fiche-field armure-field">
-        <label for="armure-bonus_armure_autre">Autre bonus</label>
-        <input id="armure-bonus_armure_autre" type="number" value="0" />
-      </div>
+    </div>
+
+    <h3 class="bloc-subtitle">Bonus optionnels</h3>
+    <p class="ca-bonus-aide edition-only">Une ligne par bonus : bouclier, combat à deux armes, bonus contre certaines créatures… Cochée, la ligne s'ajoute à la CA totale (la case reste cochable en Mode Jeu).</p>
+    <div id="ca-bonus-container" class="ca-bonus-liste"></div>
+    <div class="edition-only capacites-footer">
+      <button class="btn-add-capacite" id="btn-add-ca-bonus">+ Ajouter un bonus de CA</button>
     </div>
   </section>
 
@@ -490,6 +482,10 @@
           <option value="intelligence">Intelligence</option>
           <option value="sagesse">Sagesse</option>
           <option value="charisme">Charisme</option>
+          <!-- Rare : un objet peut imposer une autre caractéristique -->
+          <option value="force">Force</option>
+          <option value="dexterite">Dextérité</option>
+          <option value="constitution">Constitution</option>
         </select>
       </div>
       <div class="sorts-totaux">

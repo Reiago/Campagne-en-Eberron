@@ -20,6 +20,7 @@
 --   [x] Étape 7 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 8 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 9 — exécutée en local   [x] testée   [ ] exécutée en prod
+--   [x] Étape 10 — exécutée en local  [x] testée   [ ] exécutée en prod
 -- ============================================================
 
 
@@ -206,3 +207,32 @@ CREATE POLICY "dev_all" ON compagnons FOR ALL USING (true) WITH CHECK (true);
 --         AND (p.user_id = auth.uid() OR is_mj())
 --     )
 --   );
+
+
+-- ──────────────────────────────────────────────────────────────
+-- Étape 10 — Bonus de CA optionnels
+-- ──────────────────────────────────────────────────────────────
+
+-- Le bouclier, le bonus magique et l'autre bonus d'armure deviennent
+-- des lignes cochables (nom, bonus, actif) : combat à deux armes,
+-- bonus contre les créatures surnaturelles…
+ALTER TABLE personnages
+  ADD COLUMN bonus_ca_optionnels jsonb NOT NULL
+    DEFAULT '[{"nom": "Bouclier", "bonus": 2, "actif": false}]';
+
+-- Reprise des anciennes valeurs : chaque personnage garde sa ligne
+-- Bouclier (cochée s'il en portait un) ; un bonus magique ou un autre
+-- bonus non nul devient une ligne cochée, la CA totale ne change pas.
+UPDATE personnages SET bonus_ca_optionnels =
+  jsonb_build_array(jsonb_build_object('nom', 'Bouclier', 'bonus', 2, 'actif', bouclier))
+  || CASE WHEN bonus_armure_magie <> 0
+       THEN jsonb_build_array(jsonb_build_object('nom', 'Bonus magique', 'bonus', bonus_armure_magie, 'actif', true))
+       ELSE '[]'::jsonb END
+  || CASE WHEN bonus_armure_autre <> 0
+       THEN jsonb_build_array(jsonb_build_object('nom', 'Autre bonus', 'bonus', bonus_armure_autre, 'actif', true))
+       ELSE '[]'::jsonb END;
+
+ALTER TABLE personnages
+  DROP COLUMN bouclier,
+  DROP COLUMN bonus_armure_magie,
+  DROP COLUMN bonus_armure_autre;

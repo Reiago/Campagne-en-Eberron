@@ -384,26 +384,37 @@ Saisir la fiche dans l'interface, puis cocher chaque ligne en la comparant à l'
 
 | Excel | Où dans la fiche | OK |
 |---|---|---|
-| Rodeur / Pourfendeur de monstres / niv. 3 | Identité : classe, sous-classe, niveau | [ ] |
-| Féral Longue foulée, 25 ans, 1,96 m, 75 kg, CN | Identité | [ ] |
-| Marque du Passage | Identité + capacités origine « Marque » | [ ] |
-| For 10, Dex 18, Con 13, Int 10, Sag 14, Cha 12 ; JdS For/Dex | Caractéristiques | [ ] |
-| Maîtrise +2, Initiative +4, Perception passive 14 | Calculés | [ ] |
-| Vitesse 18 m | **16,5 m** de base ; 18 m avec l'état « Changement » | [ ] |
-| Sauts 6 m / 1 m | **3 m / 0,9 m** (règle officielle ; l'Excel utilisait vitesse ÷ 3) | [ ] |
-| Charge max 75 kg | Calculé | [ ] |
-| CA 15 / 17 | Cuir 11 + Dex 4 = 15 ; 17 avec l'état « Deux armes » | [ ] |
-| 3d10, PV 30 (base 27) | Jets niv. 2 + niv. 3 = 17 au total → 10 + 17 + 3 = 30 | [ ] |
-| Compétences + bonus 1d4 / avantage | Compétences (étape 6) | [ ] |
-| 2 rapières (dont 1 à +1), dague, arc long 45/180 m | Armes (portée, Marque du chasseur +1d6 en conditionnel) | [ ] |
-| Sag, DD 14, +6, 3 emplacements de niv. 1, 3 sorts connus | Sorts | [ ] |
-| Absorption des éléments, Frappe piégeuse, Marque du chasseur | Sorts (source classe) | [ ] |
-| Repli expéditif 2×/j, Saut 1×/j, Foulée brumeuse 1×/repos long | Sorts (source marque) | [ ] |
-| Changement Métamorphe, Déplacement magique, Messager de la route, Intuition vs l'invisible | Capacités à usages limités | [ ] |
-| Vision dans le noir, Explorateur né (Plaine), Combat à 2 armes, Vigilance primitive, Lecture des traces surnaturelles, Ennemis jurés, contre-attaque vs créature surnaturelle (DD 14) | Capacités sans usage (max 0) | [ ] |
-| Armure de cuir, dagues, arc + 20 flèches, rapières, sac d'explorateur et contenu | Équipement | [ ] |
-| Bottes de filature arachnéenne, 2 pierres de communication (1×/j/pierre) | Équipement « Magique » + capacité origine « Objet » pour les charges | [ ] |
-| Commun, Elfe ; armures intermédiaires, boucliers, armes de guerre | Maîtrises & langues | [ ] |
-| Idéal, Lien, Défaut, Historique | Historique | [ ] |
+| Rodeur / Pourfendeur de monstres / niv. 3 | Identité : classe, sous-classe, niveau | [x] |
+| Féral Longue foulée, 25 ans, 1,96 m, 75 kg, CN | Identité (race « Féral » ; la sous-race Longue foulée est décrite dans la capacité « Traits raciaux », faute de champ dédié). Âge corrigé à **28 ans** avec le MJ : l'Excel disait 25 par erreur, Da Mao est l'aîné | [x] |
+| Marque du Passage | Identité + capacités origine « Marque » | [x] |
+| For 10, Dex 18, Con 13, Int 10, Sag 14, Cha 12 ; JdS For/Dex | Caractéristiques | [x] |
+| Maîtrise +2, Initiative +4, Perception passive 14 | Calculés | [x] |
+| Vitesse 18 m | **16,5 m** de base ; 18 m avec l'état « Changement » | [x] |
+| Sauts 6 m / 1 m | **3 m / 0,9 m** (règle officielle ; l'Excel utilisait vitesse ÷ 3) | [x] |
+| Charge max 75 kg | Calculé | [x] |
+| CA 15 / 17 | Cuir 11 + Dex 4 = 15. Bonus optionnels cochables (nouveau, voir ci-dessous) : Combat à deux armes +1, Pourfendeur de monstres +1 contre les créatures surnaturelles (réponse du MJ ; l'état « Deux armes » à +2 est supprimé) : 15, 16 ou 17 | [x] |
+| 3d10, PV 30 (base 27) | Jets niv. 2 + niv. 3 = 17 au total → 10 + 17 + 3 = 30 (saisis 9 et 8 : répartition réelle des jets inconnue) | [x] |
+| Compétences + bonus 1d4 / avantage | Compétences (étape 6). Survie maîtrisée (valeur Excel 4 = Sag 2 + maîtrise 2, absente de la liste des maîtrises) ; Intimidation **+1** (Cha 12 ; l'Excel pointait par erreur sur la Force, confirmé par le MJ). Survie confirmée : maîtrise donnée par Pourfendeur de monstres | [x] |
+| 2 rapières (dont 1 à +1), dague, arc long 45/180 m | Armes (portée, Marque du chasseur +1d6 en conditionnel) | [x] |
+| Sag, DD 14, +6, 3 emplacements de niv. 1, 3 sorts connus | Sorts : caractéristique d'incantation **Dextérité** → DD 14, +6. Pouvoir caché de la Rapière +1 (réponse du MJ) : tant que sa dracolithe fonctionne, la Dex remplace la Sag ; noté dans la description de la rapière. Le sélecteur propose désormais les six caractéristiques | [x] |
+| Absorption des éléments, Frappe piégeuse, Marque du chasseur | Sorts (source classe) | [x] |
+| Repli expéditif 2×/j, Saut 1×/j, Foulée brumeuse 1×/repos long | Sorts (source marque) | [x] |
+| Changement Métamorphe, Déplacement magique, Messager de la route, Intuition vs l'invisible | Capacités à usages limités | [x] |
+| Vision dans le noir, Explorateur né (Plaine), Combat à 2 armes, Vigilance primitive, Lecture des traces surnaturelles, Ennemis jurés, contre-attaque vs créature surnaturelle (DD 14) | Capacités sans usage (max 0) ; Vision dans le noir reste dans « Traits raciaux » ; Vitesse du coursier, Mouvement intuitif et Élégance d'Orien ajoutés en origine « Marque » | [x] |
+| Armure de cuir, dagues, arc + 20 flèches, rapières, sac d'explorateur et contenu | Équipement (tag « Combat » ; contenu du sac dans sa description) | [x] |
+| Bottes de filature arachnéenne, 2 pierres de communication (1×/j/pierre) | Équipement « Magique » + capacité origine « Objet » pour les charges | [x] |
+| Commun, Elfe ; armures intermédiaires, boucliers, armes de guerre | Maîtrises & langues (+ armures légères et armes courantes, maîtrises de base du rôdeur) | [x] |
+| Idéal, Lien, Défaut, Historique | Historique | [x] |
 
 **Fini quand** : toutes les lignes sont cochées, donc l'Excel n'est plus nécessaire pour jouer Da Mao.
+
+Contrôlé le 2026-12-19 : Mode Jeu (CA 15/17, vitesse 16,5/18 m, 4 PV temporaires via Changement), persistance au rechargement, mobile 375 px sans débordement dans les deux modes.
+
+### Bonus de CA optionnels (ajout après échange avec le MJ)
+
+Les champs « Bonus magique » et « Autre bonus » du bloc 4 ne servaient pas, et la case Bouclier était collée au total. Ils sont remplacés par une liste de lignes **nom / bonus / case à cocher** (`personnages.bonus_ca_optionnels`, jsonb) : une ligne cochée s'ajoute à la CA totale. La case reste cochable en Mode Jeu (clic sur toute la ligne) ; l'ajout et la suppression de lignes se font en Mode Édition.
+
+- SQL : nouvelle colonne, reprise des anciennes valeurs (chaque personnage garde une ligne Bouclier, cochée s'il en portait un ; un bonus magique ou autre non nul devient une ligne cochée), puis suppression de `bouclier`, `bonus_armure_magie` et `bonus_armure_autre`.
+- Da Mao : Bouclier retiré (il n'en porte pas), Combat à deux armes +1, Pourfendeur de monstres (créatures surnaturelles) +1.
+
+Contrôlé le 2026-12-19 : migration vérifiée (Kael garde son bouclier coché, CA 17 inchangée), Mode Édition (ajout, suppression avec confirmation, case → 16), Mode Jeu (clic sur la ligne ou sur la case → 15/16/17, boutons masqués), persistance au rechargement, mobile 375 px sans débordement sur les 12 onglets dans les deux modes (en Mode Jeu le nom passe à la ligne au lieu d'être coupé).

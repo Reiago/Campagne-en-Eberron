@@ -130,9 +130,11 @@ CREATE TABLE personnages (
   -- type_armure : 'sans' | 'legere' | 'intermediaire' | 'lourde'
   type_armure                 text        NOT NULL DEFAULT 'sans',
   bonus_armure                int         NOT NULL DEFAULT 0,
-  bouclier                    boolean     NOT NULL DEFAULT false,
-  bonus_armure_magie          int         NOT NULL DEFAULT 0,
-  bonus_armure_autre          int         NOT NULL DEFAULT 0,
+  -- Bonus optionnels cochables (bouclier, combat à deux armes…) :
+  -- [{ "nom": "Bouclier", "bonus": 2, "actif": false }, …]
+  -- Seules les lignes "actif" s'ajoutent à la CA totale.
+  bonus_ca_optionnels         jsonb       NOT NULL
+                              DEFAULT '[{"nom": "Bouclier", "bonus": 2, "actif": false}]',
 
   -- Bloc 5 · Points de vie
   -- type_de_vie : 'd6' | 'd8' | 'd10' | 'd12'
@@ -154,6 +156,7 @@ CREATE TABLE personnages (
 
   -- Bloc 9 · Sorts
   -- caracteristique_incantation : 'charisme' | 'sagesse' | 'intelligence'
+  -- (ou 'force' | 'dexterite' | 'constitution' si un objet l'impose)
   caracteristique_incantation text,
   -- Nombre maximal de sorts connus (classes à sorts connus) ; NULL = non suivi
   sorts_connus_max            int,
@@ -908,7 +911,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE personnages;
 
 INSERT INTO personnages (
   nom, classe_id, niveau, race_id, xp,
-  vitesse_base_m, type_armure, bonus_armure, bouclier,
+  vitesse_base_m, type_armure, bonus_armure, bonus_ca_optionnels,
   type_de_vie, pv_max, pv_actuel,
   caracteristique_incantation,
   maitrises_langues
@@ -917,7 +920,7 @@ INSERT INTO personnages (
     'Kael d''Cannith',
     (SELECT id FROM classes_catalogue WHERE nom = 'Artificier'), 3,
     (SELECT id FROM races_catalogue WHERE nom = 'Forgelier'), 900,
-    9, 'intermediaire', 16, false,
+    9, 'intermediaire', 16, '[{"nom": "Bouclier", "bonus": 2, "actif": false}]',
     'd8', 24, 24,
     'intelligence',
     'Commun, Nain, Elfique'
@@ -926,7 +929,7 @@ INSERT INTO personnages (
     'Sira Venti',
     (SELECT id FROM classes_catalogue WHERE nom = 'Roublard'), 4,
     (SELECT id FROM races_catalogue WHERE nom = 'Changelin'), 2700,
-    9, 'legere', 13, false,
+    9, 'legere', 13, '[{"nom": "Bouclier", "bonus": 2, "actif": false}]',
     'd8', 28, 20,
     NULL,
     'Commun, Argot des voleurs, Elfe'
@@ -935,7 +938,7 @@ INSERT INTO personnages (
     'Brother Toryn',
     (SELECT id FROM classes_catalogue WHERE nom = 'Paladin'), 2,
     (SELECT id FROM races_catalogue WHERE nom = 'Humain'), 300,
-    9, 'lourde', 18, true,
+    9, 'lourde', 18, '[{"nom": "Bouclier", "bonus": 2, "actif": true}]',
     'd10', 22, 22,
     'charisme',
     'Commun, Céleste'
