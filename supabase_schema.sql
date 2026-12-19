@@ -241,6 +241,13 @@ CREATE TABLE armes (
   bonus_degats_special int         NOT NULL DEFAULT 0,
   -- type_degats : 'tranchant' | 'perforant' | 'contondant' | autre
   type_degats          text,
+  -- portee : texte libre ('1,5 m', '45/180 m')
+  portee               text,
+  -- degats_conditionnels : dés en plus selon la cible ou la situation
+  -- ('1d6', '2d6'), lancés à part ; degats_conditionnels_note : libellé
+  -- court de la condition ('Marque du chasseur')
+  degats_conditionnels      text,
+  degats_conditionnels_note text,
   ordre                int         NOT NULL DEFAULT 0,
   created_at           timestamptz DEFAULT now()
 );

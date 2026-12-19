@@ -1732,6 +1732,43 @@ body.mode-jeu .repos-panel input[type="number"]:focus {
   .arme-carac-field { flex: 1 1 auto; }
 }
 
+/* Portée et dégâts conditionnels */
+.arme-cond-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+body.mode-jeu .arme-card.sans-portee .arme-portee-field { visibility: hidden; }
+body.mode-jeu .arme-card.sans-cond .arme-cond-grid { display: none; }
+@media (max-width: 480px) {
+  .arme-portee-field { grid-column: 1 / -1; }
+  body.mode-jeu .arme-card.sans-portee .arme-portee-field { display: none; }
+}
+
+.arme-degats-ligne {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.arme-degats-cond {
+  background: transparent;
+  border: 1px dashed var(--gold-dim);
+  border-radius: 3px;
+  color: var(--gold-light);
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 0.35rem;
+  line-height: 1.4;
+  cursor: help;
+}
+body.mode-jeu .arme-degats-cond { cursor: pointer; }
+body.mode-jeu .arme-degats-cond:hover { background: rgba(201,168,108,0.15); }
+.arme-degats-cond[hidden] { display: none; }
+
 .arme-totaux {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -15,6 +15,7 @@
 --   [x] Étape 2 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 3 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 4 — exécutée en local   [x] testée   [ ] exécutée en prod
+--   [x] Étape 5 — exécutée en local   [x] testée   [ ] exécutée en prod
 -- ============================================================
 
 
@@ -75,3 +76,15 @@ ALTER TABLE sorts
   ADD COLUMN utilisations_actuelles int  NOT NULL DEFAULT 0,
   ADD COLUMN rechargement           text,
   ADD COLUMN composante_materielle  text;
+
+
+-- ──────────────────────────────────────────────────────────────
+-- Étape 5 — Armes : portée et dégâts conditionnels
+-- ──────────────────────────────────────────────────────────────
+
+-- degats_conditionnels : formule de dés lancée à part ('1d6', '2d6').
+-- degats_conditionnels_note : libellé court ('Marque du chasseur').
+ALTER TABLE armes
+  ADD COLUMN portee                    text,
+  ADD COLUMN degats_conditionnels      text,
+  ADD COLUMN degats_conditionnels_note text;

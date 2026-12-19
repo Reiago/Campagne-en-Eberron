@@ -199,8 +199,8 @@ ALTER TABLE armes
   - `ajusterArmeCardLayout()` : placer les nouveaux champs correctement en mobile.
 
 **Fini quand**
-- [ ] L'arc long affiche sa portée.
-- [ ] La rapière affiche et lance séparément ses dégâts conditionnels.
+- [x] L'arc long affiche sa portée.
+- [x] La rapière affiche et lance séparément ses dégâts conditionnels.
 
 ---
 

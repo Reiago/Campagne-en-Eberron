@@ -783,6 +783,20 @@ function renderArmeCard(arme) {
         <label>Dég. spécial</label>
         <input type="number" class="arme-bdegats-input" placeholder="0" />
       </div>
+      <div class="fiche-field arme-portee-field">
+        <label>Portée</label>
+        <input type="text" class="arme-portee-input" placeholder="1,5 m ou 45/180 m" />
+      </div>
+    </div>
+    <div class="arme-cond-grid">
+      <div class="fiche-field arme-cond-de-field">
+        <label>Dégâts cond.</label>
+        <input type="text" class="arme-cond-de-input" placeholder="1d6" />
+      </div>
+      <div class="fiche-field arme-cond-note-field">
+        <label>Condition</label>
+        <input type="text" class="arme-cond-note-input" placeholder="Marque du chasseur" />
+      </div>
     </div>
     <div class="arme-totaux">
       <div class="arme-total-item arme-total-attaque">
@@ -792,7 +806,10 @@ function renderArmeCard(arme) {
       </div>
       <div class="arme-total-item arme-total-degats">
         <div class="arme-total-label">Dégâts</div>
-        <div class="arme-total-val champ-calcule val-clickable" id="arme-degats-${arme.id}">—</div>
+        <div class="arme-degats-ligne">
+          <div class="arme-total-val champ-calcule val-clickable" id="arme-degats-${arme.id}">—</div>
+          <button type="button" class="arme-degats-cond val-clickable mode-jeu-ok" hidden></button>
+        </div>
         <div class="arme-total-note arme-type-note"></div>
       </div>
     </div>
@@ -807,6 +824,9 @@ function renderArmeCard(arme) {
   card.querySelector('.arme-magie-input').value = arme.bonus_magie ?? 0;
   card.querySelector('.arme-bspecial-input').value = arme.bonus_special ?? 0;
   card.querySelector('.arme-bdegats-input').value = arme.bonus_degats_special ?? 0;
+  card.querySelector('.arme-portee-input').value = arme.portee ?? '';
+  card.querySelector('.arme-cond-de-input').value = arme.degats_conditionnels ?? '';
+  card.querySelector('.arme-cond-note-input').value = arme.degats_conditionnels_note ?? '';
 
   // Sauvegarde debounce pour cette arme
   let armeTimer = null;
@@ -824,6 +844,9 @@ function renderArmeCard(arme) {
           de_degats: arme.de_degats,
           bonus_degats_special: arme.bonus_degats_special,
           type_degats: arme.type_degats,
+          portee: arme.portee || null,
+          degats_conditionnels: arme.degats_conditionnels || null,
+          degats_conditionnels_note: arme.degats_conditionnels_note || null,
         });
         showSave('ok');
       } catch { showSave('error'); }
@@ -839,6 +862,22 @@ function renderArmeCard(arme) {
     arme.type_degats = e.target.value;
     scheduleArmeSave();
     card.querySelector('.arme-type-note').textContent = e.target.value;
+  });
+
+  card.querySelector('.arme-portee-input').addEventListener('input', e => {
+    arme.portee = e.target.value;
+    scheduleArmeSave();
+    recalculerArmeCard(card, arme);
+  });
+  card.querySelector('.arme-cond-de-input').addEventListener('input', e => {
+    arme.degats_conditionnels = e.target.value.trim();
+    scheduleArmeSave();
+    recalculerArmeCard(card, arme);
+  });
+  card.querySelector('.arme-cond-note-input').addEventListener('input', e => {
+    arme.degats_conditionnels_note = e.target.value;
+    scheduleArmeSave();
+    recalculerArmeCard(card, arme);
   });
 
   // Champs qui affectent les totaux calculés
@@ -906,6 +945,13 @@ function renderArmeCard(arme) {
     lancerDegats(arme.de_degats || '1d6', bonusTotal, (arme.nom || 'Arme') + ' — Dégâts');
   });
 
+  // Dégâts conditionnels : lancés seuls, en plus des dégâts de base.
+  card.querySelector('.arme-degats-cond').addEventListener('click', () => {
+    if (getMode() !== 'jeu' || !arme.degats_conditionnels) return;
+    lancerDegats(arme.degats_conditionnels, 0,
+      (arme.nom || 'Arme') + ' — ' + (arme.degats_conditionnels_note || 'Dégâts cond.'));
+  });
+
   recalculerArmeCard(card, arme);
   ajusterArmeCardLayout(card);
   return card;
@@ -920,6 +966,7 @@ function ajusterArmeCardLayout(card) {
   const maitriseWrap = card.querySelector('.arme-maitrise-wrap');
   const bspecialField = card.querySelector('.arme-bspecial-field');
   const bdegatsField  = card.querySelector('.arme-bdegats-field');
+  const porteeField   = card.querySelector('.arme-portee-field');
   const totalAttaque  = card.querySelector('.arme-total-attaque');
   const totalDegats   = card.querySelector('.arme-total-degats');
   if (!header || !detailsGrid || !caracField || !magieField || !bspecialField || !bdegatsField) return;
@@ -931,7 +978,7 @@ function ajusterArmeCardLayout(card) {
     if (bdegatsField.parentElement !== totalDegats) totalDegats?.prepend(bdegatsField);
   } else {
     if (caracField.parentElement !== header) header.insertBefore(caracField, maitriseWrap);
-    if (bdegatsField.parentElement !== detailsGrid) detailsGrid.appendChild(bdegatsField);
+    if (bdegatsField.parentElement !== detailsGrid) detailsGrid.insertBefore(bdegatsField, porteeField);
     if (bspecialField.parentElement !== detailsGrid) detailsGrid.insertBefore(bspecialField, bdegatsField);
   }
 }
@@ -956,6 +1003,19 @@ function recalculerArmeCard(card, arme) {
 
   const typeNote = card.querySelector('.arme-type-note');
   if (typeNote) typeNote.textContent = arme.type_degats ?? '';
+
+  // « 1d8+5 (+1d6) », la condition en info-bulle.
+  const condEl = card.querySelector('.arme-degats-cond');
+  const cond = (arme.degats_conditionnels ?? '').trim();
+  if (condEl) {
+    condEl.hidden = !cond;
+    condEl.textContent = cond ? `(+${cond.replace(/^\+/, '')})` : '';
+    condEl.title = cond
+      ? (arme.degats_conditionnels_note ? arme.degats_conditionnels_note + ' — ' : '') + 'lancer ' + cond
+      : '';
+  }
+  card.classList.toggle('sans-portee', !(arme.portee ?? '').trim());
+  card.classList.toggle('sans-cond', !cond && !(arme.degats_conditionnels_note ?? '').trim());
 }
 
 function recalculerArmes() {
@@ -2458,12 +2518,9 @@ function renderCapaciteInfos(card, cap) {
   el.classList.toggle('vide', !morceaux.length);
 }
 
-// Lance une formule simple « XdY », « XdY+Z » ou « XdY-Z ».
+// Lance une formule de dés (« 1d4 », « 1d6+2 », « 1d4+1d6 »…).
 function lancerFormuleDe(formule, label) {
-  const m = /^\s*(\d+d\d+)\s*(?:([+-])\s*(\d+))?\s*$/i.exec(formule || '');
-  if (!m) { lancerDegats(formule, 0, label); return; }
-  const bonus = m[2] ? (m[2] === '-' ? -1 : 1) * Number(m[3]) : 0;
-  lancerDegats(m[1].toLowerCase(), bonus, label);
+  lancerDegats(formule, 0, label);
 }
 
 // Les PV temporaires ne se cumulent pas : on garde la plus grande valeur.
