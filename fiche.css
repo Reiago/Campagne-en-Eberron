@@ -196,6 +196,65 @@
 }
 
 #parametres-main .fiche-bloc { margin-bottom: 2rem; }
+#parametres-main .fiche-bloc[hidden] { display: none; }
+
+/* Bouton « Retour à la fiche » : même aspect que Mode Jeu, mais c'est un lien */
+a.btn-retour { display: inline-block; text-decoration: none; }
+a.btn-retour:hover { color: var(--gold-light); background: rgba(201,168,108,0.14); }
+@media (max-width: 480px) {
+  a.btn-retour .txt-long { display: none; }
+}
+
+.param-aide {
+  color: var(--text-muted);
+  font-size: 15px;
+  margin: 0 0 1rem;
+}
+.param-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.btn-param {
+  background: transparent;
+  border: 1px solid var(--gold-dim);
+  border-radius: 3px;
+  color: var(--gold);
+  cursor: pointer;
+  font-family: var(--font-heading);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.55rem 1.1rem;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.btn-param:hover:not(:disabled) { color: var(--gold-light); border-color: var(--gold); background: rgba(201,168,108,0.08); }
+.btn-param:disabled { opacity: 0.5; cursor: wait; }
+.param-statut {
+  margin: 0.9rem 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+.param-statut[hidden] { display: none; }
+.param-statut.erreur { color: #D87060; font-style: normal; }
+.param-case {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: 14px;
+  margin: 0 0 1.25rem;
+  cursor: pointer;
+}
+.param-liste {
+  margin: -0.5rem 0 1.25rem;
+  padding-left: 1.1rem;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.param-liste[hidden] { display: none; }
 
 .fiche-bloc { display: none; }
 .fiche-bloc.active { display: block; }

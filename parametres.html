@@ -22,9 +22,10 @@
 
 <div class="fiche-topbar">
   <div class="fiche-auth-bar">
-    <div class="fiche-auth-left">
-      <a class="btn-gear" href="fiche.html" title="Retour à la fiche">←</a>
-      <span>Paramètres</span>
+    <span id="perso-titre">Paramètres</span>
+    <div class="fiche-auth-right">
+      <a class="btn-mode actif btn-retour" id="btn-retour" href="fiche.html" title="Retour à la fiche de personnage">← <span class="txt-long">Retour à la </span>fiche</a>
+      <a class="btn-icone btn-accueil" href="index.html" title="Retour à l'accueil" aria-label="Retour à l'accueil">⌂</a>
     </div>
   </div>
 </div>
@@ -48,11 +49,49 @@
     </div>
   </section>
 
+  <section class="fiche-bloc active" id="bloc-transfert" hidden>
+    <h2 class="bloc-title">Sauvegarde de la fiche</h2>
+    <p class="param-aide">
+      Exportez la fiche dans un fichier pour la sauvegarder ou la transférer.
+      Importer un fichier <strong>remplace tout le contenu</strong> de cette fiche.
+    </p>
+    <div class="param-actions">
+      <button class="btn-param" id="btn-export">⇩ Exporter la fiche</button>
+      <button class="btn-param" id="btn-import">⇧ Importer une fiche…</button>
+      <input type="file" id="input-import" accept=".json,application/json" hidden />
+    </div>
+    <p class="param-statut" id="transfert-statut" hidden></p>
+  </section>
+
   <section class="fiche-bloc active">
     <h2 class="bloc-title">Compte</h2>
     <button class="btn-deconnexion" id="btn-logout">Déconnexion</button>
   </section>
 </main>
+
+<div class="modal-overlay" id="import-modal" hidden>
+  <div class="modal-box">
+    <p id="import-modal-message"></p>
+    <label class="param-case">
+      <input type="checkbox" id="import-modal-sauvegarde" checked />
+      Télécharger d'abord une sauvegarde de la fiche actuelle
+    </label>
+    <div class="modal-actions">
+      <button class="btn-modal-cancel" id="import-modal-cancel">Annuler</button>
+      <button class="btn-modal-confirm" id="import-modal-ok">Remplacer la fiche</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="info-modal" hidden>
+  <div class="modal-box">
+    <p id="info-modal-message"></p>
+    <ul class="param-liste" id="info-modal-liste" hidden></ul>
+    <div class="modal-actions">
+      <button class="btn-modal-confirm" id="info-modal-ok" style="color: var(--gold-light); border-color: var(--gold-dim);">OK</button>
+    </div>
+  </div>
+</div>
 
 <script type="module" src="parametres.js"></script>
 </body>
