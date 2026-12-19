@@ -53,7 +53,7 @@ const NIVEAUX_SORTS_LABELS = { 0: 'Sorts mineurs' };
 for (let i = 1; i <= 9; i++) NIVEAUX_SORTS_LABELS[i] = 'Niveau ' + i;
 const RECHARGEMENTS = { court: 'Repos court', long: 'Repos long', aube: "À l'aube", jamais: 'Jamais' };
 const ACTIONS_REQUISES = ['Action', 'Action bonus', 'Réaction', 'Libre'];
-const ORIGINE_LABELS = { perso: 'Perso', race: 'Race', classe: 'Classe' };
+const ORIGINE_LABELS = { perso: 'Perso', race: 'Race', classe: 'Classe', marque: 'Marque', don: 'Don', objet: 'Objet' };
 // Taux de conversion en pièces de cuivre (PC), utilisés pour la valeur des
 // objets et le résumé de monnaie (objets tagués "Monnaie").
 const TAUX_PC = { pp: 1000, po: 100, pe: 50, pa: 10, pc: 1 };
@@ -433,7 +433,7 @@ function bindChampUnite(f) {
 }
 
 function remplirIdentite() {
-  const champsTxt = ['nom', 'dieu', 'devise', 'description_physique'];
+  const champsTxt = ['nom', 'sous_classe', 'marque_draconique', 'dieu', 'devise', 'description_physique'];
   const champsNum = ['niveau', 'xp'];
   const champsUnite = ['age', 'taille_cm', 'poids_kg'];
 
@@ -629,9 +629,14 @@ function remplirDeplacements() {
   recalculerDeplacements();
 }
 
+// Distance en mètres, format français : 16,5 m ; 8,25 m ; 9 m
+function fmtMetres(v) {
+  return Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' m';
+}
+
 function recalculerVitesses() {
   const base = perso?.vitesse_base_m ?? null;
-  const baseAff = base != null ? base + ' m' : '—';
+  const baseAff = base != null ? fmtMetres(base) : '—';
 
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
 
@@ -640,10 +645,10 @@ function recalculerVitesses() {
   // Nage : valeur manuelle si saisie, sinon base / 2
   const nage = perso?.vitesse_nage_m;
   if (nage != null) {
-    set('dep-disp-nage', nage + ' m');
+    set('dep-disp-nage', fmtMetres(nage));
     set('dep-note-nage', '');
   } else if (base != null) {
-    set('dep-disp-nage', (base / 2) + ' m');
+    set('dep-disp-nage', fmtMetres(base / 2));
     set('dep-note-nage', 'base ÷ 2');
   } else {
     set('dep-disp-nage', '—');
@@ -653,10 +658,10 @@ function recalculerVitesses() {
   // Escalade : même règle que nage
   const escalade = perso?.vitesse_escalade_m;
   if (escalade != null) {
-    set('dep-disp-escalade', escalade + ' m');
+    set('dep-disp-escalade', fmtMetres(escalade));
     set('dep-note-escalade', '');
   } else if (base != null) {
-    set('dep-disp-escalade', (base / 2) + ' m');
+    set('dep-disp-escalade', fmtMetres(base / 2));
     set('dep-note-escalade', 'base ÷ 2');
   } else {
     set('dep-disp-escalade', '—');
@@ -665,7 +670,7 @@ function recalculerVitesses() {
 
   // Vol : uniquement si valeur saisie
   const vol = perso?.vitesse_vol_m;
-  set('dep-disp-vol', vol != null ? vol + ' m' : '—');
+  set('dep-disp-vol', vol != null ? fmtMetres(vol) : '—');
 }
 
 function recalculerDeplacements() {
@@ -677,10 +682,10 @@ function recalculerDeplacements() {
 
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
   set('dep-force-label', valForce);
-  set('dep-saut-long-elan', ftToM(sautLongueur(valForce, true)) + ' m');
-  set('dep-saut-long-sans', ftToM(sautLongueur(valForce, false)) + ' m');
-  set('dep-saut-haut-elan', ftToM(sautHauteur(modForce, true)) + ' m');
-  set('dep-saut-haut-sans', ftToM(sautHauteur(modForce, false)) + ' m');
+  set('dep-saut-long-elan', fmtMetres(ftToM(sautLongueur(valForce, true))));
+  set('dep-saut-long-sans', fmtMetres(ftToM(sautLongueur(valForce, false))));
+  set('dep-saut-haut-elan', fmtMetres(ftToM(sautHauteur(modForce, true))));
+  set('dep-saut-haut-sans', fmtMetres(ftToM(sautHauteur(modForce, false))));
   set('dep-charge-max', chargeMax(valForce) + ' kg');
   recalculerVitesses();
 }
@@ -2071,6 +2076,9 @@ function renderCapaciteCard(cap) {
   card.classList.toggle('no-desc', !cap.description);
 
   const origine = cap.origine ?? 'perso';
+  // Origine modifiable en Mode Édition, sauf pour une capacité copiée du
+  // catalogue MJ (race/classe) : son origine découle du catalogue.
+  const origineModifiable = !cap.catalogue_id;
   card.innerHTML = `
     <div class="capacite-header">
       <div class="fiche-field capacite-nom-field">
@@ -2096,17 +2104,38 @@ function renderCapaciteCard(cap) {
       </div>
       <button class="btn-structurel capacite-del-btn" title="Supprimer cette capacité">✕</button>
     </div>
+    <div class="edition-only">
+      <div class="capacite-details-row">
+        <div class="fiche-field capacite-duree-field">
+          <label>Durée</label>
+          <input type="text" class="capacite-duree-input" placeholder="1 minute" />
+        </div>
+        <div class="fiche-field capacite-de-field">
+          <label>Dé</label>
+          <input type="text" class="capacite-de-input" placeholder="1d4" />
+        </div>
+        <div class="fiche-field capacite-pvtemp-field">
+          <label>PV temp.</label>
+          <input type="number" class="capacite-pvtemp-input" min="0" placeholder="0" />
+        </div>
+      </div>
+    </div>
     <div class="capacite-usage-row">
       <span class="capacite-usage-label">Utilisations</span>
       <div class="capacite-cases"></div>
+      <input type="number" class="capacite-depense-input mode-jeu-ok" min="1" value="1" title="Nombre d'utilisations à dépenser" />
       <button class="btn-capacite-utiliser mode-jeu-ok">Utiliser (−1)</button>
+      <span class="capacite-infos jeu-only"></span>
     </div>
     <details class="capacite-description-wrap">
       <summary>
         <span class="capacite-summary-content">
           Description
           <span class="capacite-meta-sep">—</span>
-          <span class="capacite-origine-badge" data-origine="${origine}">${ORIGINE_LABELS[origine] ?? origine}</span>
+          <span class="capacite-origine-badge${origineModifiable ? ' jeu-only' : ''}" data-origine="${origine}">${ORIGINE_LABELS[origine] ?? origine}</span>
+          ${origineModifiable ? `<select class="capacite-origine-select edition-only" title="Origine de la capacité">
+            ${Object.entries(ORIGINE_LABELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+          </select>` : ''}
           <span class="capacite-meta-sep">—</span>
           <input type="text" class="capacite-categorie-input" placeholder="Catégorie" />
         </span>
@@ -2121,6 +2150,11 @@ function renderCapaciteCard(cap) {
   card.querySelector('.capacite-rechargement-select').value = cap.rechargement ?? 'long';
   card.querySelector('.capacite-action-select').value = cap.action_requise ?? '';
   card.querySelector('.capacite-description-input').value = cap.description ?? '';
+  const origineSelect = card.querySelector('.capacite-origine-select');
+  if (origineSelect) origineSelect.value = origine;
+  card.querySelector('.capacite-duree-input').value = cap.duree ?? '';
+  card.querySelector('.capacite-de-input').value = cap.de ?? '';
+  card.querySelector('.capacite-pvtemp-input').value = cap.pv_temporaires ?? '';
 
   let capaciteTimer = null;
   const scheduleCapaciteSave = () => {
@@ -2136,6 +2170,10 @@ function renderCapaciteCard(cap) {
           rechargement: cap.rechargement,
           action_requise: cap.action_requise || null,
           description: cap.description,
+          origine: cap.origine ?? 'perso',
+          duree: cap.duree || null,
+          de: cap.de || null,
+          pv_temporaires: cap.pv_temporaires ?? null,
         });
         showSave('ok');
       } catch { showSave('error'); }
@@ -2153,6 +2191,17 @@ function renderCapaciteCard(cap) {
   // Le champ vit dans <summary> (pour rester sur la ligne "Description") :
   // sans ça, cliquer dedans pour l'éditer replierait/déplierait le détail.
   card.querySelector('.capacite-categorie-input').addEventListener('click', e => e.stopPropagation());
+  if (origineSelect) {
+    // Même raison que la catégorie : le select vit dans <summary>.
+    origineSelect.addEventListener('click', e => e.stopPropagation());
+    origineSelect.addEventListener('change', e => {
+      cap.origine = e.target.value;
+      const badge = card.querySelector('.capacite-origine-badge');
+      badge.dataset.origine = cap.origine;
+      badge.textContent = ORIGINE_LABELS[cap.origine] ?? cap.origine;
+      scheduleCapaciteSave();
+    });
+  }
   card.querySelector('.capacite-max-input').addEventListener('input', e => {
     cap.max_utilisations = Math.max(0, Number(e.target.value) || 0);
     if ((cap.utilisations_actuelles ?? 0) > cap.max_utilisations) cap.utilisations_actuelles = cap.max_utilisations;
@@ -2173,10 +2222,34 @@ function renderCapaciteCard(cap) {
     scheduleCapaciteSave();
   });
 
-  card.querySelector('.btn-capacite-utiliser').addEventListener('click', () => {
-    cap.utilisations_actuelles = Math.min(cap.max_utilisations ?? 0, (cap.utilisations_actuelles ?? 0) + 1);
+  card.querySelector('.capacite-duree-input').addEventListener('input', e => {
+    cap.duree = e.target.value;
     scheduleCapaciteSave();
+    renderCapaciteInfos(card, cap);
+  });
+  card.querySelector('.capacite-de-input').addEventListener('input', e => {
+    cap.de = e.target.value.trim();
+    scheduleCapaciteSave();
+    renderCapaciteInfos(card, cap);
+  });
+  card.querySelector('.capacite-pvtemp-input').addEventListener('input', e => {
+    cap.pv_temporaires = e.target.value === '' ? null : Math.max(0, Number(e.target.value) || 0);
+    scheduleCapaciteSave();
+    renderCapaciteInfos(card, cap);
+  });
+
+  const depenseInput = card.querySelector('.capacite-depense-input');
+  depenseInput.addEventListener('input', () => majBoutonUtiliser(card, cap));
+
+  card.querySelector('.btn-capacite-utiliser').addEventListener('click', () => {
+    const restantes = (cap.max_utilisations ?? 0) - (cap.utilisations_actuelles ?? 0);
+    const n = Math.min(restantes, Math.max(1, Number(depenseInput.value) || 1));
+    if (n <= 0) return;
+    cap.utilisations_actuelles = (cap.utilisations_actuelles ?? 0) + n;
+    scheduleCapaciteSave();
+    depenseInput.value = 1;
     renderCapaciteCases(card, cap);
+    if (cap.pv_temporaires) appliquerPVTemporaires(cap.pv_temporaires);
   });
 
   card.querySelector('.capacite-del-btn').addEventListener('click', async () => {
@@ -2198,7 +2271,76 @@ function renderCapaciteCard(cap) {
   });
 
   renderCapaciteCases(card, cap);
+  renderCapaciteInfos(card, cap);
   return card;
+}
+
+// Ligne compacte du Mode Jeu : « 1 minute · [1d4] · 4 PV temp. » ; le dé est cliquable.
+function renderCapaciteInfos(card, cap) {
+  const el = card.querySelector('.capacite-infos');
+  if (!el) return;
+  el.innerHTML = '';
+  const morceaux = [];
+  if (cap.duree) {
+    const span = document.createElement('span');
+    span.textContent = cap.duree;
+    morceaux.push(span);
+  }
+  if (cap.de) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'capacite-de-btn mode-jeu-ok';
+    btn.textContent = cap.de;
+    btn.title = 'Lancer ' + cap.de;
+    btn.addEventListener('click', () => lancerFormuleDe(cap.de, cap.nom || 'Capacité'));
+    morceaux.push(btn);
+  }
+  if (cap.pv_temporaires) {
+    const span = document.createElement('span');
+    span.textContent = cap.pv_temporaires + ' PV temp.';
+    morceaux.push(span);
+  }
+  morceaux.forEach((m, i) => {
+    if (i > 0) {
+      const sep = document.createElement('span');
+      sep.className = 'capacite-meta-sep';
+      sep.textContent = '·';
+      el.appendChild(sep);
+    }
+    el.appendChild(m);
+  });
+  el.classList.toggle('vide', !morceaux.length);
+}
+
+// Lance une formule simple « XdY », « XdY+Z » ou « XdY-Z ».
+function lancerFormuleDe(formule, label) {
+  const m = /^\s*(\d+d\d+)\s*(?:([+-])\s*(\d+))?\s*$/i.exec(formule || '');
+  if (!m) { lancerDegats(formule, 0, label); return; }
+  const bonus = m[2] ? (m[2] === '-' ? -1 : 1) * Number(m[3]) : 0;
+  lancerDegats(m[1].toLowerCase(), bonus, label);
+}
+
+// Les PV temporaires ne se cumulent pas : on garde la plus grande valeur.
+function appliquerPVTemporaires(valeur) {
+  const actuels = perso.pv_temporaires ?? 0;
+  if (valeur <= actuels) return;
+  schedulePersoSave({ pv_temporaires: valeur });
+  const pvTempEl = document.getElementById('pv-temporaires');
+  if (pvTempEl) pvTempEl.value = valeur;
+}
+
+// Dépense multiple : le champ n'apparaît que si la capacité a plus d'une utilisation.
+function majBoutonUtiliser(card, cap) {
+  const btn = card.querySelector('.btn-capacite-utiliser');
+  const input = card.querySelector('.capacite-depense-input');
+  if (!btn || !input) return;
+  const max = cap.max_utilisations ?? 0;
+  const restantes = max - (cap.utilisations_actuelles ?? 0);
+  input.hidden = max <= 1 || restantes <= 0;
+  input.max = Math.max(1, restantes);
+  const n = max <= 1 ? 1 : Math.min(Math.max(1, Number(input.value) || 1), Math.max(1, restantes));
+  btn.textContent = `Utiliser (−${n})`;
+  btn.disabled = max <= 0 || restantes <= 0;
 }
 
 function renderCapaciteCases(card, cap) {
@@ -2221,6 +2363,7 @@ function renderCapaciteCases(card, cap) {
     container.appendChild(cb);
   }
   if (btnUtiliser) btnUtiliser.disabled = max <= 0 || (cap.utilisations_actuelles ?? 0) >= max;
+  majBoutonUtiliser(card, cap);
 }
 
 const capaciteSaveTimers = {};
