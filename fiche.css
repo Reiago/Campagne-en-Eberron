@@ -30,15 +30,22 @@
   font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.fiche-auth-left {
+.fiche-auth-right {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  margin-left: 0.75rem;
 }
 
-.btn-gear {
+/* Boutons ronds de la barre : accueil, paramètres */
+.btn-icone {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -52,7 +59,8 @@
   transition: color 0.2s, border-color 0.2s, background 0.2s;
   flex-shrink: 0;
 }
-.btn-gear:hover {
+.btn-accueil { font-size: 16px; line-height: 1; }
+.btn-icone:hover {
   color: var(--gold-light);
   border-color: var(--gold-dim);
   background: rgba(201,168,108,0.08);
@@ -1316,11 +1324,16 @@ td.comp-val-cell {
   color: var(--text-dim);
   cursor: pointer;
   font-family: var(--font-heading);
-  font-size: 9px;
-  letter-spacing: 0.1em;
+  font-size: 10px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  padding: 0.28rem 0.65rem;
+  min-width: 10rem;
+  padding: 0.4rem 1.2rem;
+  text-align: center;
   transition: color 0.2s, border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+@media (max-width: 480px) {
+  .btn-mode { min-width: 0; padding: 0.4rem 0.7rem; }
 }
 .btn-mode.actif {
   color: var(--gold-light);
