@@ -71,3 +71,48 @@ export function sautHauteur(modForce, avecElan) {
 export function chargeMax(valeurForce) {
   return valeurForce * 7.5;
 }
+
+// ── États activables (Changement, Deux armes, Rage…) ─────────────────────────
+
+// Somme d'un bonus chiffré (bonus_ca, bonus_vitesse_m, bonus_toucher) sur les
+// états actifs.
+export function sommeEtats(etats, champ) {
+  return (etats || [])
+    .filter(e => e.actif)
+    .reduce((s, e) => s + (Number(e[champ]) || 0), 0);
+}
+
+// Un état s'applique à une arme selon armes_concernees : 'toutes', ou la
+// caractéristique de l'arme ('force' | 'dexterite').
+export function etatConcerneArme(etat, arme) {
+  const cible = etat.armes_concernees || 'toutes';
+  return cible === 'toutes' || cible === (arme.caracteristique || 'force');
+}
+
+// Bonus au toucher des états actifs qui concernent l'arme.
+export function bonusToucherEtats(etats, arme) {
+  return (etats || [])
+    .filter(e => e.actif && etatConcerneArme(e, arme))
+    .reduce((s, e) => s + (Number(e.bonus_toucher) || 0), 0);
+}
+
+// Bonus de dégâts des états actifs qui concernent l'arme.
+// Chaque formule ('+2', '1d4', '1d6+2') est découpée en dés et en constante :
+// renvoie { des: '+1d6+1d4' (à ajouter à la formule de l'arme), constante: 2 }.
+// Les termes non reconnus sont ignorés.
+export function bonusDegatsEtats(etats, arme) {
+  let des = '';
+  let constante = 0;
+  (etats || [])
+    .filter(e => e.actif && etatConcerneArme(e, arme) && e.bonus_degats)
+    .forEach(e => {
+      const brut = String(e.bonus_degats).replace(/\s+/g, '').toLowerCase();
+      (brut.match(/[+-]?[^+-]+/g) || []).forEach(t => {
+        const signe = t.startsWith('-') ? '-' : '+';
+        const corps = t.replace(/^[+-]/, '');
+        if (/^\d+$/.test(corps)) constante += (signe === '-' ? -1 : 1) * parseInt(corps, 10);
+        else if (/^\d*d\d+$/.test(corps)) des += signe + corps;
+      });
+    });
+  return { des, constante };
+}

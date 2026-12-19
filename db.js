@@ -167,6 +167,35 @@ export async function deleteCapacite(id) {
   if (error) throw error;
 }
 
+// ── États activables ─────────────────────────────────────────────────────────
+
+export async function getEtats(personnageId) {
+  const { data, error } = await supabase
+    .from('etats')
+    .select('*')
+    .eq('personnage_id', personnageId)
+    .order('ordre')
+    .order('created_at');
+  if (error) throw error;
+  return data;
+}
+
+export async function addEtat(data) {
+  const { data: result, error } = await supabase.from('etats').insert(data).select().single();
+  if (error) throw error;
+  return result;
+}
+
+export async function updateEtat(id, data) {
+  const { error } = await supabase.from('etats').update(data).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteEtat(id) {
+  const { error } = await supabase.from('etats').delete().eq('id', id);
+  if (error) throw error;
+}
+
 // ── Équipement ───────────────────────────────────────────────────────────────
 
 export async function getEquipement(personnageId) {

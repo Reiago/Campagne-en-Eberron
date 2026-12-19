@@ -3112,3 +3112,117 @@ body.mode-jeu .capacites-catalogue-panel { display: none !important; }
   text-transform: uppercase;
 }
 .btn-modal-confirm:hover { background: rgba(200,80,60,0.1); }
+
+/* ── États activables (étape 7) ─────────────────────────────────────────────── */
+.etats-barre {
+  margin: 0 0 1.25rem;
+  padding: 0.5rem 0.65rem;
+  background: var(--stone-mid);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.etats-barre[hidden] { display: none; }
+
+.etats-bascules {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.etats-bascules::before {
+  content: 'États';
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-right: 0.2rem;
+}
+
+.etat-bascule {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-heading);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.75rem;
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.etat-bascule::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  flex-shrink: 0;
+}
+.etat-bascule:hover { border-color: var(--gold-dim); color: var(--gold-light); }
+/* Actif = doré */
+.etat-bascule[data-actif="1"] {
+  color: var(--gold-light);
+  border-color: var(--gold);
+  background: rgba(201,168,108,0.16);
+  box-shadow: 0 0 8px rgba(201,168,108,0.3);
+  font-weight: 600;
+}
+.etat-bascule[data-actif="1"]::before { background: var(--gold); border-color: var(--gold); }
+/* Mode Édition : bascules visibles mais inactives */
+body.mode-edition .etat-bascule { cursor: default; opacity: 0.6; }
+body.mode-edition .etat-bascule:hover { border-color: var(--border-strong); color: var(--text-muted); }
+body.mode-edition .etat-bascule[data-actif="1"]:hover { border-color: var(--gold); color: var(--gold-light); }
+
+.etats-bandeau {
+  margin-top: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--border);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.etats-bandeau[hidden] { display: none; }
+.etat-bandeau-ligne + .etat-bandeau-ligne { margin-top: 0.2rem; }
+.etat-bandeau-ligne strong { color: var(--gold-light); font-weight: 600; }
+
+/* Valeur calculée modifiée par un état actif (CA, vitesse, armes) */
+.modifie-par-etat {
+  color: var(--gold-light) !important;
+  text-shadow: 0 0 8px rgba(201,168,108,0.45);
+}
+#dep-note-base:empty { display: none; }
+
+/* Édition des états (bloc 10) */
+.etats-aide {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text-dim);
+  margin: -0.25rem 0 0.75rem;
+}
+.etat-capacite-field { flex: 0 0 200px; }
+.etat-bonus-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) 1.6fr;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+.etat-card .fiche-field textarea { width: 100%; }
+
+@media (max-width: 700px) {
+  /* Nom et capacité côte à côte, le ✕ reste sur la même ligne */
+  .etat-card .capacite-header { flex-wrap: nowrap; }
+  .etat-card .capacite-nom-field,
+  .etat-capacite-field { flex: 1 1 0; min-width: 0; }
+  .etat-capacite-field select { width: 100%; }
+}
+@media (max-width: 480px) {
+  .etat-bonus-grid { grid-template-columns: repeat(2, 1fr); }
+  .etat-armes-field { grid-column: 1 / -1; }
+  .etat-bascule { font-size: 9px; padding: 0.3rem 0.6rem; }
+  .etats-bandeau { font-size: 13px; }
+}

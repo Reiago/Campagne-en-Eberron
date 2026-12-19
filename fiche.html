@@ -53,6 +53,12 @@
 <!-- ── Contenu des blocs ── -->
 <main id="fiche-main">
 
+  <!-- ── États activables : visibles dans tous les blocs ── -->
+  <div class="etats-barre" id="etats-barre" hidden>
+    <div class="etats-bascules" id="etats-bascules"></div>
+    <div class="etats-bandeau" id="etats-bandeau" hidden></div>
+  </div>
+
   <!-- ── Bloc 1 : Identité ── -->
   <section class="fiche-bloc active" id="bloc-identite">
     <h2 class="bloc-title">Identité du personnage</h2>
@@ -216,6 +222,7 @@
       <div class="dep-vitesse-card">
         <div class="dep-saut-label">Base</div>
         <div class="dep-vitesse-val" id="dep-disp-base">— m</div>
+        <div class="dep-saut-note" id="dep-note-base"></div>
         <div class="fiche-field edition-only dep-vitesse-input-wrap">
           <input id="dep-vitesse_base_m" type="number" min="0" step="1.5" placeholder="9" />
         </div>
@@ -505,6 +512,15 @@
       <button class="btn-add-capacite" id="btn-add-capacite">+ Ajouter une capacité</button>
     </div>
     <div id="capacites-catalogue-panel" class="capacites-catalogue-panel" hidden></div>
+
+    <div class="edition-only">
+      <h3 class="bloc-subtitle">États activables</h3>
+      <p class="etats-aide">Activés en Mode Jeu depuis la barre en haut de la fiche, ils modifient la CA, la vitesse et les armes. Un repos les désactive.</p>
+      <div id="etats-container"></div>
+      <div class="capacites-footer">
+        <button class="btn-add-capacite" id="btn-add-etat">+ Ajouter un état</button>
+      </div>
+    </div>
   </section>
 
   <section class="fiche-bloc" id="bloc-historique">
@@ -572,6 +588,15 @@
     <div class="modal-actions">
       <button class="btn-modal-cancel" id="bonus-cond-modal-cancel">Annuler</button>
       <button class="btn-modal-confirm" id="bonus-cond-modal-ok" style="color: var(--gold-light); border-color: var(--gold-dim);">Valider</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="info-modal" hidden>
+  <div class="modal-box">
+    <p id="info-modal-message"></p>
+    <div class="modal-actions">
+      <button class="btn-modal-confirm" id="info-modal-ok" style="color: var(--gold-light); border-color: var(--gold-dim);">OK</button>
     </div>
   </div>
 </div>

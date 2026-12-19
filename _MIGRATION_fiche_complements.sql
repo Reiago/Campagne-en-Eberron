@@ -17,6 +17,7 @@
 --   [x] Étape 4 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 5 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 6 — exécutée en local   [x] testée   [ ] exécutée en prod
+--   [x] Étape 7 — exécutée en local   [x] testée   [ ] exécutée en prod
 -- ============================================================
 
 
@@ -103,3 +104,49 @@ ALTER TABLE competences
 -- { "intelligence": { "bonus_de": null, "condition": "Avantage vs magie" }, … }
 ALTER TABLE caracteristiques
   ADD COLUMN jds_conditions jsonb NOT NULL DEFAULT '{}';
+
+
+-- ──────────────────────────────────────────────────────────────
+-- Étape 7 — États activables
+-- ──────────────────────────────────────────────────────────────
+
+-- États qu'on active en combat (Changement, Deux armes, Rage…) et qui
+-- modifient automatiquement CA, vitesse, toucher et dégâts.
+CREATE TABLE etats (
+  id               uuid         DEFAULT gen_random_uuid() PRIMARY KEY,
+  personnage_id    uuid         NOT NULL REFERENCES personnages(id) ON DELETE CASCADE,
+  nom              text         NOT NULL,
+  actif            boolean      NOT NULL DEFAULT false,
+  -- capacité consommée à l'activation (facultatif)
+  capacite_id      uuid         REFERENCES capacites(id) ON DELETE SET NULL,
+  bonus_ca         int          NOT NULL DEFAULT 0,
+  bonus_vitesse_m  numeric(4,1) NOT NULL DEFAULT 0,
+  bonus_toucher    int          NOT NULL DEFAULT 0,
+  -- formule ajoutée aux dégâts : '+2', '1d4', '1d6+2'
+  bonus_degats     text,
+  -- armes concernées : 'toutes' | 'force' | 'dexterite'
+  armes_concernees text         NOT NULL DEFAULT 'toutes'
+                   CHECK (armes_concernees IN ('toutes', 'force', 'dexterite')),
+  -- effets non chiffrés, affichés dans le bandeau quand l'état est actif
+  effets           text,
+  ordre            int          NOT NULL DEFAULT 0,
+  created_at       timestamptz  DEFAULT now()
+);
+CREATE INDEX idx_etats_pid ON etats(personnage_id, ordre);
+ALTER TABLE etats ENABLE ROW LEVEL SECURITY;
+
+-- Même policy que les autres tables du personnage. En local (vérifié le
+-- 2026-12-19 via pg_policies), toutes portent encore "dev_all".
+-- En prod, vérifier d'abord la policy de la table capacites :
+--   SELECT policyname FROM pg_policies WHERE tablename = 'capacites';
+-- → "dev_all" : exécuter la ligne ci-dessous.
+CREATE POLICY "dev_all" ON etats FOR ALL USING (true) WITH CHECK (true);
+-- → "prod_capacites" : exécuter plutôt celle-ci (au lieu de "dev_all") :
+-- CREATE POLICY "prod_etats" ON etats
+--   FOR ALL USING (
+--     EXISTS (
+--       SELECT 1 FROM personnages p
+--       WHERE p.id = personnage_id
+--         AND (p.user_id = auth.uid() OR is_mj())
+--     )
+--   );

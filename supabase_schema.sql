@@ -17,6 +17,7 @@ DROP TABLE IF EXISTS equipement_tags     CASCADE;
 DROP TABLE IF EXISTS tags                CASCADE;
 DROP TABLE IF EXISTS equipement          CASCADE;
 DROP TABLE IF EXISTS equipement_base     CASCADE;
+DROP TABLE IF EXISTS etats               CASCADE;
 DROP TABLE IF EXISTS capacites           CASCADE;
 DROP TABLE IF EXISTS sorts               CASCADE;
 DROP TABLE IF EXISTS emplacements_sorts  CASCADE;
@@ -351,6 +352,36 @@ CREATE TABLE capacites (
 
 
 -- ══════════════════════════════════════════════════════════════
+-- 9 bis. ÉTATS ACTIVABLES (Changement, Deux armes, Rage… — N lignes
+--        par personnage)
+-- ══════════════════════════════════════════════════════════════
+-- Activés en Mode Jeu, ils modifient automatiquement les valeurs
+-- calculées (CA, vitesse, toucher, dégâts). Un repos les désactive.
+-- capacite_id : capacité consommée à l'activation (une utilisation et,
+-- le cas échéant, ses PV temporaires).
+
+CREATE TABLE etats (
+  id               uuid         DEFAULT gen_random_uuid() PRIMARY KEY,
+  personnage_id    uuid         NOT NULL REFERENCES personnages(id) ON DELETE CASCADE,
+  nom              text         NOT NULL,
+  actif            boolean      NOT NULL DEFAULT false,
+  capacite_id      uuid         REFERENCES capacites(id) ON DELETE SET NULL,
+  bonus_ca         int          NOT NULL DEFAULT 0,
+  bonus_vitesse_m  numeric(4,1) NOT NULL DEFAULT 0,
+  bonus_toucher    int          NOT NULL DEFAULT 0,
+  -- bonus_degats : formule ajoutée aux dégâts ('+2', '1d4', '1d6+2')
+  bonus_degats     text,
+  -- armes_concernees : 'toutes' | 'force' | 'dexterite'
+  armes_concernees text         NOT NULL DEFAULT 'toutes'
+                   CHECK (armes_concernees IN ('toutes', 'force', 'dexterite')),
+  -- effets : effets non chiffrés, affichés dans le bandeau quand l'état est actif
+  effets           text,
+  ordre            int          NOT NULL DEFAULT 0,
+  created_at       timestamptz  DEFAULT now()
+);
+
+
+-- ══════════════════════════════════════════════════════════════
 -- 10. ÉQUIPEMENT DE BASE (catalogue officiel, géré par le MJ)
 -- ══════════════════════════════════════════════════════════════
 -- nom_normalise : calculé côté JS (minuscule, accents retirés) avant insert,
@@ -495,6 +526,7 @@ CREATE INDEX idx_armes_pid              ON armes(personnage_id, ordre);
 CREATE INDEX idx_emplacements_pid       ON emplacements_sorts(personnage_id, niveau_sort);
 CREATE INDEX idx_sorts_pid              ON sorts(personnage_id, niveau_sort, ordre);
 CREATE INDEX idx_capacites_pid          ON capacites(personnage_id, ordre);
+CREATE INDEX idx_etats_pid              ON etats(personnage_id, ordre);
 CREATE INDEX idx_equipement_pid         ON equipement(personnage_id, ordre);
 CREATE UNIQUE INDEX idx_equipement_base_nom_normalise ON equipement_base(nom_normalise);
 CREATE INDEX idx_equipement_base_nom    ON equipement_base(nom);
@@ -621,6 +653,7 @@ ALTER TABLE armes              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE emplacements_sorts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sorts              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE capacites          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE etats              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE equipement         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE equipement_base    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tags               ENABLE ROW LEVEL SECURITY;
@@ -640,6 +673,7 @@ CREATE POLICY "dev_all" ON armes              FOR ALL USING (true) WITH CHECK (t
 CREATE POLICY "dev_all" ON emplacements_sorts FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON sorts              FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON capacites          FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "dev_all" ON etats              FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON equipement         FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON equipement_base    FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON tags               FOR ALL USING (true) WITH CHECK (true);
@@ -724,6 +758,15 @@ CREATE POLICY "prod_sorts" ON sorts
   );
 
 CREATE POLICY "prod_capacites" ON capacites
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM personnages p
+      WHERE p.id = personnage_id
+        AND (p.user_id = auth.uid() OR is_mj())
+    )
+  );
+
+CREATE POLICY "prod_etats" ON etats
   FOR ALL USING (
     EXISTS (
       SELECT 1 FROM personnages p
