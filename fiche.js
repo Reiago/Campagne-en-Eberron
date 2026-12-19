@@ -13,7 +13,7 @@ import {
   getCompagnons, addCompagnon, updateCompagnon, deleteCompagnon,
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
-import { modificateur, bonusMaitrise, caCalculee, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme } from './calculs.js';
+import { modificateur, bonusMaitrise, caCalculee, sommeBonusCA, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme } from './calculs.js';
 import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel } from './des.js';
 
 // ── Constantes ─────────────────────────────────────────────────────────────────
@@ -1598,9 +1598,19 @@ function initPanneauAjoutEquipement(container) {
     }, 300);
   });
 
-  panel.querySelector('.equipement-ajout-perso').addEventListener('click', async () => {
-    await ajouterObjetVide(container);
+  // Bouton désactivé pendant l'insertion : un double-clic ne crée pas de doublon.
+  const persoBtn = panel.querySelector('.equipement-ajout-perso');
+  persoBtn.addEventListener('click', async () => {
+    if (persoBtn.disabled) return;
+    persoBtn.disabled = true;
+    try {
+      await ajouterObjetVide(container);
+    } finally {
+      persoBtn.disabled = false;
+    }
     panel.hidden = true;
+    rechInput.value = '';
+    resultatsEl.innerHTML = '';
   });
 }
 
@@ -1751,6 +1761,9 @@ function renderEquipementCard(item) {
   refreshTagChips();
   refreshTagSelect();
   refreshConteneurIndicateur();
+
+  // Un tag créé depuis une autre carte doit aussi être proposé ici.
+  tagSelect.addEventListener('focus', refreshTagSelect);
 
   tagSelect.addEventListener('change', async () => {
     const val = tagSelect.value;
@@ -3323,26 +3336,89 @@ function remplirArmure() {
     });
   }
 
-  ['bonus_armure', 'bonus_armure_magie', 'bonus_armure_autre'].forEach(f => {
-    const el = document.getElementById('armure-' + f);
-    if (!el) return;
-    el.value = perso[f] ?? 0;
-    el.addEventListener('input', () => {
-      schedulePersoSave({ [f]: Number(el.value) || 0 });
-      recalculerArmure();
-    });
-  });
-
-  const bouclier = document.getElementById('armure-bouclier');
-  if (bouclier) {
-    bouclier.checked = perso.bouclier ?? false;
-    bouclier.addEventListener('change', () => {
-      schedulePersoSave({ bouclier: bouclier.checked });
+  const bonusArmureEl = document.getElementById('armure-bonus_armure');
+  if (bonusArmureEl) {
+    bonusArmureEl.value = perso.bonus_armure ?? 0;
+    bonusArmureEl.addEventListener('input', () => {
+      schedulePersoSave({ bonus_armure: Number(bonusArmureEl.value) || 0 });
       recalculerArmure();
     });
   }
 
+  renderBonusCA();
+  document.getElementById('btn-add-ca-bonus')?.addEventListener('click', () => {
+    enregistrerBonusCA([...lignesBonusCA(), { nom: '', bonus: 1, actif: false }]);
+    renderBonusCA();
+    const noms = document.querySelectorAll('#ca-bonus-container .ca-bonus-nom');
+    noms[noms.length - 1]?.focus();
+  });
+
   recalculerArmure();
+}
+
+// Bonus de CA optionnels : [{ nom, bonus, actif }, …] dans personnages.bonus_ca_optionnels
+function lignesBonusCA() {
+  return Array.isArray(perso?.bonus_ca_optionnels) ? perso.bonus_ca_optionnels : [];
+}
+
+function enregistrerBonusCA(lignes) {
+  schedulePersoSave({ bonus_ca_optionnels: lignes.map(l => ({ ...l })) });
+  recalculerArmure();
+}
+
+function renderBonusCA() {
+  const container = document.getElementById('ca-bonus-container');
+  if (!container) return;
+  container.innerHTML = '';
+  const lignes = lignesBonusCA();
+  lignes.forEach((ligne, i) => {
+    const row = document.createElement('div');
+    row.className = 'ca-bonus-row';
+    row.classList.toggle('actif', !!ligne.actif);
+    row.innerHTML = `
+      <input type="text" class="ca-bonus-nom edition-only" placeholder="Bouclier, Combat à deux armes…" />
+      <span class="ca-bonus-nom-texte jeu-only"></span>
+      <input type="number" class="ca-bonus-val" title="Bonus à la CA" />
+      <input type="checkbox" class="case-maitrise ca-bonus-cb" title="Ajouter ce bonus à la CA" />
+      <button type="button" class="btn-structurel capacite-del-btn ca-bonus-del" title="Supprimer ce bonus">✕</button>`;
+    const nom = row.querySelector('.ca-bonus-nom');
+    const val = row.querySelector('.ca-bonus-val');
+    const cb = row.querySelector('.ca-bonus-cb');
+    const nomTexte = row.querySelector('.ca-bonus-nom-texte');
+    nom.value = ligne.nom ?? '';
+    nomTexte.textContent = ligne.nom || 'Bonus';
+    val.value = ligne.bonus ?? 0;
+    cb.checked = !!ligne.actif;
+
+    const maj = patch => {
+      const copie = lignesBonusCA().map(l => ({ ...l }));
+      Object.assign(copie[i], patch);
+      enregistrerBonusCA(copie);
+    };
+    nom.addEventListener('input', () => {
+      nomTexte.textContent = nom.value || 'Bonus';
+      maj({ nom: nom.value });
+    });
+    val.addEventListener('input', () => maj({ bonus: Math.trunc(Number(val.value) || 0) }));
+    cb.addEventListener('change', () => {
+      row.classList.toggle('actif', cb.checked);
+      maj({ actif: cb.checked });
+    });
+    // En Mode Jeu, toute la ligne bascule la case (les champs y sont figés).
+    row.addEventListener('click', e => {
+      if (getMode() !== 'jeu' || e.target === cb) return;
+      cb.checked = !cb.checked;
+      cb.dispatchEvent(new Event('change'));
+    });
+    row.querySelector('.ca-bonus-del').addEventListener('click', async () => {
+      const nomActuel = lignesBonusCA()[i]?.nom;
+      const libelle = nomActuel ? `le bonus « ${nomActuel} »` : 'ce bonus';
+      if (!(await confirmModal(`Supprimer ${libelle} ?`))) return;
+      enregistrerBonusCA(lignesBonusCA().filter((_, j) => j !== i));
+      renderBonusCA();
+    });
+    container.appendChild(row);
+  });
 }
 
 function recalculerArmure() {
@@ -3350,21 +3426,19 @@ function recalculerArmure() {
   const typeArmure = perso.type_armure ?? 'sans';
   const bonusArmure = perso.bonus_armure ?? 0;
   const modDex = modificateur(carac.dexterite ?? 10);
-  const bouclier = perso.bouclier ?? false;
-  const magie = perso.bonus_armure_magie ?? 0;
-  const autre = perso.bonus_armure_autre ?? 0;
+  const bonusOptionnels = sommeBonusCA(lignesBonusCA());
   const bonusEtats = sommeEtats(etats, 'bonus_ca');
-  const ca = caCalculee(typeArmure, bonusArmure, modDex, bouclier, magie, autre) + bonusEtats;
+  const ca = caCalculee(typeArmure, bonusArmure, modDex, bonusOptionnels) + bonusEtats;
   const el = document.getElementById('ca-totale');
   if (el) {
     el.textContent = ca;
-    el.title = detailArmureCA(typeArmure, bonusArmure, modDex, bouclier, magie, autre, ca);
+    el.title = detailArmureCA(typeArmure, bonusArmure, modDex, ca);
     el.classList.toggle('modifie-par-etat', bonusEtats !== 0);
   }
 }
 
 // Détail du calcul de la CA totale, affiché en info-bulle
-function detailArmureCA(typeArmure, bonusArmure, modDex, bouclier, magie, autre, total) {
+function detailArmureCA(typeArmure, bonusArmure, modDex, total) {
   const lignes = [];
   switch (typeArmure) {
     case 'legere':
@@ -3382,9 +3456,9 @@ function detailArmureCA(typeArmure, bonusArmure, modDex, bouclier, magie, autre,
       lignes.push(`Sans armure : 10`);
       lignes.push(`Modificateur de Dextérité : ${fmt(modDex)}`);
   }
-  if (bouclier) lignes.push('Bouclier : +2');
-  if (magie) lignes.push(`Bonus magique : ${fmt(magie)}`);
-  if (autre) lignes.push(`Autre bonus : ${fmt(autre)}`);
+  lignesBonusCA().filter(l => l.actif && Number(l.bonus)).forEach(l => {
+    lignes.push(`${l.nom || 'Bonus'} : ${fmt(Number(l.bonus))}`);
+  });
   etats.filter(e => e.actif && Number(e.bonus_ca)).forEach(e => {
     lignes.push(`État « ${e.nom} » : ${fmt(Number(e.bonus_ca))}`);
   });

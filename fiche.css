@@ -273,6 +273,24 @@
   outline: none;
   border-color: var(--gold-dim);
 }
+/* Descriptions des sorts et capacités : hors .fiche-field, même apparence */
+.sort-description-input,
+.capacite-description-input {
+  background: var(--stone-mid);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text-main);
+  font-family: var(--font-body);
+  font-size: 15px;
+  padding: 0.45rem 0.65rem;
+  box-sizing: border-box;
+  transition: border-color 0.15s;
+}
+.sort-description-input:focus,
+.capacite-description-input:focus {
+  outline: none;
+  border-color: var(--gold-dim);
+}
 .fiche-field input[type="number"] { -moz-appearance: textfield; }
 .fiche-field input[type="number"]::-webkit-inner-spin-button { display: none; }
 .fiche-field select option { background: var(--stone-mid); }
@@ -801,48 +819,60 @@ input[type="checkbox"].case-maitrise:checked::after {
   line-height: 1;
 }
 
-/* Bouclier : case compacte accolée en bas à droite de la CA totale */
-.armure-bouclier-row {
-  position: absolute;
-  bottom: 0.75rem;
-  right: 1rem;
+/* Bonus de CA optionnels : une ligne par bonus (nom, valeur, case à cocher) */
+.ca-bonus-aide {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text-dim);
+  margin: -0.25rem 0 0.75rem;
+}
+.ca-bonus-liste {
   display: flex;
   flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.ca-bonus-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem 26px auto;
   align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  white-space: nowrap;
+  gap: 0.6rem;
+  background: var(--stone-light);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 0.45rem 0.75rem;
+  transition: border-color 0.15s;
 }
-.armure-bouclier-tag {
-  font-family: var(--font-heading);
-  font-size: 9px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  cursor: pointer;
+.ca-bonus-row.actif { border-color: var(--gold-dim); }
+.ca-bonus-row input[type="text"],
+.ca-bonus-row input[type="number"] {
+  min-width: 0;
+  background: var(--stone-mid); border: 1px solid var(--border); border-radius: 3px;
+  color: var(--text-main); font-family: var(--font-body); font-size: 16px;
+  padding: 0.35rem 0.55rem; box-sizing: border-box;
 }
-.armure-bouclier-control {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.ca-bonus-row input[type="text"]:focus,
+.ca-bonus-row input[type="number"]:focus { outline: none; border-color: var(--gold-dim); }
+.ca-bonus-row input[type="number"] { text-align: center; -moz-appearance: textfield; }
+.ca-bonus-row input[type="number"]::-webkit-inner-spin-button,
+.ca-bonus-row input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="checkbox"].ca-bonus-cb { width: 22px; height: 22px; justify-self: center; }
+input[type="checkbox"].ca-bonus-cb:checked::after { left: 4px; top: 3px; width: 12px; height: 7px; }
+.ca-bonus-row .ca-bonus-del { align-self: center; margin-top: 0; }
+/* Mode Jeu : la ligne entière bascule la case ; nom et bonus restent du texte */
+body.mode-jeu .ca-bonus-row { grid-template-columns: minmax(0, 1fr) 4.5rem 26px; cursor: pointer; }
+body.mode-jeu .ca-bonus-row:hover { background: rgba(201,168,108,0.08); }
+/* En Mode Jeu, le nom est un texte qui passe à la ligne (un champ le couperait) */
+.ca-bonus-nom-texte { color: var(--text-muted); font-size: 16px; overflow-wrap: anywhere; }
+body.mode-jeu .ca-bonus-row.actif input,
+body.mode-jeu .ca-bonus-row.actif .ca-bonus-nom-texte { color: var(--gold-light) !important; }
+@media (max-width: 480px) {
+  .ca-bonus-row { grid-template-columns: minmax(0, 1fr) 3rem 26px auto; gap: 0.45rem; padding: 0.45rem 0.6rem; }
+  body.mode-jeu .ca-bonus-row { grid-template-columns: minmax(0, 1fr) 3rem 26px; }
 }
-input[type="checkbox"].armure-bouclier-cb {
-  width: 22px;
-  height: 22px;
-}
-input[type="checkbox"].armure-bouclier-cb:checked::after {
-  left: 4px; top: 3px;
-  width: 12px; height: 7px;
-}
-.armure-bouclier-bonus {
-  display: none;
-  font-family: var(--font-heading);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--gold-light);
-}
-input.armure-bouclier-cb:checked ~ .armure-bouclier-bonus {
-  display: inline;
+body.mode-jeu input[type="checkbox"].ca-bonus-cb {
+  pointer-events: auto !important;
+  cursor: pointer !important;
 }
 
 /* Champs d'armure : boîtes alignées sur le style des autres blocs */
