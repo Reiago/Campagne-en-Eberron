@@ -10,6 +10,7 @@ import {
   getEmplacementsSorts, updateEmplacementSorts,
   getCapacites, addCapacite, updateCapacite, deleteCapacite,
   getEtats, addEtat, updateEtat, deleteEtat,
+  getCompagnons, addCompagnon, updateCompagnon, deleteCompagnon,
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
 import { modificateur, bonusMaitrise, caCalculee, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme } from './calculs.js';
@@ -89,6 +90,8 @@ let tags = [], tagsByEquipement = {};
 let sorts = [], emplacementsSorts = [], capacites = [];
 let etats = [];
 const etatSaveTimers = {}, etatPendingPatch = {};
+let compagnons = [];
+const compagnonSaveTimers = {}, compagnonPendingPatch = {};
 let racesCatalogue = [], classesCatalogue = [], capacitesCatalogueDisponibles = [];
 let emplacementTimers = {};
 let reposMode        = localStorage.getItem('repos-mode') || 'auto'; // 'auto' | 'manuel'
@@ -144,7 +147,7 @@ try {
 
   let equipementTagLinks, capsRace, capsClasse;
   [carac, competences, armes, equipement, tags, equipementTagLinks, sorts, emplacementsSorts, capacites,
-    etats, racesCatalogue, classesCatalogue, capsRace, capsClasse] = await Promise.all([
+    etats, compagnons, racesCatalogue, classesCatalogue, capsRace, capsClasse] = await Promise.all([
     getCaracteristiques(perso.id),
     getCompetences(perso.id),
     getArmes(perso.id),
@@ -157,6 +160,8 @@ try {
     // Tolérant : la fiche reste utilisable si la table etats n'existe pas encore
     // (migration de l'étape 7 pas encore passée sur la base).
     getEtats(perso.id).catch(err => { console.warn('[fiche] états indisponibles', err); return []; }),
+    // Idem pour la table compagnons (migration de l'étape 9).
+    getCompagnons(perso.id).catch(err => { console.warn('[fiche] compagnons indisponibles', err); return []; }),
     getRacesCatalogue(),
     getClassesCatalogue(),
     perso.race_id ? getCapacitesCatalogueByRace(perso.race_id) : Promise.resolve([]),
@@ -184,6 +189,7 @@ try {
   remplirSorts();
   remplirTraits();
   remplirEtats();
+  remplirCompagnons();
   remplirHistorique();
   remplirNotes();
   initModeJeuClics();
@@ -3112,6 +3118,192 @@ function renderEtatCard(etat) {
       etats = etats.filter(e => e.id !== etat.id);
       remplirEtatsEdition();
       appliquerEtats();
+    } catch (err) { showSave('error'); console.error(err); }
+  });
+
+  return card;
+}
+
+// ── Compagnons & créatures (canon occulte, familier, monture…) ─────────────────
+// Sous-bloc du bloc 10. Tout est modifiable en Mode Édition ; en Mode Jeu, les
+// PV actuels (− / + ou saisie directe), les attaques et la description restent
+// modifiables. pv_actuel NULL = PV au maximum.
+function remplirCompagnons() {
+  renderCompagnons();
+
+  const btnAdd = document.getElementById('btn-add-compagnon');
+  if (btnAdd && !btnAdd.dataset.bound) {
+    btnAdd.dataset.bound = '1';
+    btnAdd.addEventListener('click', async () => {
+      const ordre = compagnons.reduce((m, c) => Math.max(m, c.ordre ?? 0), -1) + 1;
+      try {
+        showSave('saving');
+        const created = await addCompagnon({ personnage_id: perso.id, nom: 'Nouveau compagnon', ordre });
+        showSave('ok');
+        compagnons.push(created);
+        renderCompagnons();
+        document.querySelector(`.compagnon-card[data-id="${created.id}"] .compagnon-nom-input`)?.select();
+      } catch (err) {
+        showSave('error');
+        console.error(err);
+        await infoModal("Impossible d'ajouter le compagnon : la table « compagnons » n'existe peut-être pas encore sur cette base.");
+      }
+    });
+  }
+}
+
+function renderCompagnons() {
+  const container = document.getElementById('compagnons-container');
+  if (!container) return;
+  document.getElementById('compagnons-section')?.classList.toggle('vide', !compagnons.length);
+  container.innerHTML = '';
+  if (!compagnons.length) {
+    const empty = document.createElement('p');
+    empty.className = 'capacites-empty';
+    empty.textContent = 'Aucun compagnon — canon occulte, familier, monture…';
+    container.appendChild(empty);
+    return;
+  }
+  compagnons.forEach(c => container.appendChild(renderCompagnonCard(c)));
+}
+
+function scheduleCompagnonSave(comp, patch) {
+  Object.assign(comp, patch);
+  compagnonPendingPatch[comp.id] = { ...(compagnonPendingPatch[comp.id] || {}), ...patch };
+  clearTimeout(compagnonSaveTimers[comp.id]);
+  compagnonSaveTimers[comp.id] = setTimeout(async () => {
+    const aEnvoyer = compagnonPendingPatch[comp.id];
+    delete compagnonPendingPatch[comp.id];
+    showSave('saving');
+    try { await updateCompagnon(comp.id, aEnvoyer); showSave('ok'); }
+    catch (err) { showSave('error'); console.error(err); }
+  }, DEBOUNCE_MS);
+}
+
+// PV affichés : pv_actuel, ou le maximum si les PV n'ont pas encore été entamés.
+function pvCompagnon(comp) {
+  return comp.pv_actuel ?? comp.pv_max ?? null;
+}
+
+function renderCompagnonCard(comp) {
+  const card = document.createElement('div');
+  card.className = 'capacite-card compagnon-card';
+  card.dataset.id = comp.id;
+  card.innerHTML = `
+    <div class="capacite-header">
+      <div class="fiche-field capacite-nom-field">
+        <label>Nom</label>
+        <input type="text" class="compagnon-nom-input" placeholder="Canon occulte" />
+      </div>
+      <button class="btn-structurel capacite-del-btn compagnon-del-btn" title="Supprimer ce compagnon">✕</button>
+    </div>
+    <div class="compagnon-stats-grid">
+      <div class="fiche-field compagnon-ca-field">
+        <label>CA</label>
+        <input type="number" class="compagnon-ca-input" placeholder="—" />
+      </div>
+      <div class="fiche-field compagnon-vitesse-field">
+        <label>Vitesse (m)</label>
+        <input type="number" class="compagnon-vitesse-input" step="1.5" min="0" placeholder="—" />
+        <span class="compagnon-vitesse-val jeu-only"></span>
+      </div>
+      <div class="fiche-field compagnon-pv-field">
+        <label>PV</label>
+        <div class="compagnon-pv-row">
+          <button type="button" class="compagnon-pv-btn mode-jeu-ok" data-delta="-1" title="Perdre 1 PV">−</button>
+          <input type="number" class="compagnon-pv-input mode-jeu-ok" min="0" placeholder="—" title="PV actuels" />
+          <span class="compagnon-pv-sep">/</span>
+          <input type="number" class="compagnon-pvmax-input" min="0" placeholder="max" title="PV maximum" />
+          <button type="button" class="compagnon-pv-btn mode-jeu-ok" data-delta="1" title="Récupérer 1 PV">+</button>
+        </div>
+      </div>
+    </div>
+    <div class="fiche-field compagnon-attaques-field">
+      <label>Attaques</label>
+      <textarea class="compagnon-attaques-input mode-jeu-ok" rows="3" placeholder="Lance-flammes : 1d8 feu, cône de 4,5 m (JdS Dex)…"></textarea>
+    </div>
+    <div class="fiche-field compagnon-description-field">
+      <label>Description</label>
+      <textarea class="compagnon-description-input mode-jeu-ok" rows="2" placeholder="Créé avec des outils de menuisier ; dure 1 heure…"></textarea>
+    </div>
+  `;
+
+  const q = sel => card.querySelector(sel);
+  const nomInput = q('.compagnon-nom-input');
+  const caInput = q('.compagnon-ca-input');
+  const vitesseInput = q('.compagnon-vitesse-input');
+  const pvInput = q('.compagnon-pv-input');
+  const pvMaxInput = q('.compagnon-pvmax-input');
+  const attaquesInput = q('.compagnon-attaques-input');
+  const descriptionInput = q('.compagnon-description-input');
+
+  nomInput.value = comp.nom ?? '';
+  caInput.value = comp.ca ?? '';
+  vitesseInput.value = comp.vitesse_m ?? '';
+  pvMaxInput.value = comp.pv_max ?? '';
+  attaquesInput.value = comp.attaques ?? '';
+  descriptionInput.value = comp.description ?? '';
+
+  // Rafraîchit ce qui dépend des valeurs (sans toucher au champ en cours de saisie).
+  const majAffichage = () => {
+    const pv = pvCompagnon(comp);
+    if (document.activeElement !== pvInput) pvInput.value = pv ?? '';
+    const max = comp.pv_max;
+    card.dataset.pv = pv == null ? '' : pv <= 0 ? 'ko' : (max && pv <= max / 2) ? 'blesse' : 'ok';
+    q('.compagnon-vitesse-val').textContent = comp.vitesse_m != null ? fmtMetres(comp.vitesse_m) : '';
+    q('.compagnon-ca-field').classList.toggle('vide', comp.ca == null);
+    q('.compagnon-vitesse-field').classList.toggle('vide', comp.vitesse_m == null);
+    q('.compagnon-pv-field').classList.toggle('vide', pv == null && max == null);
+    q('.compagnon-pvmax-input').classList.toggle('vide', max == null);
+    q('.compagnon-attaques-field').classList.toggle('vide', !(comp.attaques ?? '').trim());
+    q('.compagnon-description-field').classList.toggle('vide', !(comp.description ?? '').trim());
+  };
+  majAffichage();
+
+  const entierOuNull = v => (v === '' ? null : Math.trunc(Number(v)) || 0);
+  const borner = pv => {
+    let v = Math.max(0, pv);
+    if (comp.pv_max != null) v = Math.min(v, comp.pv_max);
+    return v;
+  };
+  const maj = patch => { scheduleCompagnonSave(comp, patch); majAffichage(); };
+
+  nomInput.addEventListener('input', e => maj({ nom: e.target.value.trim() || 'Compagnon' }));
+  caInput.addEventListener('input', e => maj({ ca: entierOuNull(e.target.value) }));
+  vitesseInput.addEventListener('input', e => maj({ vitesse_m: e.target.value === '' ? null : Number(e.target.value) || 0 }));
+  pvMaxInput.addEventListener('input', e => {
+    const max = entierOuNull(e.target.value);
+    const patch = { pv_max: max };
+    // Les PV actuels ne dépassent pas le nouveau maximum.
+    if (max != null && comp.pv_actuel != null && comp.pv_actuel > max) patch.pv_actuel = max;
+    maj(patch);
+  });
+  pvInput.addEventListener('input', e => {
+    const v = entierOuNull(e.target.value);
+    maj({ pv_actuel: v == null ? null : borner(v) });
+  });
+  pvInput.addEventListener('change', () => { pvInput.value = pvCompagnon(comp) ?? ''; });
+  card.querySelectorAll('.compagnon-pv-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const actuel = pvCompagnon(comp) ?? 0;
+      maj({ pv_actuel: borner(actuel + Number(btn.dataset.delta)) });
+      pvInput.value = pvCompagnon(comp) ?? '';
+    });
+  });
+  attaquesInput.addEventListener('input', e => maj({ attaques: e.target.value.trim() ? e.target.value : null }));
+  descriptionInput.addEventListener('input', e => maj({ description: e.target.value.trim() ? e.target.value : null }));
+
+  q('.compagnon-del-btn').addEventListener('click', async () => {
+    const ok = await confirmModal(`Supprimer le compagnon « ${comp.nom} » ?`);
+    if (!ok) return;
+    try {
+      clearTimeout(compagnonSaveTimers[comp.id]);
+      delete compagnonPendingPatch[comp.id];
+      showSave('saving');
+      await deleteCompagnon(comp.id);
+      showSave('ok');
+      compagnons = compagnons.filter(c => c.id !== comp.id);
+      renderCompagnons();
     } catch (err) { showSave('error'); console.error(err); }
   });
 

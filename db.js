@@ -196,6 +196,35 @@ export async function deleteEtat(id) {
   if (error) throw error;
 }
 
+// ── Compagnons & créatures ───────────────────────────────────────────────────
+
+export async function getCompagnons(personnageId) {
+  const { data, error } = await supabase
+    .from('compagnons')
+    .select('*')
+    .eq('personnage_id', personnageId)
+    .order('ordre')
+    .order('created_at');
+  if (error) throw error;
+  return data;
+}
+
+export async function addCompagnon(data) {
+  const { data: result, error } = await supabase.from('compagnons').insert(data).select().single();
+  if (error) throw error;
+  return result;
+}
+
+export async function updateCompagnon(id, data) {
+  const { error } = await supabase.from('compagnons').update(data).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteCompagnon(id) {
+  const { error } = await supabase.from('compagnons').delete().eq('id', id);
+  if (error) throw error;
+}
+
 // ── Équipement ───────────────────────────────────────────────────────────────
 
 export async function getEquipement(personnageId) {

@@ -17,6 +17,7 @@ DROP TABLE IF EXISTS equipement_tags     CASCADE;
 DROP TABLE IF EXISTS tags                CASCADE;
 DROP TABLE IF EXISTS equipement          CASCADE;
 DROP TABLE IF EXISTS equipement_base     CASCADE;
+DROP TABLE IF EXISTS compagnons          CASCADE;
 DROP TABLE IF EXISTS etats               CASCADE;
 DROP TABLE IF EXISTS capacites           CASCADE;
 DROP TABLE IF EXISTS sorts               CASCADE;
@@ -390,6 +391,29 @@ CREATE TABLE etats (
 
 
 -- ══════════════════════════════════════════════════════════════
+-- 9 ter. COMPAGNONS & CRÉATURES (canon occulte, familier, monture…
+--        — N lignes par personnage)
+-- ══════════════════════════════════════════════════════════════
+-- Affichés dans le bloc 10 ; les PV actuels restent modifiables en
+-- Mode Jeu. pv_actuel NULL = PV au maximum.
+
+CREATE TABLE compagnons (
+  id            uuid         DEFAULT gen_random_uuid() PRIMARY KEY,
+  personnage_id uuid         NOT NULL REFERENCES personnages(id) ON DELETE CASCADE,
+  nom           text         NOT NULL,
+  ca            int,
+  pv_max        int,
+  pv_actuel     int,
+  vitesse_m     numeric(4,1),
+  -- attaques : texte libre (modes d'attaque, toucher, dégâts, portée)
+  attaques      text,
+  description   text,
+  ordre         int          NOT NULL DEFAULT 0,
+  created_at    timestamptz  DEFAULT now()
+);
+
+
+-- ══════════════════════════════════════════════════════════════
 -- 10. ÉQUIPEMENT DE BASE (catalogue officiel, géré par le MJ)
 -- ══════════════════════════════════════════════════════════════
 -- nom_normalise : calculé côté JS (minuscule, accents retirés) avant insert,
@@ -535,6 +559,7 @@ CREATE INDEX idx_emplacements_pid       ON emplacements_sorts(personnage_id, niv
 CREATE INDEX idx_sorts_pid              ON sorts(personnage_id, niveau_sort, ordre);
 CREATE INDEX idx_capacites_pid          ON capacites(personnage_id, ordre);
 CREATE INDEX idx_etats_pid              ON etats(personnage_id, ordre);
+CREATE INDEX idx_compagnons_pid         ON compagnons(personnage_id, ordre);
 CREATE INDEX idx_equipement_pid         ON equipement(personnage_id, ordre);
 CREATE UNIQUE INDEX idx_equipement_base_nom_normalise ON equipement_base(nom_normalise);
 CREATE INDEX idx_equipement_base_nom    ON equipement_base(nom);
@@ -662,6 +687,7 @@ ALTER TABLE emplacements_sorts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sorts              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE capacites          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE etats              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE compagnons         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE equipement         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE equipement_base    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tags               ENABLE ROW LEVEL SECURITY;
@@ -682,6 +708,7 @@ CREATE POLICY "dev_all" ON emplacements_sorts FOR ALL USING (true) WITH CHECK (t
 CREATE POLICY "dev_all" ON sorts              FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON capacites          FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON etats              FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "dev_all" ON compagnons         FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON equipement         FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON equipement_base    FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON tags               FOR ALL USING (true) WITH CHECK (true);
@@ -775,6 +802,15 @@ CREATE POLICY "prod_capacites" ON capacites
   );
 
 CREATE POLICY "prod_etats" ON etats
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM personnages p
+      WHERE p.id = personnage_id
+        AND (p.user_id = auth.uid() OR is_mj())
+    )
+  );
+
+CREATE POLICY "prod_compagnons" ON compagnons
   FOR ALL USING (
     EXISTS (
       SELECT 1 FROM personnages p

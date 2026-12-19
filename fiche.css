@@ -3257,3 +3257,74 @@ body.mode-edition .dep-sauts-bonus {
 .sorts-connus-max-wrap input { width: 70px; text-align: center; }
 body.mode-jeu .sorts-connus-item.sans-max { display: none; }
 .sorts-connus-depasse { color: #D87060 !important; }
+
+/* ── Compagnons & créatures (étape 9) ────────────────────────────────────────── */
+body.mode-jeu .compagnons-section.vide { display: none; }
+.compagnon-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+.compagnon-stats-grid input { text-align: center; }
+.compagnon-card .fiche-field textarea { width: 100%; }
+.compagnon-attaques-field { margin-bottom: 0.6rem; }
+
+.compagnon-pv-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.compagnon-pv-row input { width: 4.2em; min-width: 0; }
+.compagnon-pv-sep { color: var(--text-dim); }
+.compagnon-pv-btn {
+  display: none;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  background: var(--stone-light);
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  color: var(--text-main);
+  cursor: pointer;
+}
+.compagnon-pv-btn[data-delta="-1"] { color: var(--red-accent); }
+.compagnon-pv-btn[data-delta="1"]  { color: var(--green-accent); }
+.compagnon-pv-btn:hover { border-color: var(--gold-dim); }
+body.mode-jeu .compagnon-pv-btn { display: inline-flex; align-items: center; justify-content: center; }
+
+/* Mode Jeu : PV actuels saisissables, valeurs vides masquées */
+body.mode-jeu .compagnon-pv-input {
+  background: var(--stone-mid) !important;
+  border-color: var(--border) !important;
+  color: var(--gold-light) !important;
+  cursor: text !important;
+  font-weight: 600;
+}
+body.mode-jeu .compagnon-pv-input:focus { border-color: var(--gold-dim) !important; }
+.compagnon-card[data-pv="blesse"] .compagnon-pv-input { color: var(--gold) !important; }
+.compagnon-card[data-pv="ko"] .compagnon-pv-input { color: var(--red-accent) !important; }
+body.mode-jeu .compagnon-card .vide { display: none !important; }
+body.mode-jeu .compagnon-vitesse-input { display: none; }
+.compagnon-vitesse-val {
+  font-family: var(--font-heading);
+  font-size: 16px;
+  color: var(--gold-light);
+  padding: 0.3rem 0;
+}
+body.mode-jeu .compagnon-ca-input {
+  font-family: var(--font-heading);
+  font-size: 16px;
+  color: var(--gold-light) !important;
+  text-align: left;
+  padding-left: 0;
+}
+
+@media (max-width: 480px) {
+  .compagnon-stats-grid { grid-template-columns: 1fr 1fr; }
+  .compagnon-pv-field { grid-column: 1 / -1; }
+}
