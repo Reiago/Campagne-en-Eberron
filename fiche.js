@@ -53,6 +53,7 @@ const NIVEAUX_SORTS_LABELS = { 0: 'Sorts mineurs' };
 for (let i = 1; i <= 9; i++) NIVEAUX_SORTS_LABELS[i] = 'Niveau ' + i;
 const RECHARGEMENTS = { court: 'Repos court', long: 'Repos long', aube: "À l'aube", jamais: 'Jamais' };
 const ACTIONS_REQUISES = ['Action', 'Action bonus', 'Réaction', 'Libre'];
+const SOURCES_SORTS = { classe: 'Classe', marque: 'Marque', race: 'Race', objet: 'Objet', don: 'Don' };
 const ORIGINE_LABELS = { perso: 'Perso', race: 'Race', classe: 'Classe', marque: 'Marque', don: 'Don', objet: 'Objet' };
 // Taux de conversion en pièces de cuivre (PC), utilisés pour la valeur des
 // objets et le résumé de monnaie (objets tagués "Monnaie").
@@ -1630,7 +1631,7 @@ function remplirSorts() {
   });
 
   remplirEmplacementsSorts();
-  remplirSortsListe();
+  initSortsListe();
   recalculerSortsTotaux();
 }
 
@@ -1724,27 +1725,21 @@ function scheduleEmplacementSave(emp) {
   }, DEBOUNCE_MS);
 }
 
+// Sort inné (marque, race, objet, don) : lancé sans emplacement, avec son propre compteur.
+function estSortInne(sort) {
+  return (sort.source ?? 'classe') !== 'classe';
+}
+
 function recalculerSortsPrepares() {
   for (let niveau = 0; niveau <= 9; niveau++) {
-    const count = sorts.filter(s => s.niveau_sort === niveau && s.prepare).length;
+    const count = sorts.filter(s => s.niveau_sort === niveau && s.prepare && !estSortInne(s)).length;
     const el = document.getElementById('sort-emp-prepares-' + niveau);
     if (el) el.textContent = count;
   }
 }
 
-function remplirSortsListe() {
-  const container = document.getElementById('sorts-container');
-  if (!container) return;
-  container.innerHTML = '';
-
-  if (!sorts.length) {
-    const empty = document.createElement('p');
-    empty.className = 'sorts-empty';
-    empty.textContent = 'Aucun sort — ajoutez-en un en Mode Édition.';
-    container.appendChild(empty);
-  } else {
-    sorts.forEach(sort => container.appendChild(renderSortCard(sort)));
-  }
+function initSortsListe() {
+  remplirSortsListe();
 
   document.getElementById('btn-add-sort')?.addEventListener('click', async () => {
     const newSort = {
@@ -1760,18 +1755,49 @@ function remplirSortsListe() {
       composante_s: false,
       composante_m: false,
       description: '',
+      source: 'classe',
     };
     try {
       showSave('saving');
       const created = await addSort(newSort);
       showSave('ok');
       sorts.push(created);
-      const emptyEl = container.querySelector('.sorts-empty');
-      if (emptyEl) emptyEl.remove();
-      container.appendChild(renderSortCard(created));
+      remplirSortsListe();
       recalculerSortsPrepares();
     } catch (err) { showSave('error'); console.error(err); }
   });
+}
+
+// Les sorts innés sont regroupés dans une sous-section au-dessus des sorts de classe.
+function remplirSortsListe() {
+  const container = document.getElementById('sorts-container');
+  if (!container) return;
+  container.innerHTML = '';
+
+  if (!sorts.length) {
+    const empty = document.createElement('p');
+    empty.className = 'sorts-empty';
+    empty.textContent = 'Aucun sort — ajoutez-en un en Mode Édition.';
+    container.appendChild(empty);
+    return;
+  }
+
+  const innes = sorts.filter(estSortInne);
+  const classe = sorts.filter(s => !estSortInne(s));
+  if (innes.length) {
+    const titre = document.createElement('h3');
+    titre.className = 'sorts-sous-titre';
+    titre.textContent = 'Sorts de marque / innés';
+    container.appendChild(titre);
+    innes.forEach(sort => container.appendChild(renderSortCard(sort)));
+    if (classe.length) {
+      const titreClasse = document.createElement('h3');
+      titreClasse.className = 'sorts-sous-titre';
+      titreClasse.textContent = 'Sorts de classe';
+      container.appendChild(titreClasse);
+    }
+  }
+  classe.forEach(sort => container.appendChild(renderSortCard(sort)));
 }
 
 function renderSortCard(sort) {
@@ -1794,11 +1820,35 @@ function renderSortCard(sort) {
           ${Object.entries(NIVEAUX_SORTS_LABELS).map(([n, l]) => `<option value="${n}">${n === '0' ? 'Mineur' : n}</option>`).join('')}
         </select>
       </div>
+      <div class="fiche-field sort-source-field">
+        <label>Source</label>
+        <select class="sort-source-select">
+          ${Object.entries(SOURCES_SORTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+        </select>
+      </div>
       <div class="sort-prepare-wrap">
         <input type="checkbox" class="sort-prepare-cb case-maitrise mode-jeu-ok" id="${pId}" />
         <label for="${pId}">Préparé</label>
       </div>
       <button class="btn-structurel sort-del-btn" title="Supprimer ce sort">✕</button>
+    </div>
+    <div class="sort-inne-config edition-only">
+      <div class="fiche-field sort-max-field">
+        <label>Utilisations max</label>
+        <input type="number" class="sort-max-input" min="0" />
+      </div>
+      <div class="fiche-field sort-rechargement-field">
+        <label>Rechargement</label>
+        <select class="sort-rechargement-select">
+          ${Object.entries(RECHARGEMENTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="capacite-usage-row sort-usage-row">
+      <span class="capacite-usage-label">Utilisations</span>
+      <div class="capacite-cases sort-cases"></div>
+      <button class="btn-capacite-utiliser sort-lancer-btn mode-jeu-ok">Lancer (−1)</button>
+      <span class="sort-rechargement-info"></span>
     </div>
     <div class="sort-details-grid">
       <div class="fiche-field">
@@ -1819,6 +1869,7 @@ function renderSortCard(sort) {
       <label class="sort-comp-wrap"><input type="checkbox" class="sort-comp-v-cb case-maitrise" /> V</label>
       <label class="sort-comp-wrap"><input type="checkbox" class="sort-comp-s-cb case-maitrise" /> S</label>
       <label class="sort-comp-wrap"><input type="checkbox" class="sort-comp-m-cb case-maitrise" /> M</label>
+      <input type="text" class="sort-composante-input" placeholder="Composante / focaliseur (ex. sable)" title="Composante matérielle ou focaliseur" />
     </div>
     <details class="sort-description-wrap">
       <summary>Description</summary>
@@ -1828,7 +1879,10 @@ function renderSortCard(sort) {
 
   card.querySelector('.sort-nom-input').value = sort.nom ?? '';
   card.querySelector('.sort-niveau-select').value = String(sort.niveau_sort ?? 0);
+  card.querySelector('.sort-source-select').value = sort.source ?? 'classe';
   card.querySelector('.sort-prepare-cb').checked = sort.prepare ?? false;
+  card.querySelector('.sort-max-input').value = sort.max_utilisations ?? 1;
+  card.querySelector('.sort-rechargement-select').value = sort.rechargement ?? 'long';
   card.querySelector('.sort-temps-input').value = sort.temps_incantation ?? '';
   card.querySelector('.sort-duree-input').value = sort.duree ?? '';
   card.querySelector('.sort-portee-input').value = sort.portee ?? '';
@@ -1836,31 +1890,19 @@ function renderSortCard(sort) {
   card.querySelector('.sort-comp-v-cb').checked = sort.composante_v ?? false;
   card.querySelector('.sort-comp-s-cb').checked = sort.composante_s ?? false;
   card.querySelector('.sort-comp-m-cb').checked = sort.composante_m ?? false;
+  card.querySelector('.sort-composante-input').value = sort.composante_materielle ?? '';
   card.querySelector('.sort-description-input').value = sort.description ?? '';
 
-  let sortTimer = null;
-  const scheduleSortSave = () => {
-    clearTimeout(sortTimer);
-    sortTimer = setTimeout(async () => {
-      showSave('saving');
-      try {
-        await updateSort(sort.id, {
-          nom: sort.nom,
-          niveau_sort: sort.niveau_sort,
-          prepare: sort.prepare,
-          temps_incantation: sort.temps_incantation,
-          duree: sort.duree,
-          portee: sort.portee,
-          concentration: sort.concentration,
-          composante_v: sort.composante_v,
-          composante_s: sort.composante_s,
-          composante_m: sort.composante_m,
-          description: sort.description,
-        });
-        showSave('ok');
-      } catch { showSave('error'); }
-    }, DEBOUNCE_MS);
+  const majAffichageInne = () => {
+    const inne = estSortInne(sort);
+    card.classList.toggle('sort-inne', inne);
+    card.classList.toggle('sort-avec-m', !!sort.composante_m);
+    card.classList.toggle('sort-sans-composante', !sort.composante_materielle);
+    const info = card.querySelector('.sort-rechargement-info');
+    info.textContent = inne ? '/ ' + (RECHARGEMENTS[sort.rechargement ?? 'long'] ?? '').toLowerCase() : '';
   };
+
+  const scheduleSortSave = () => scheduleSortSaveExterne(sort);
 
   card.querySelector('.sort-nom-input').addEventListener('input', e => {
     sort.nom = e.target.value;
@@ -1871,10 +1913,43 @@ function renderSortCard(sort) {
     scheduleSortSave();
     recalculerSortsPrepares();
   });
+  card.querySelector('.sort-source-select').addEventListener('change', e => {
+    sort.source = e.target.value;
+    if (estSortInne(sort)) {
+      // Un sort inné ne se prépare pas et a toujours un compteur.
+      sort.prepare = false;
+      sort.max_utilisations = sort.max_utilisations ?? 1;
+      sort.rechargement = sort.rechargement ?? 'long';
+    } else {
+      sort.max_utilisations = null;
+      sort.utilisations_actuelles = 0;
+      sort.rechargement = null;
+    }
+    scheduleSortSave();
+    remplirSortsListe();
+    recalculerSortsPrepares();
+  });
   card.querySelector('.sort-prepare-cb').addEventListener('change', e => {
     sort.prepare = e.target.checked;
     scheduleSortSave();
     recalculerSortsPrepares();
+  });
+  card.querySelector('.sort-max-input').addEventListener('input', e => {
+    sort.max_utilisations = Math.max(0, Number(e.target.value) || 0);
+    if ((sort.utilisations_actuelles ?? 0) > sort.max_utilisations) sort.utilisations_actuelles = sort.max_utilisations;
+    scheduleSortSave();
+    renderSortCases(card, sort);
+  });
+  card.querySelector('.sort-rechargement-select').addEventListener('change', e => {
+    sort.rechargement = e.target.value;
+    scheduleSortSave();
+    majAffichageInne();
+  });
+  card.querySelector('.sort-lancer-btn').addEventListener('click', () => {
+    if ((sort.utilisations_actuelles ?? 0) >= (sort.max_utilisations ?? 0)) return;
+    sort.utilisations_actuelles = (sort.utilisations_actuelles ?? 0) + 1;
+    scheduleSortSave();
+    renderSortCases(card, sort);
   });
   card.querySelector('.sort-temps-input').addEventListener('input', e => {
     sort.temps_incantation = e.target.value;
@@ -1903,6 +1978,12 @@ function renderSortCard(sort) {
   card.querySelector('.sort-comp-m-cb').addEventListener('change', e => {
     sort.composante_m = e.target.checked;
     scheduleSortSave();
+    majAffichageInne();
+  });
+  card.querySelector('.sort-composante-input').addEventListener('input', e => {
+    sort.composante_materielle = e.target.value;
+    scheduleSortSave();
+    majAffichageInne();
   });
   card.querySelector('.sort-description-input').addEventListener('input', e => {
     sort.description = e.target.value;
@@ -1916,19 +1997,84 @@ function renderSortCard(sort) {
       await deleteSort(sort.id);
       showSave('ok');
       sorts = sorts.filter(s => s.id !== sort.id);
-      card.remove();
+      remplirSortsListe();
       recalculerSortsPrepares();
-      const container = document.getElementById('sorts-container');
-      if (container && !sorts.length) {
-        const empty = document.createElement('p');
-        empty.className = 'sorts-empty';
-        empty.textContent = 'Aucun sort — ajoutez-en un en Mode Édition.';
-        container.appendChild(empty);
-      }
     } catch (err) { showSave('error'); console.error(err); }
   });
 
+  majAffichageInne();
+  renderSortCases(card, sort);
   return card;
+}
+
+function renderSortCases(card, sort) {
+  const container = card.querySelector('.sort-cases');
+  const btn = card.querySelector('.sort-lancer-btn');
+  if (!container) return;
+  container.innerHTML = '';
+  const max = estSortInne(sort) ? (sort.max_utilisations ?? 0) : 0;
+  for (let i = 0; i < max; i++) {
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.className = 'capacite-used-cb case-maitrise mode-jeu-ok';
+    cb.checked = i < (sort.utilisations_actuelles ?? 0);
+    cb.title = cb.checked ? 'Utilisation dépensée' : 'Utilisation disponible';
+    cb.addEventListener('change', () => {
+      sort.utilisations_actuelles = container.querySelectorAll('input:checked').length;
+      scheduleSortSaveExterne(sort);
+      renderSortCases(card, sort);
+    });
+    container.appendChild(cb);
+  }
+  if (btn) btn.disabled = max <= 0 || (sort.utilisations_actuelles ?? 0) >= max;
+}
+
+// Sauvegarde différée d'un sort, partagée par la carte et le repos.
+const sortSaveTimers = {};
+function scheduleSortSaveExterne(sort) {
+  clearTimeout(sortSaveTimers[sort.id]);
+  sortSaveTimers[sort.id] = setTimeout(async () => {
+    showSave('saving');
+    try {
+      await updateSort(sort.id, {
+        nom: sort.nom,
+        niveau_sort: sort.niveau_sort,
+        prepare: sort.prepare,
+        temps_incantation: sort.temps_incantation,
+        duree: sort.duree,
+        portee: sort.portee,
+        concentration: sort.concentration,
+        composante_v: sort.composante_v,
+        composante_s: sort.composante_s,
+        composante_m: sort.composante_m,
+        composante_materielle: sort.composante_materielle || null,
+        description: sort.description,
+        source: sort.source ?? 'classe',
+        max_utilisations: estSortInne(sort) ? (sort.max_utilisations ?? 1) : null,
+        utilisations_actuelles: sort.utilisations_actuelles ?? 0,
+        rechargement: estSortInne(sort) ? (sort.rechargement ?? 'long') : null,
+      });
+      showSave('ok');
+    } catch { showSave('error'); }
+  }, DEBOUNCE_MS);
+}
+
+// Réinitialise les sorts innés dont le rechargement correspond au type de repos pris.
+function resetSortsInnesRepos(types) {
+  let changed = false;
+  sorts.forEach(sort => {
+    if (estSortInne(sort) && types.includes(sort.rechargement ?? 'long') && (sort.utilisations_actuelles ?? 0) !== 0) {
+      sort.utilisations_actuelles = 0;
+      scheduleSortSaveExterne(sort);
+      changed = true;
+    }
+  });
+  if (changed) {
+    document.querySelectorAll('.sort-card').forEach(card => {
+      const sort = sorts.find(s => s.id === card.dataset.id);
+      if (sort) renderSortCases(card, sort);
+    });
+  }
 }
 
 // ── Bloc 10 : Traits & Capacités ──────────────────────────────────────────────
@@ -2605,6 +2751,7 @@ function remplirPV() {
     remplirJDSMort();
     recalculerPVBar();
     resetCapacitesRepos(['court', 'long', 'aube']);
+    resetSortsInnesRepos(['court', 'long', 'aube']);
   });
 }
 
@@ -2898,6 +3045,7 @@ function renderReposPanel() {
       remplirDesDeVie();
       recalculerPVBar();
       resetCapacitesRepos(['court']);
+      resetSortsInnesRepos(['court']);
       reposRolls = [];
       reposPanelOpen = false;
       panel.setAttribute('hidden', '');
@@ -2913,6 +3061,7 @@ function renderReposPanel() {
       remplirDesDeVie();
       recalculerPVBar();
       resetCapacitesRepos(['court']);
+      resetSortsInnesRepos(['court']);
       reposRolls = [];
       reposPanelOpen = false;
       panel.setAttribute('hidden', '');

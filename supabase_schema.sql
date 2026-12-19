@@ -264,23 +264,36 @@ CREATE TABLE emplacements_sorts (
 -- ══════════════════════════════════════════════════════════════
 -- 8. SORTS (N lignes par personnage)
 -- ══════════════════════════════════════════════════════════════
+-- source : 'classe' (sort normal, consomme un emplacement) | 'marque'
+--   | 'race' | 'objet' | 'don'.
+-- Sort inné (source ≠ 'classe') : lancé sans emplacement, avec son propre
+-- compteur (max_utilisations / utilisations_actuelles) remis à zéro selon
+-- rechargement ('court' | 'long' | 'aube' | 'jamais', comme capacites).
+-- max_utilisations NULL = sort normal. Les sorts innés ne comptent pas
+-- dans les sorts préparés.
 
 CREATE TABLE sorts (
-  id                uuid        DEFAULT gen_random_uuid() PRIMARY KEY,
-  personnage_id     uuid        NOT NULL REFERENCES personnages(id) ON DELETE CASCADE,
-  nom               text        NOT NULL,
-  niveau_sort       int         NOT NULL DEFAULT 0 CHECK (niveau_sort BETWEEN 0 AND 9),
-  prepare           boolean     NOT NULL DEFAULT false,
-  temps_incantation text,
-  duree             text,
-  portee            text,
-  concentration     boolean     NOT NULL DEFAULT false,
-  composante_v      boolean     NOT NULL DEFAULT false,
-  composante_s      boolean     NOT NULL DEFAULT false,
-  composante_m      boolean     NOT NULL DEFAULT false,
-  description       text,
-  ordre             int         NOT NULL DEFAULT 0,
-  created_at        timestamptz DEFAULT now()
+  id                     uuid        DEFAULT gen_random_uuid() PRIMARY KEY,
+  personnage_id          uuid        NOT NULL REFERENCES personnages(id) ON DELETE CASCADE,
+  nom                    text        NOT NULL,
+  niveau_sort            int         NOT NULL DEFAULT 0 CHECK (niveau_sort BETWEEN 0 AND 9),
+  prepare                boolean     NOT NULL DEFAULT false,
+  temps_incantation      text,
+  duree                  text,
+  portee                 text,
+  concentration          boolean     NOT NULL DEFAULT false,
+  composante_v           boolean     NOT NULL DEFAULT false,
+  composante_s           boolean     NOT NULL DEFAULT false,
+  composante_m           boolean     NOT NULL DEFAULT false,
+  -- composante_materielle : détail de la composante M ou du focaliseur
+  composante_materielle  text,
+  description            text,
+  source                 text        NOT NULL DEFAULT 'classe',
+  max_utilisations       int,
+  utilisations_actuelles int         NOT NULL DEFAULT 0,
+  rechargement           text,
+  ordre                  int         NOT NULL DEFAULT 0,
+  created_at             timestamptz DEFAULT now()
 );
 
 

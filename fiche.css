@@ -2518,6 +2518,56 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
 
 .sort-description-input { resize: vertical; min-height: 48px; width: 100%; margin-top: 0.4rem; }
 
+/* ── Sorts innés (marque, race, objet, don) : compteur propre, pas de préparation ── */
+.sort-source-field { flex: 0 0 100px; }
+body.mode-jeu .sort-card:not(.sort-inne) .sort-source-field { display: none; }
+.sort-card.sort-inne .sort-prepare-wrap { display: none; }
+
+.sort-inne-config {
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+body.mode-edition .sort-card.sort-inne .sort-inne-config { display: flex !important; }
+body.mode-edition .sort-card:not(.sort-inne) .sort-inne-config { display: none !important; }
+.sort-max-field { flex: 0 0 120px; }
+.sort-rechargement-field { flex: 0 0 150px; }
+
+.sort-card:not(.sort-inne) .sort-usage-row { display: none; }
+.sort-rechargement-info {
+  font-style: italic;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.sorts-sous-titre {
+  font-family: var(--font-heading);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  margin: 0.25rem 0 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Composante matérielle : visible quand M est coché (et renseignée en Mode Jeu) */
+.sort-composante-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  background: var(--stone-mid);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text-main);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-style: italic;
+  padding: 0.15rem 0.5rem;
+  transition: border-color 0.15s;
+}
+.sort-composante-input:focus { outline: none; border-color: var(--gold-dim); }
+.sort-card:not(.sort-avec-m) .sort-composante-input { display: none; }
+body.mode-jeu .sort-card.sort-sans-composante .sort-composante-input { display: none; }
+
 /* Hide description block in mode jeu when empty */
 body.mode-jeu .sort-card.no-desc .sort-description-wrap { display: none !important; }
 
@@ -2546,6 +2596,9 @@ body.mode-jeu .sort-card.no-desc .sort-description-wrap { display: none !importa
 @media (max-width: 480px) {
   .sort-header { flex-wrap: wrap; }
   .sort-details-grid { grid-template-columns: 1fr 1fr; }
+  .sort-nom-field { flex: 1 1 100%; }
+  .sort-niveau-field, .sort-source-field { flex: 1 1 0; min-width: 0; }
+  .sort-max-field, .sort-rechargement-field { flex: 1 1 0; }
 }
 
 /* Checkboxes that remain interactive in Mode Jeu (emplacements utilisés, sort préparé) */

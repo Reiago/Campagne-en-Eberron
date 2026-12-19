@@ -14,6 +14,7 @@
 --   [x] Étape 1 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 2 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 3 — exécutée en local   [x] testée   [ ] exécutée en prod
+--   [x] Étape 4 — exécutée en local   [x] testée   [ ] exécutée en prod
 -- ============================================================
 
 
@@ -59,3 +60,18 @@ ALTER TABLE capacites
   ADD COLUMN duree          text,
   ADD COLUMN de             text,
   ADD COLUMN pv_temporaires int;
+
+
+-- ──────────────────────────────────────────────────────────────
+-- Étape 4 — Sorts innés à usages limités et composante matérielle
+-- ──────────────────────────────────────────────────────────────
+
+-- source : 'classe' (consomme un emplacement) | 'marque' | 'race' | 'objet' | 'don'.
+-- max_utilisations NULL = sort normal ; renseigné = sort inné avec compteur.
+-- rechargement : 'court' | 'long' | 'aube' | 'jamais' (comme capacites).
+ALTER TABLE sorts
+  ADD COLUMN source                 text NOT NULL DEFAULT 'classe',
+  ADD COLUMN max_utilisations       int,
+  ADD COLUMN utilisations_actuelles int  NOT NULL DEFAULT 0,
+  ADD COLUMN rechargement           text,
+  ADD COLUMN composante_materielle  text;

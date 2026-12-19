@@ -168,9 +168,9 @@ ALTER TABLE sorts
   - Repos : étendre `resetCapacitesRepos(types)` (ou créer `resetSortsInnesRepos`) pour remettre à zéro `utilisations_actuelles` selon `rechargement`.
 
 **Fini quand**
-- [ ] Les 3 sorts de la Marque du Passage ont leur compteur, indépendant des emplacements.
-- [ ] Un repos long remet les compteurs à zéro ; un repos court seulement ceux en `court`.
-- [ ] Le compte des sorts préparés de niveau 1 ne bouge pas.
+- [x] Les 3 sorts de la Marque du Passage ont leur compteur, indépendant des emplacements.
+- [x] Un repos long remet les compteurs à zéro ; un repos court seulement ceux en `court`.
+- [x] Le compte des sorts préparés de niveau 1 ne bouge pas.
 
 ---
 
