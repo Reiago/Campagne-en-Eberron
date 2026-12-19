@@ -304,10 +304,10 @@ CREATE POLICY "prod_etats" ON etats
 - `fiche.css` : style des bascules (actif = doré), bandeau des effets.
 
 **Fini quand**
-- [ ] Activer « Deux armes » fait passer la CA de Da Mao de 15 à 17.
-- [ ] Activer « Changement » passe la vitesse à 18 m, consomme la capacité et donne 4 PV temp.
-- [ ] Une arme de Force affiche « +2 » de plus avec un état Rage ; une arme de Dextérité ne bouge pas.
-- [ ] Un repos désactive les états.
+- [x] Activer « Deux armes » fait passer la CA de Da Mao de 15 à 17.
+- [x] Activer « Changement » passe la vitesse à 18 m, consomme la capacité et donne 4 PV temp.
+- [x] Une arme de Force affiche « +2 » de plus avec un état Rage ; une arme de Dextérité ne bouge pas.
+- [x] Un repos désactive les états.
 
 ---
 
@@ -337,6 +337,11 @@ ALTER TABLE personnages
 
 ### 8d. Encombrement
 - Déjà décrit dans `_TODO_perso.md` (seuils Force × 5 / × 10) : à traiter dans ce TODO, pas ici.
+
+**Fini quand**
+- [x] Un bonus de saut s'ajoute aux valeurs avec et sans élan, et la note l'indique.
+- [x] Le bonus de PV par niveau s'ajoute à chaque niveau et au PV max.
+- [x] « Sorts connus : x / max » s'affiche (masqué en Mode Jeu sans maximum, en rouge en cas de dépassement).
 
 ---
 

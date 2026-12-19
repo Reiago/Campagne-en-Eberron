@@ -23,13 +23,21 @@ export function caCalculee(typeArmure, bonusArmure, modDex, bouclier, magie, aut
   return ca + (magie || 0) + (autre || 0);
 }
 
+// PV gagnés à un niveau : dé (ou jet) + mod Con, minimum 1, puis le bonus
+// par niveau (Ensorceleur draconique, Robuste, Ténacité naine…).
+export function pvParNiveau(valeurDe, modCon, bonusParNiveau = 0) {
+  return Math.max(1, valeurDe + modCon) + (bonusParNiveau || 0);
+}
+
 // PV max théoriques (règle de la valeur moyenne)
-// Niv 1 : max du dé + mod Con ; niveaux suivants : floor(dé/2)+1 + mod Con
-export function pvMax(niveau, typeDe, modCon) {
+// Niv 1 : max du dé + mod Con ; niveaux suivants : floor(dé/2)+1 + mod Con ;
+// + bonus par niveau à chaque niveau.
+export function pvMax(niveau, typeDe, modCon, bonusParNiveau = 0) {
   if (!niveau || niveau < 1) return 0;
   const facesDe = parseInt(typeDe?.replace('d', '') || 8, 10);
   const moyenneDe = Math.floor(facesDe / 2) + 1;
-  return facesDe + modCon + (niveau - 1) * (moyenneDe + modCon);
+  return pvParNiveau(facesDe, modCon, bonusParNiveau)
+    + (niveau - 1) * pvParNiveau(moyenneDe, modCon, bonusParNiveau);
 }
 
 // Bonus à une compétence (mod carac + maîtrise/expertise)
@@ -70,4 +78,49 @@ export function sautHauteur(modForce, avecElan) {
 // Capacité de charge maximale en kg (valeur Force × 7,5 kg)
 export function chargeMax(valeurForce) {
   return valeurForce * 7.5;
+}
+
+// ── États activables (Changement, Deux armes, Rage…) ─────────────────────────
+
+// Somme d'un bonus chiffré (bonus_ca, bonus_vitesse_m, bonus_toucher) sur les
+// états actifs.
+export function sommeEtats(etats, champ) {
+  return (etats || [])
+    .filter(e => e.actif)
+    .reduce((s, e) => s + (Number(e[champ]) || 0), 0);
+}
+
+// Un état s'applique à une arme selon armes_concernees : 'toutes', ou la
+// caractéristique de l'arme ('force' | 'dexterite').
+export function etatConcerneArme(etat, arme) {
+  const cible = etat.armes_concernees || 'toutes';
+  return cible === 'toutes' || cible === (arme.caracteristique || 'force');
+}
+
+// Bonus au toucher des états actifs qui concernent l'arme.
+export function bonusToucherEtats(etats, arme) {
+  return (etats || [])
+    .filter(e => e.actif && etatConcerneArme(e, arme))
+    .reduce((s, e) => s + (Number(e.bonus_toucher) || 0), 0);
+}
+
+// Bonus de dégâts des états actifs qui concernent l'arme.
+// Chaque formule ('+2', '1d4', '1d6+2') est découpée en dés et en constante :
+// renvoie { des: '+1d6+1d4' (à ajouter à la formule de l'arme), constante: 2 }.
+// Les termes non reconnus sont ignorés.
+export function bonusDegatsEtats(etats, arme) {
+  let des = '';
+  let constante = 0;
+  (etats || [])
+    .filter(e => e.actif && etatConcerneArme(e, arme) && e.bonus_degats)
+    .forEach(e => {
+      const brut = String(e.bonus_degats).replace(/\s+/g, '').toLowerCase();
+      (brut.match(/[+-]?[^+-]+/g) || []).forEach(t => {
+        const signe = t.startsWith('-') ? '-' : '+';
+        const corps = t.replace(/^[+-]/, '');
+        if (/^\d+$/.test(corps)) constante += (signe === '-' ? -1 : 1) * parseInt(corps, 10);
+        else if (/^\d*d\d+$/.test(corps)) des += signe + corps;
+      });
+    });
+  return { des, constante };
 }

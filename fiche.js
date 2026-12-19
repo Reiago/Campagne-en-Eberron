@@ -9,9 +9,10 @@ import {
   getSorts, addSort, updateSort, deleteSort,
   getEmplacementsSorts, updateEmplacementSorts,
   getCapacites, addCapacite, updateCapacite, deleteCapacite,
+  getEtats, addEtat, updateEtat, deleteEtat,
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
-import { modificateur, bonusMaitrise, caCalculee, bonusCompetence, perceptionPassive, pvMax, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts } from './calculs.js';
+import { modificateur, bonusMaitrise, caCalculee, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme } from './calculs.js';
 import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel } from './des.js';
 
 // ── Constantes ─────────────────────────────────────────────────────────────────
@@ -54,6 +55,7 @@ for (let i = 1; i <= 9; i++) NIVEAUX_SORTS_LABELS[i] = 'Niveau ' + i;
 const RECHARGEMENTS = { court: 'Repos court', long: 'Repos long', aube: "À l'aube", jamais: 'Jamais' };
 const ACTIONS_REQUISES = ['Action', 'Action bonus', 'Réaction', 'Libre'];
 const SOURCES_SORTS = { classe: 'Classe', marque: 'Marque', race: 'Race', objet: 'Objet', don: 'Don' };
+const ARMES_CONCERNEES = { toutes: 'Toutes les armes', force: 'Armes de Force', dexterite: 'Armes de Dextérité' };
 const ORIGINE_LABELS = { perso: 'Perso', race: 'Race', classe: 'Classe', marque: 'Marque', don: 'Don', objet: 'Objet' };
 // Taux de conversion en pièces de cuivre (PC), utilisés pour la valeur des
 // objets et le résumé de monnaie (objets tagués "Monnaie").
@@ -85,6 +87,8 @@ function capitaliser(str) {
 let perso = null, carac = null, competences = [], armes = [], equipement = [];
 let tags = [], tagsByEquipement = {};
 let sorts = [], emplacementsSorts = [], capacites = [];
+let etats = [];
+const etatSaveTimers = {}, etatPendingPatch = {};
 let racesCatalogue = [], classesCatalogue = [], capacitesCatalogueDisponibles = [];
 let emplacementTimers = {};
 let reposMode        = localStorage.getItem('repos-mode') || 'auto'; // 'auto' | 'manuel'
@@ -140,7 +144,7 @@ try {
 
   let equipementTagLinks, capsRace, capsClasse;
   [carac, competences, armes, equipement, tags, equipementTagLinks, sorts, emplacementsSorts, capacites,
-    racesCatalogue, classesCatalogue, capsRace, capsClasse] = await Promise.all([
+    etats, racesCatalogue, classesCatalogue, capsRace, capsClasse] = await Promise.all([
     getCaracteristiques(perso.id),
     getCompetences(perso.id),
     getArmes(perso.id),
@@ -150,6 +154,9 @@ try {
     getSorts(perso.id),
     getEmplacementsSorts(perso.id),
     getCapacites(perso.id),
+    // Tolérant : la fiche reste utilisable si la table etats n'existe pas encore
+    // (migration de l'étape 7 pas encore passée sur la base).
+    getEtats(perso.id).catch(err => { console.warn('[fiche] états indisponibles', err); return []; }),
     getRacesCatalogue(),
     getClassesCatalogue(),
     perso.race_id ? getCapacitesCatalogueByRace(perso.race_id) : Promise.resolve([]),
@@ -176,6 +183,7 @@ try {
   remplirEquipement();
   remplirSorts();
   remplirTraits();
+  remplirEtats();
   remplirHistorique();
   remplirNotes();
   initModeJeuClics();
@@ -334,6 +342,31 @@ function confirmModal(message) {
     confirmModalCancel.addEventListener('click', onCancel);
     confirmModalOk.addEventListener('click', onOk);
     confirmModalEl.addEventListener('click', onOverlayClick);
+    document.addEventListener('keydown', onKeydown);
+  });
+}
+
+// ── Modale d'information (un seul bouton OK) ──────────────────────────────────
+const infoModalEl = document.getElementById('info-modal');
+const infoModalMessage = document.getElementById('info-modal-message');
+const infoModalOk = document.getElementById('info-modal-ok');
+
+function infoModal(message) {
+  return new Promise(resolve => {
+    infoModalMessage.textContent = message;
+    infoModalEl.hidden = false;
+    infoModalOk.focus();
+    const close = () => {
+      infoModalEl.hidden = true;
+      infoModalOk.removeEventListener('click', close);
+      infoModalEl.removeEventListener('click', onOverlayClick);
+      document.removeEventListener('keydown', onKeydown);
+      resolve();
+    };
+    const onOverlayClick = (e) => { if (e.target === infoModalEl) close(); };
+    const onKeydown = (e) => { if (e.key === 'Escape' || e.key === 'Enter') close(); };
+    infoModalOk.addEventListener('click', close);
+    infoModalEl.addEventListener('click', onOverlayClick);
     document.addEventListener('keydown', onKeydown);
   });
 }
@@ -755,6 +788,17 @@ function remplirDeplacements() {
     });
   });
 
+  // Bonus manuels de saut (m), ajoutés avec et sans élan.
+  ['bonus_saut_longueur_m', 'bonus_saut_hauteur_m'].forEach(f => {
+    const el = document.getElementById('dep-' + f);
+    if (!el) return;
+    el.value = Number(perso[f]) || '';
+    el.addEventListener('input', () => {
+      schedulePersoSave({ [f]: Number(el.value) || 0 });
+      recalculerDeplacements();
+    });
+  });
+
   recalculerDeplacements();
 }
 
@@ -764,12 +808,19 @@ function fmtMetres(v) {
 }
 
 function recalculerVitesses() {
-  const base = perso?.vitesse_base_m ?? null;
+  // Les états actifs (Changement : +1,5 m) s'ajoutent à la vitesse de base ;
+  // la nage et l'escalade calculées (base ÷ 2) en tiennent compte.
+  const bonusEtats = sommeEtats(etats, 'bonus_vitesse_m');
+  const baseSaisie = perso?.vitesse_base_m ?? null;
+  const base = baseSaisie != null ? Number(baseSaisie) + bonusEtats : null;
   const baseAff = base != null ? fmtMetres(base) : '—';
 
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
 
   set('dep-disp-base', baseAff);
+  const avecEtat = base != null && bonusEtats !== 0;
+  document.getElementById('dep-disp-base')?.classList.toggle('modifie-par-etat', avecEtat);
+  set('dep-note-base', avecEtat ? 'dont ' + detailEtatsChamp('bonus_vitesse_m', v => (v > 0 ? '+' : '') + fmtMetres(v)) : '');
 
   // Nage : valeur manuelle si saisie, sinon base / 2
   const nage = perso?.vitesse_nage_m;
@@ -811,10 +862,24 @@ function recalculerDeplacements() {
 
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
   set('dep-force-label', valForce);
-  set('dep-saut-long-elan', fmtMetres(ftToM(sautLongueur(valForce, true))));
-  set('dep-saut-long-sans', fmtMetres(ftToM(sautLongueur(valForce, false))));
-  set('dep-saut-haut-elan', fmtMetres(ftToM(sautHauteur(modForce, true))));
-  set('dep-saut-haut-sans', fmtMetres(ftToM(sautHauteur(modForce, false))));
+
+  // Règle officielle (en pieds, convertie) + bonus manuel, avec et sans élan.
+  const bonusLong = Number(perso?.bonus_saut_longueur_m) || 0;
+  const bonusHaut = Number(perso?.bonus_saut_hauteur_m) || 0;
+  const plusBonus = b => (b ? ` ${b > 0 ? '+' : '−'} ${fmtMetres(Math.abs(b))}` : '');
+  const sauts = [
+    ['long-elan', ftToM(sautLongueur(valForce, true)), bonusLong, 'Force en pieds'],
+    ['long-sans', ftToM(sautLongueur(valForce, false)), bonusLong, 'Force / 2 pieds'],
+    ['haut-elan', ftToM(sautHauteur(modForce, true)), bonusHaut, '3 + mod. Force'],
+    ['haut-sans', ftToM(sautHauteur(modForce, false)), bonusHaut, '(3 + mod. Force) / 2'],
+  ];
+  sauts.forEach(([cle, base, bonus, regle]) => {
+    const total = Math.max(0, Math.round((base + bonus) * 100) / 100);
+    set('dep-saut-' + cle, fmtMetres(total));
+    set('dep-note-' + cle, regle + plusBonus(bonus));
+    const valEl = document.getElementById('dep-saut-' + cle);
+    if (valEl) valEl.title = bonus ? `${regle} : ${fmtMetres(base)}\nBonus : ${plusBonus(bonus).trim()}` : '';
+  });
   set('dep-charge-max', chargeMax(valForce) + ' kg');
   recalculerVitesses();
 }
@@ -1058,19 +1123,17 @@ function renderArmeCard(arme) {
     } catch (err) { showSave('error'); console.error(err); }
   });
 
-  // Clics Mode Jeu → jets de dés
+  // Clics Mode Jeu → jets de dés (états actifs compris)
   card.querySelector('#arme-toucher-' + arme.id).addEventListener('click', () => {
     if (getMode() !== 'jeu' || !carac) return;
-    const modCarac = modificateur(carac[arme.caracteristique ?? 'force'] ?? 10);
-    const total = bonusToucher(modCarac, arme.maitrise ?? false, arme.bonus_magie ?? 0, arme.bonus_special ?? 0, perso.niveau ?? 1);
-    lancerJet(total, (arme.nom || 'Arme') + ' — Attaque');
+    const { toucher } = calculArme(arme);
+    lancerJet(toucher, (arme.nom || 'Arme') + ' — Attaque');
   });
 
   card.querySelector('#arme-degats-' + arme.id).addEventListener('click', () => {
     if (getMode() !== 'jeu' || !carac) return;
-    const modCarac = modificateur(carac[arme.caracteristique ?? 'force'] ?? 10);
-    const bonusTotal = modCarac + (arme.bonus_magie ?? 0) + (arme.bonus_degats_special ?? 0);
-    lancerDegats(arme.de_degats || '1d6', bonusTotal, (arme.nom || 'Arme') + ' — Dégâts');
+    const { formule, bonusDeg } = calculArme(arme);
+    lancerDegats(formule, bonusDeg, (arme.nom || 'Arme') + ' — Dégâts');
   });
 
   // Dégâts conditionnels : lancés seuls, en plus des dégâts de base.
@@ -1115,19 +1178,42 @@ function ajusterToutesLesArmes() {
 }
 window.addEventListener('resize', ajusterToutesLesArmes);
 
-function recalculerArmeCard(card, arme) {
-  if (!carac) return;
+// Attaque et dégâts d'une arme, bonus des états actifs compris.
+// formule : dés de l'arme + dés des états (« 1d8+1d6 ») ; bonusDeg : constantes.
+function calculArme(arme) {
   const modCarac = modificateur(carac[arme.caracteristique ?? 'force'] ?? 10);
   const niveau = perso?.niveau ?? 1;
-  const toucher = bonusToucher(modCarac, arme.maitrise ?? false, arme.bonus_magie ?? 0, arme.bonus_special ?? 0, niveau);
-  const bonusDeg = modCarac + (arme.bonus_magie ?? 0) + (arme.bonus_degats_special ?? 0);
-  const de = arme.de_degats || '1d6';
+  const toucherEtats = bonusToucherEtats(etats, arme);
+  const degatsEtats = bonusDegatsEtats(etats, arme);
+  const toucher = bonusToucher(modCarac, arme.maitrise ?? false, arme.bonus_magie ?? 0, arme.bonus_special ?? 0, niveau)
+    + toucherEtats;
+  const bonusDeg = modCarac + (arme.bonus_magie ?? 0) + (arme.bonus_degats_special ?? 0) + degatsEtats.constante;
+  const formule = (arme.de_degats || '1d6') + degatsEtats.des;
+  const etatsArme = etats.filter(e => e.actif && etatConcerneArme(e, arme)
+    && (Number(e.bonus_toucher) || (e.bonus_degats ?? '').trim()));
+  return { toucher, bonusDeg, formule, toucherEtats, etatsArme };
+}
+
+function recalculerArmeCard(card, arme) {
+  if (!carac) return;
+  const { toucher, bonusDeg, formule, toucherEtats, etatsArme } = calculArme(arme);
   const bonusStr = bonusDeg >= 0 ? '+' + bonusDeg : String(bonusDeg);
 
   const toucherEl = card.querySelector('#arme-toucher-' + arme.id);
   const degatsEl = card.querySelector('#arme-degats-' + arme.id);
-  if (toucherEl) toucherEl.textContent = fmt(toucher);
-  if (degatsEl) degatsEl.textContent = de + bonusStr;
+  if (toucherEl) {
+    toucherEl.textContent = fmt(toucher);
+    toucherEl.classList.toggle('modifie-par-etat', toucherEtats !== 0);
+    toucherEl.title = toucherEtats
+      ? etatsArme.filter(e => Number(e.bonus_toucher)).map(e => `État « ${e.nom} » : ${fmt(Number(e.bonus_toucher))}`).join('\n')
+      : '';
+  }
+  if (degatsEl) {
+    degatsEl.textContent = formule + bonusStr;
+    const etatsDeg = etatsArme.filter(e => (e.bonus_degats ?? '').trim());
+    degatsEl.classList.toggle('modifie-par-etat', etatsDeg.length > 0);
+    degatsEl.title = etatsDeg.map(e => `État « ${e.nom} » : ${formatBonusDegats(e.bonus_degats)}`).join('\n');
+  }
 
   const typeNote = card.querySelector('.arme-type-note');
   if (typeNote) typeNote.textContent = arme.type_degats ?? '';
@@ -1818,6 +1904,16 @@ function remplirSorts() {
     lancerJet(bonusAttaqueSorts(bm, mod), 'Attaque de sort');
   });
 
+  const connusMaxEl = document.getElementById('sorts-connus-max');
+  if (connusMaxEl) {
+    connusMaxEl.value = perso.sorts_connus_max ?? '';
+    connusMaxEl.addEventListener('input', () => {
+      const v = connusMaxEl.value === '' ? null : Math.max(0, Math.trunc(Number(connusMaxEl.value) || 0));
+      schedulePersoSave({ sorts_connus_max: v });
+      recalculerSortsConnus();
+    });
+  }
+
   remplirEmplacementsSorts();
   initSortsListe();
   recalculerSortsTotaux();
@@ -1924,6 +2020,22 @@ function recalculerSortsPrepares() {
     const el = document.getElementById('sort-emp-prepares-' + niveau);
     if (el) el.textContent = count;
   }
+  recalculerSortsConnus();
+}
+
+// « Sorts connus : x / max » — x = sorts de classe de niveau 1 et plus (les
+// sorts mineurs et les sorts innés ne comptent pas). Masqué en Mode Jeu si le
+// maximum n'est pas renseigné.
+function recalculerSortsConnus() {
+  const item = document.getElementById('sorts-connus-item');
+  const el = document.getElementById('sorts-connus');
+  if (!item || !el || !perso) return;
+  const connus = sorts.filter(s => (s.niveau_sort ?? 0) >= 1 && !estSortInne(s)).length;
+  const max = perso.sorts_connus_max;
+  const suivi = max != null && max !== '';
+  el.textContent = suivi ? `${connus} / ${max}` : String(connus);
+  item.classList.toggle('sans-max', !suivi);
+  el.classList.toggle('sorts-connus-depasse', suivi && connus > Number(max));
 }
 
 function initSortsListe() {
@@ -2601,6 +2713,11 @@ function renderCapaciteCard(cap) {
         container.appendChild(empty);
       }
       if (cap.catalogue_id) remplirPanneauCapacitesCatalogue();
+      // ON DELETE SET NULL côté base : refléter le lien rompu sur les états.
+      if (etats.some(e => e.capacite_id === cap.id)) {
+        etats.forEach(e => { if (e.capacite_id === cap.id) e.capacite_id = null; });
+        remplirEtatsEdition();
+      }
     } catch (err) { showSave('error'); console.error(err); }
   });
 
@@ -2727,6 +2844,280 @@ function resetCapacitesRepos(types) {
   }
 }
 
+// ── États activables (Changement, Deux armes, Rage…) ──────────────────────────
+// Barre de bascules en haut de la fiche (tous les blocs), active en Mode Jeu ;
+// édition des états dans le bloc 10 (Mode Édition). Les états actifs modifient
+// la CA, la vitesse, le toucher et les dégâts des armes concernées.
+function remplirEtats() {
+  renderBarreEtats();
+  remplirEtatsEdition();
+  // Info-bulles des bascules (« Passer en Mode Jeu pour activer ») selon le mode.
+  document.getElementById('btn-mode')?.addEventListener('click', renderBarreEtats);
+
+  const btnAdd = document.getElementById('btn-add-etat');
+  if (btnAdd && !btnAdd.dataset.bound) {
+    btnAdd.dataset.bound = '1';
+    btnAdd.addEventListener('click', async () => {
+      const ordre = etats.reduce((m, e) => Math.max(m, e.ordre ?? 0), -1) + 1;
+      try {
+        showSave('saving');
+        const created = await addEtat({ personnage_id: perso.id, nom: 'Nouvel état', ordre });
+        showSave('ok');
+        etats.push(created);
+        remplirEtatsEdition();
+        renderBarreEtats();
+        document.querySelector(`.etat-card[data-id="${created.id}"] .etat-nom-input`)?.select();
+      } catch (err) { showSave('error'); console.error(err); }
+    });
+  }
+}
+
+// « +2 », « +1d6 », « 1d6+2 » → « +2 », « +1d6 », « +1d6+2 »
+function formatBonusDegats(formule) {
+  const f = String(formule ?? '').replace(/\s+/g, '');
+  return /^[+-]/.test(f) ? f : '+' + f;
+}
+
+// « +1,5 m (Changement) + 3 m (Élan) » pour un champ chiffré des états actifs.
+function detailEtatsChamp(champ, formatter) {
+  return etats
+    .filter(e => e.actif && Number(e[champ]))
+    .map(e => `${formatter(Number(e[champ]))} (${e.nom})`)
+    .join(', ');
+}
+
+// Résumé chiffré d'un état : « +2 CA · +1,5 m · +2 dégâts (armes de Force) ».
+function resumeEtat(etat) {
+  const morceaux = [];
+  if (Number(etat.bonus_ca)) morceaux.push(fmt(Number(etat.bonus_ca)) + ' CA');
+  if (Number(etat.bonus_vitesse_m)) {
+    const v = Number(etat.bonus_vitesse_m);
+    morceaux.push((v > 0 ? '+' : '') + fmtMetres(v));
+  }
+  const armesMorceaux = [];
+  if (Number(etat.bonus_toucher)) armesMorceaux.push(fmt(Number(etat.bonus_toucher)) + ' toucher');
+  if ((etat.bonus_degats ?? '').trim()) armesMorceaux.push(formatBonusDegats(etat.bonus_degats) + ' dégâts');
+  if (armesMorceaux.length) {
+    const cible = etat.armes_concernees && etat.armes_concernees !== 'toutes'
+      ? ` (${ARMES_CONCERNEES[etat.armes_concernees].replace(/^A/, 'a')})` : '';
+    morceaux.push(armesMorceaux.join(', ') + cible);
+  }
+  return morceaux.join(' · ');
+}
+
+function renderBarreEtats() {
+  const barre = document.getElementById('etats-barre');
+  const bascules = document.getElementById('etats-bascules');
+  const bandeau = document.getElementById('etats-bandeau');
+  if (!barre || !bascules || !bandeau) return;
+
+  barre.hidden = !etats.length;
+  bascules.innerHTML = '';
+  etats.forEach(etat => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'etat-bascule mode-jeu-ok';
+    btn.dataset.actif = etat.actif ? '1' : '0';
+    btn.setAttribute('aria-pressed', etat.actif ? 'true' : 'false');
+    btn.textContent = etat.nom || 'État';
+    const cap = etat.capacite_id ? capacites.find(c => c.id === etat.capacite_id) : null;
+    btn.title = [
+      resumeEtat(etat),
+      cap ? `Consomme « ${cap.nom} » à l'activation` : '',
+      getMode() === 'jeu' ? '' : 'Passer en Mode Jeu pour activer',
+    ].filter(Boolean).join('\n');
+    btn.addEventListener('click', () => basculerEtat(etat));
+    bascules.appendChild(btn);
+  });
+
+  // Bandeau : un rappel par état actif (chiffres appliqués + effets non chiffrés).
+  bandeau.innerHTML = '';
+  const actifs = etats.filter(e => e.actif);
+  bandeau.hidden = !actifs.length;
+  actifs.forEach(etat => {
+    const ligne = document.createElement('div');
+    ligne.className = 'etat-bandeau-ligne';
+    const nom = document.createElement('strong');
+    nom.textContent = etat.nom || 'État';
+    ligne.appendChild(nom);
+    const texte = [resumeEtat(etat), (etat.effets ?? '').trim()].filter(Boolean).join(' — ');
+    if (texte) ligne.appendChild(document.createTextNode(' : ' + texte));
+    bandeau.appendChild(ligne);
+  });
+}
+
+// Recalcule tout ce que les états modifient.
+function appliquerEtats() {
+  renderBarreEtats();
+  recalculerArmure();
+  recalculerVitesses();
+  recalculerArmes();
+}
+
+function scheduleEtatSave(etat, patch) {
+  Object.assign(etat, patch);
+  etatPendingPatch[etat.id] = { ...(etatPendingPatch[etat.id] || {}), ...patch };
+  clearTimeout(etatSaveTimers[etat.id]);
+  etatSaveTimers[etat.id] = setTimeout(async () => {
+    const aEnvoyer = etatPendingPatch[etat.id];
+    delete etatPendingPatch[etat.id];
+    showSave('saving');
+    try { await updateEtat(etat.id, aEnvoyer); showSave('ok'); }
+    catch { showSave('error'); }
+  }, DEBOUNCE_MS);
+}
+
+// Activation : si l'état est lié à une capacité, elle est consommée (une
+// utilisation et ses PV temporaires) ; refus s'il n'en reste plus.
+// La désactivation ne rend rien.
+async function basculerEtat(etat) {
+  if (getMode() !== 'jeu') return;
+
+  if (!etat.actif && etat.capacite_id) {
+    const cap = capacites.find(c => c.id === etat.capacite_id);
+    if (cap) {
+      const max = cap.max_utilisations ?? 0;
+      if (max > 0) {
+        if ((cap.utilisations_actuelles ?? 0) >= max) {
+          await infoModal(`Plus d'utilisation de « ${cap.nom} » : l'état « ${etat.nom} » ne peut pas être activé avant un repos.`);
+          return;
+        }
+        cap.utilisations_actuelles = (cap.utilisations_actuelles ?? 0) + 1;
+        scheduleCapaciteSaveExterne(cap);
+        const card = document.querySelector(`.capacite-card[data-id="${cap.id}"]`);
+        if (card) renderCapaciteCases(card, cap);
+      }
+      if (cap.pv_temporaires) appliquerPVTemporaires(cap.pv_temporaires);
+    }
+  }
+
+  scheduleEtatSave(etat, { actif: !etat.actif });
+  appliquerEtats();
+}
+
+// Repos court ou long : tous les états sont désactivés.
+function desactiverEtats() {
+  const actifs = etats.filter(e => e.actif);
+  if (!actifs.length) return;
+  actifs.forEach(e => scheduleEtatSave(e, { actif: false }));
+  appliquerEtats();
+}
+
+// ── Édition des états (bloc 10, Mode Édition) ──
+function remplirEtatsEdition() {
+  const container = document.getElementById('etats-container');
+  if (!container) return;
+  container.innerHTML = '';
+  if (!etats.length) {
+    const empty = document.createElement('p');
+    empty.className = 'capacites-empty';
+    empty.textContent = 'Aucun état — Changement, Deux armes, Rage…';
+    container.appendChild(empty);
+    return;
+  }
+  etats.forEach(etat => container.appendChild(renderEtatCard(etat)));
+}
+
+function optionsCapacitesEtat(select, valeur) {
+  select.innerHTML = '<option value="">— Aucune —</option>';
+  capacites.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = c.nom || '(sans nom)';
+    select.appendChild(opt);
+  });
+  select.value = valeur ?? '';
+}
+
+function renderEtatCard(etat) {
+  const card = document.createElement('div');
+  card.className = 'capacite-card etat-card';
+  card.dataset.id = etat.id;
+  card.innerHTML = `
+    <div class="capacite-header">
+      <div class="fiche-field capacite-nom-field">
+        <label>Nom</label>
+        <input type="text" class="etat-nom-input" placeholder="Changement" />
+      </div>
+      <div class="fiche-field etat-capacite-field" title="Capacité consommée à l'activation (une utilisation et ses PV temporaires)">
+        <label>Capacité</label>
+        <select class="etat-capacite-select"></select>
+      </div>
+      <button class="btn-structurel capacite-del-btn etat-del-btn" title="Supprimer cet état">✕</button>
+    </div>
+    <div class="etat-bonus-grid">
+      <div class="fiche-field">
+        <label>CA</label>
+        <input type="number" class="etat-ca-input" placeholder="0" />
+      </div>
+      <div class="fiche-field">
+        <label>Vitesse (m)</label>
+        <input type="number" class="etat-vitesse-input" step="1.5" placeholder="0" />
+      </div>
+      <div class="fiche-field">
+        <label>Toucher</label>
+        <input type="number" class="etat-toucher-input" placeholder="0" />
+      </div>
+      <div class="fiche-field">
+        <label>Dégâts</label>
+        <input type="text" class="etat-degats-input" placeholder="+2 ou 1d6" />
+      </div>
+      <div class="fiche-field etat-armes-field">
+        <label>Armes concernées</label>
+        <select class="etat-armes-select">
+          ${Object.entries(ARMES_CONCERNEES).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="fiche-field">
+      <label>Effets non chiffrés (rappel affiché quand l'état est actif)</label>
+      <textarea class="etat-effets-input" rows="2" placeholder="Avantage aux jets de Force, résistance contondant/perforant/tranchant…"></textarea>
+    </div>
+  `;
+
+  const q = sel => card.querySelector(sel);
+  q('.etat-nom-input').value = etat.nom ?? '';
+  q('.etat-ca-input').value = Number(etat.bonus_ca) || '';
+  q('.etat-vitesse-input').value = Number(etat.bonus_vitesse_m) || '';
+  q('.etat-toucher-input').value = Number(etat.bonus_toucher) || '';
+  q('.etat-degats-input').value = etat.bonus_degats ?? '';
+  q('.etat-armes-select').value = etat.armes_concernees ?? 'toutes';
+  q('.etat-effets-input').value = etat.effets ?? '';
+  const capSelect = q('.etat-capacite-select');
+  optionsCapacitesEtat(capSelect, etat.capacite_id);
+  // Les capacités peuvent être renommées/ajoutées entre-temps : liste à jour à l'ouverture.
+  capSelect.addEventListener('focus', () => optionsCapacitesEtat(capSelect, etat.capacite_id));
+
+  const majEtat = (patch) => { scheduleEtatSave(etat, patch); appliquerEtats(); };
+  const nombre = v => (v === '' ? 0 : Number(v) || 0);
+
+  q('.etat-nom-input').addEventListener('input', e => majEtat({ nom: e.target.value.trim() || 'État' }));
+  capSelect.addEventListener('change', e => majEtat({ capacite_id: e.target.value || null }));
+  q('.etat-ca-input').addEventListener('input', e => majEtat({ bonus_ca: Math.trunc(nombre(e.target.value)) }));
+  q('.etat-vitesse-input').addEventListener('input', e => majEtat({ bonus_vitesse_m: nombre(e.target.value) }));
+  q('.etat-toucher-input').addEventListener('input', e => majEtat({ bonus_toucher: Math.trunc(nombre(e.target.value)) }));
+  q('.etat-degats-input').addEventListener('input', e => majEtat({ bonus_degats: e.target.value.trim() || null }));
+  q('.etat-armes-select').addEventListener('change', e => majEtat({ armes_concernees: e.target.value }));
+  q('.etat-effets-input').addEventListener('input', e => majEtat({ effets: e.target.value.trim() ? e.target.value : null }));
+
+  q('.etat-del-btn').addEventListener('click', async () => {
+    const ok = await confirmModal(`Supprimer l'état « ${etat.nom} » ?`);
+    if (!ok) return;
+    try {
+      clearTimeout(etatSaveTimers[etat.id]);
+      delete etatPendingPatch[etat.id];
+      showSave('saving');
+      await deleteEtat(etat.id);
+      showSave('ok');
+      etats = etats.filter(e => e.id !== etat.id);
+      remplirEtatsEdition();
+      appliquerEtats();
+    } catch (err) { showSave('error'); console.error(err); }
+  });
+
+  return card;
+}
+
 // ── Bloc 4 : Armure ────────────────────────────────────────────────────────────
 function remplirArmure() {
   if (!perso) return;
@@ -2770,11 +3161,13 @@ function recalculerArmure() {
   const bouclier = perso.bouclier ?? false;
   const magie = perso.bonus_armure_magie ?? 0;
   const autre = perso.bonus_armure_autre ?? 0;
-  const ca = caCalculee(typeArmure, bonusArmure, modDex, bouclier, magie, autre);
+  const bonusEtats = sommeEtats(etats, 'bonus_ca');
+  const ca = caCalculee(typeArmure, bonusArmure, modDex, bouclier, magie, autre) + bonusEtats;
   const el = document.getElementById('ca-totale');
   if (el) {
     el.textContent = ca;
     el.title = detailArmureCA(typeArmure, bonusArmure, modDex, bouclier, magie, autre, ca);
+    el.classList.toggle('modifie-par-etat', bonusEtats !== 0);
   }
 }
 
@@ -2800,6 +3193,9 @@ function detailArmureCA(typeArmure, bonusArmure, modDex, bouclier, magie, autre,
   if (bouclier) lignes.push('Bouclier : +2');
   if (magie) lignes.push(`Bonus magique : ${fmt(magie)}`);
   if (autre) lignes.push(`Autre bonus : ${fmt(autre)}`);
+  etats.filter(e => e.actif && Number(e.bonus_ca)).forEach(e => {
+    lignes.push(`État « ${e.nom} » : ${fmt(Number(e.bonus_ca))}`);
+  });
   lignes.push(`Total : ${total}`);
   return lignes.join('\n');
 }
@@ -2911,6 +3307,17 @@ function remplirPV() {
   remplirPVNiveaux();
   recalculerPVMax();
 
+  // Bonus PV par niveau : appliqué à chaque niveau (cases de la grille et PV max).
+  const bonusPvEl = document.getElementById('pv-bonus_pv_par_niveau');
+  if (bonusPvEl) {
+    bonusPvEl.value = Number(perso.bonus_pv_par_niveau) || '';
+    bonusPvEl.addEventListener('input', () => {
+      schedulePersoSave({ bonus_pv_par_niveau: Math.trunc(Number(bonusPvEl.value) || 0) });
+      remplirPVNiveaux();
+      recalculerPVMax();
+    });
+  }
+
   // Repos court : ouvre le panneau interactif
   document.getElementById('btn-repos-court')?.addEventListener('click', () => {
     toggleReposPanel();
@@ -2937,6 +3344,7 @@ function remplirPV() {
     recalculerPVBar();
     resetCapacitesRepos(['court', 'long', 'aube']);
     resetSortsInnesRepos(['court', 'long', 'aube']);
+    desactiverEtats();
   });
 }
 
@@ -2948,15 +3356,17 @@ function recalculerPVMax() {
   const rolls   = Array.isArray(perso.pv_niveaux_roules) ? perso.pv_niveaux_roules : [];
   const moyenne = Math.floor(faces / 2) + 1;
 
+  const bonusNiv = Number(perso.bonus_pv_par_niveau) || 0;
+
   let total = 0;
   for (let i = 0; i < niveau; i++) {
     let pvCeNiveau;
     if (i === 0) {
-      pvCeNiveau = Math.max(1, faces + modCon);
+      pvCeNiveau = pvParNiveau(faces, modCon, bonusNiv);
     } else {
       const roll = rolls[i];
       const val  = (roll != null && roll > 0) ? roll : moyenne;
-      pvCeNiveau = Math.max(1, val + modCon);
+      pvCeNiveau = pvParNiveau(val, modCon, bonusNiv);
     }
     total += pvCeNiveau;
     const totalEl = document.getElementById('pv-niveau-total-' + i);
@@ -2968,7 +3378,10 @@ function recalculerPVMax() {
   }
 
   const el = document.getElementById('pv-max');
-  if (el) el.textContent = total;
+  if (el) {
+    el.textContent = total;
+    el.title = bonusNiv ? `Dont ${fmt(bonusNiv)} PV par niveau × ${niveau} = ${fmt(bonusNiv * niveau)}` : '';
+  }
   if (total !== perso.pv_max) {
     schedulePersoSave({ pv_max: total });
   }
@@ -2983,6 +3396,7 @@ function remplirPVNiveaux() {
   const rolls   = Array.isArray(perso.pv_niveaux_roules) ? perso.pv_niveaux_roules : [];
   const modCon  = carac ? modificateur(carac.constitution ?? 10) : 0;
   const moyenne = Math.floor(faces / 2) + 1;
+  const bonusNiv = Number(perso.bonus_pv_par_niveau) || 0;
   container.innerHTML = '';
 
   for (let i = 0; i < niveau; i++) {
@@ -3016,11 +3430,11 @@ function remplirPVNiveaux() {
     }
 
     const pvCeNiveau = i === 0
-      ? Math.max(1, faces + modCon)
+      ? pvParNiveau(faces, modCon, bonusNiv)
       : (() => {
           const roll = rolls[i];
           const val  = (roll != null && roll > 0) ? roll : moyenne;
-          return Math.max(1, val + modCon);
+          return pvParNiveau(val, modCon, bonusNiv);
         })();
     const estimated = i > 0 && (rolls[i] == null || rolls[i] <= 0);
 
@@ -3231,6 +3645,7 @@ function renderReposPanel() {
       recalculerPVBar();
       resetCapacitesRepos(['court']);
       resetSortsInnesRepos(['court']);
+      desactiverEtats();
       reposRolls = [];
       reposPanelOpen = false;
       panel.setAttribute('hidden', '');
@@ -3247,6 +3662,7 @@ function renderReposPanel() {
       recalculerPVBar();
       resetCapacitesRepos(['court']);
       resetSortsInnesRepos(['court']);
+      desactiverEtats();
       reposRolls = [];
       reposPanelOpen = false;
       panel.setAttribute('hidden', '');
