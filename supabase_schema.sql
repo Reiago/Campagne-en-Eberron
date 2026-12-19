@@ -206,7 +206,12 @@ CREATE TABLE caracteristiques (
   maitrise_jds_sagesse      boolean NOT NULL DEFAULT false,
   maitrise_jds_dexterite    boolean NOT NULL DEFAULT false,
   maitrise_jds_constitution boolean NOT NULL DEFAULT false,
-  maitrise_jds_charisme     boolean NOT NULL DEFAULT false
+  maitrise_jds_charisme     boolean NOT NULL DEFAULT false,
+
+  -- Bonus conditionnels des jets de sauvegarde, par caractéristique :
+  -- { "intelligence": { "bonus_de": null, "condition": "Avantage vs magie" }, … }
+  -- (une condition commençant par « Avantage » / « Désavantage » lance 2d20)
+  jds_conditions            jsonb   NOT NULL DEFAULT '{}'
 );
 
 
@@ -220,6 +225,10 @@ CREATE TABLE competences (
   nom           text    NOT NULL,   -- 'acrobaties', 'arcanes', etc.
   maitrise      boolean NOT NULL DEFAULT false,
   expertise     boolean NOT NULL DEFAULT false,
+  -- bonus_de : dé en plus, facultatif ('1d4') ; condition : texte libre
+  -- ('Créatures surnaturelles', 'Avantage vs ennemis jurés', 'Désavantage (armure lourde)')
+  bonus_de      text,
+  condition     text,
   UNIQUE(personnage_id, nom)
 );
 
@@ -241,6 +250,13 @@ CREATE TABLE armes (
   bonus_degats_special int         NOT NULL DEFAULT 0,
   -- type_degats : 'tranchant' | 'perforant' | 'contondant' | autre
   type_degats          text,
+  -- portee : texte libre ('1,5 m', '45/180 m')
+  portee               text,
+  -- degats_conditionnels : dés en plus selon la cible ou la situation
+  -- ('1d6', '2d6'), lancés à part ; degats_conditionnels_note : libellé
+  -- court de la condition ('Marque du chasseur')
+  degats_conditionnels      text,
+  degats_conditionnels_note text,
   ordre                int         NOT NULL DEFAULT 0,
   created_at           timestamptz DEFAULT now()
 );
@@ -264,23 +280,36 @@ CREATE TABLE emplacements_sorts (
 -- ══════════════════════════════════════════════════════════════
 -- 8. SORTS (N lignes par personnage)
 -- ══════════════════════════════════════════════════════════════
+-- source : 'classe' (sort normal, consomme un emplacement) | 'marque'
+--   | 'race' | 'objet' | 'don'.
+-- Sort inné (source ≠ 'classe') : lancé sans emplacement, avec son propre
+-- compteur (max_utilisations / utilisations_actuelles) remis à zéro selon
+-- rechargement ('court' | 'long' | 'aube' | 'jamais', comme capacites).
+-- max_utilisations NULL = sort normal. Les sorts innés ne comptent pas
+-- dans les sorts préparés.
 
 CREATE TABLE sorts (
-  id                uuid        DEFAULT gen_random_uuid() PRIMARY KEY,
-  personnage_id     uuid        NOT NULL REFERENCES personnages(id) ON DELETE CASCADE,
-  nom               text        NOT NULL,
-  niveau_sort       int         NOT NULL DEFAULT 0 CHECK (niveau_sort BETWEEN 0 AND 9),
-  prepare           boolean     NOT NULL DEFAULT false,
-  temps_incantation text,
-  duree             text,
-  portee            text,
-  concentration     boolean     NOT NULL DEFAULT false,
-  composante_v      boolean     NOT NULL DEFAULT false,
-  composante_s      boolean     NOT NULL DEFAULT false,
-  composante_m      boolean     NOT NULL DEFAULT false,
-  description       text,
-  ordre             int         NOT NULL DEFAULT 0,
-  created_at        timestamptz DEFAULT now()
+  id                     uuid        DEFAULT gen_random_uuid() PRIMARY KEY,
+  personnage_id          uuid        NOT NULL REFERENCES personnages(id) ON DELETE CASCADE,
+  nom                    text        NOT NULL,
+  niveau_sort            int         NOT NULL DEFAULT 0 CHECK (niveau_sort BETWEEN 0 AND 9),
+  prepare                boolean     NOT NULL DEFAULT false,
+  temps_incantation      text,
+  duree                  text,
+  portee                 text,
+  concentration          boolean     NOT NULL DEFAULT false,
+  composante_v           boolean     NOT NULL DEFAULT false,
+  composante_s           boolean     NOT NULL DEFAULT false,
+  composante_m           boolean     NOT NULL DEFAULT false,
+  -- composante_materielle : détail de la composante M ou du focaliseur
+  composante_materielle  text,
+  description            text,
+  source                 text        NOT NULL DEFAULT 'classe',
+  max_utilisations       int,
+  utilisations_actuelles int         NOT NULL DEFAULT 0,
+  rechargement           text,
+  ordre                  int         NOT NULL DEFAULT 0,
+  created_at             timestamptz DEFAULT now()
 );
 
 

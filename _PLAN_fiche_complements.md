@@ -168,9 +168,9 @@ ALTER TABLE sorts
   - Repos : étendre `resetCapacitesRepos(types)` (ou créer `resetSortsInnesRepos`) pour remettre à zéro `utilisations_actuelles` selon `rechargement`.
 
 **Fini quand**
-- [ ] Les 3 sorts de la Marque du Passage ont leur compteur, indépendant des emplacements.
-- [ ] Un repos long remet les compteurs à zéro ; un repos court seulement ceux en `court`.
-- [ ] Le compte des sorts préparés de niveau 1 ne bouge pas.
+- [x] Les 3 sorts de la Marque du Passage ont leur compteur, indépendant des emplacements.
+- [x] Un repos long remet les compteurs à zéro ; un repos court seulement ceux en `court`.
+- [x] Le compte des sorts préparés de niveau 1 ne bouge pas.
 
 ---
 
@@ -199,8 +199,8 @@ ALTER TABLE armes
   - `ajusterArmeCardLayout()` : placer les nouveaux champs correctement en mobile.
 
 **Fini quand**
-- [ ] L'arc long affiche sa portée.
-- [ ] La rapière affiche et lance séparément ses dégâts conditionnels.
+- [x] L'arc long affiche sa portée.
+- [x] La rapière affiche et lance séparément ses dégâts conditionnels.
 
 ---
 
@@ -233,9 +233,9 @@ ALTER TABLE caracteristiques
 - `fiche.css` : style du badge, sans élargir la table sur mobile.
 
 **Fini quand**
-- [ ] Les 5 compétences de Da Mao affichent leur bonus conditionnel.
-- [ ] Un JdS peut afficher « Avantage vs magie ».
-- [ ] Le jet normal reste inchangé quand on ne choisit pas le bonus.
+- [x] Les 5 compétences de Da Mao affichent leur bonus conditionnel.
+- [x] Un JdS peut afficher « Avantage vs magie ».
+- [x] Le jet normal reste inchangé quand on ne choisit pas le bonus.
 
 ---
 

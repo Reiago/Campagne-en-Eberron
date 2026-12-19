@@ -12,7 +12,7 @@ import {
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
 import { modificateur, bonusMaitrise, caCalculee, bonusCompetence, perceptionPassive, pvMax, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts } from './calculs.js';
-import { lancerJet, lancerDe, lancerJetMort, lancerDegats } from './des.js';
+import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel } from './des.js';
 
 // ── Constantes ─────────────────────────────────────────────────────────────────
 const STATS = ['force', 'dexterite', 'constitution', 'intelligence', 'sagesse', 'charisme'];
@@ -53,6 +53,7 @@ const NIVEAUX_SORTS_LABELS = { 0: 'Sorts mineurs' };
 for (let i = 1; i <= 9; i++) NIVEAUX_SORTS_LABELS[i] = 'Niveau ' + i;
 const RECHARGEMENTS = { court: 'Repos court', long: 'Repos long', aube: "À l'aube", jamais: 'Jamais' };
 const ACTIONS_REQUISES = ['Action', 'Action bonus', 'Réaction', 'Libre'];
+const SOURCES_SORTS = { classe: 'Classe', marque: 'Marque', race: 'Race', objet: 'Objet', don: 'Don' };
 const ORIGINE_LABELS = { perso: 'Perso', race: 'Race', classe: 'Classe', marque: 'Marque', don: 'Don', objet: 'Objet' };
 // Taux de conversion en pièces de cuivre (PC), utilisés pour la valeur des
 // objets et le résumé de monnaie (objets tagués "Monnaie").
@@ -337,6 +338,102 @@ function confirmModal(message) {
   });
 }
 
+// ── Bonus conditionnels (compétences, jets de sauvegarde) ──────────────────────
+// Données : { bonus_de: '1d4' | null, condition: 'Créatures surnaturelles' | null }.
+const bonusCondModalEl = document.getElementById('bonus-cond-modal');
+const bonusCondModalTitre = document.getElementById('bonus-cond-modal-titre');
+const bonusCondModalDe = document.getElementById('bonus-cond-modal-de');
+const bonusCondModalCondition = document.getElementById('bonus-cond-modal-condition');
+const bonusCondModalCancel = document.getElementById('bonus-cond-modal-cancel');
+const bonusCondModalOk = document.getElementById('bonus-cond-modal-ok');
+
+// Résout { bonus_de, condition } (valeurs vides → null), ou null si annulé.
+function bonusCondModal(titre, valeurs) {
+  return new Promise(resolve => {
+    bonusCondModalTitre.textContent = titre;
+    bonusCondModalDe.value = valeurs?.bonus_de ?? '';
+    bonusCondModalCondition.value = valeurs?.condition ?? '';
+    bonusCondModalEl.hidden = false;
+    bonusCondModalDe.focus();
+    const valider = () => close({
+      bonus_de: bonusCondModalDe.value.trim().replace(/^\+/, '') || null,
+      condition: bonusCondModalCondition.value.trim() || null,
+    });
+    const close = (result) => {
+      bonusCondModalEl.hidden = true;
+      bonusCondModalCancel.removeEventListener('click', onCancel);
+      bonusCondModalOk.removeEventListener('click', valider);
+      bonusCondModalEl.removeEventListener('click', onOverlayClick);
+      bonusCondModalEl.removeEventListener('keydown', onKeydown);
+      resolve(result);
+    };
+    const onCancel = () => close(null);
+    const onOverlayClick = (e) => { if (e.target === bonusCondModalEl) close(null); };
+    const onKeydown = (e) => {
+      if (e.key === 'Escape') close(null);
+      else if (e.key === 'Enter') valider();
+    };
+    bonusCondModalCancel.addEventListener('click', onCancel);
+    bonusCondModalOk.addEventListener('click', valider);
+    bonusCondModalEl.addEventListener('click', onOverlayClick);
+    bonusCondModalEl.addEventListener('keydown', onKeydown);
+  });
+}
+
+function echapperHtml(texte) {
+  return String(texte ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+// « Désavantage … » → -1, « Avantage … » → 1, sinon 0.
+function avantageDeCondition(condition) {
+  const c = (condition ?? '').trim().toLowerCase();
+  if (/^d[ée]sav/.test(c)) return -1;
+  if (/^av/.test(c)) return 1;
+  return 0;
+}
+
+function aUnBonusCond(data) {
+  return !!(data?.bonus_de || data?.condition);
+}
+
+// Remplit `el` avec le badge (« +1d4 », « Av. », « Désav. », « Cond. ») ou, en
+// Mode Édition, un petit bouton d'ajout. En Mode Jeu, le badge lance le jet
+// avec le bonus ; en Mode Édition, il ouvre la modale.
+function renderBadgeConditionnel(el, data, { onRoll, onEdit }) {
+  el.innerHTML = '';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  if (aUnBonusCond(data)) {
+    const av = avantageDeCondition(data.condition);
+    btn.className = 'bonus-cond-badge mode-jeu-ok';
+    btn.dataset.type = data.bonus_de ? 'de' : av > 0 ? 'av' : av < 0 ? 'desav' : 'cond';
+    btn.textContent = data.bonus_de ? '+' + data.bonus_de : av > 0 ? 'Av.' : av < 0 ? 'Désav.' : 'Cond.';
+    btn.title = [data.bonus_de ? '+' + data.bonus_de : null, data.condition].filter(Boolean).join(' — ');
+  } else {
+    btn.className = 'bonus-cond-ajout';
+    btn.textContent = '+ cond.';
+    btn.title = 'Ajouter un bonus conditionnel';
+  }
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (getMode() === 'jeu') { if (aUnBonusCond(data)) onRoll(); }
+    else onEdit();
+  });
+  el.appendChild(btn);
+}
+
+// Libellé du toast : « Investigation — Créatures surnaturelles ».
+function labelJetConditionnel(base, data) {
+  return echapperHtml(data?.condition ? `${base} — ${data.condition}` : base);
+}
+
+function lancerAvecBonusCond(mod, data, labelBase) {
+  lancerJetConditionnel(mod, {
+    bonusDe: data?.bonus_de || null,
+    avantage: avantageDeCondition(data?.condition),
+  }, labelJetConditionnel(labelBase, data));
+}
+
 function schedulePersoSave(patch) {
   Object.assign(perso, patch);
   Object.assign(persoPendingPatch, patch);
@@ -393,10 +490,7 @@ function initModeJeuClics() {
   STATS.forEach(stat => {
     document.getElementById('carac-' + stat)?.closest('.carac-box')?.querySelector('.carac-box-jds')?.addEventListener('click', () => {
       if (getMode() !== 'jeu') return;
-      const key = 'maitrise_jds_' + stat;
-      const bm  = bonusMaitrise(perso.niveau ?? 1);
-      const mod = modificateur(carac[stat] ?? 10) + (carac[key] ? bm : 0);
-      lancerJet(mod, 'Sauv. ' + STAT_LABELS[stat]);
+      lancerJet(bonusJdS(stat), 'Sauv. ' + STAT_LABELS[stat]);
     });
   });
 
@@ -582,11 +676,46 @@ function remplirCarac() {
       scheduleCaracSave({ [key]: cb.checked });
       recalculerModsEtJdS();
     });
+
+    const jdsBox = valEl.closest('.carac-box-jds');
+    let condEl = document.getElementById('jds-cond-' + stat);
+    if (jdsBox && !condEl) {
+      condEl = document.createElement('div');
+      condEl.className = 'jds-cond';
+      condEl.id = 'jds-cond-' + stat;
+      jdsBox.insertAdjacentElement('afterend', condEl);
+    }
+    renderJdsCondition(stat);
   });
 
   recalculerModsEtJdS();
   recalculerBM();
   recalculerInitiative();
+}
+
+function bonusJdS(stat) {
+  const bm = bonusMaitrise(perso.niveau ?? 1);
+  return modificateur(carac[stat] ?? 10) + (carac['maitrise_jds_' + stat] ? bm : 0);
+}
+
+function renderJdsCondition(stat) {
+  const el = document.getElementById('jds-cond-' + stat);
+  if (!el) return;
+  const data = (carac.jds_conditions ?? {})[stat] ?? null;
+  el.classList.toggle('vide', !aUnBonusCond(data));
+  renderBadgeConditionnel(el, data, {
+    onRoll: () => lancerAvecBonusCond(bonusJdS(stat), data, 'Sauv. ' + STAT_LABELS[stat]),
+    onEdit: async () => {
+      const nomCarac = STAT_LABELS[stat];
+      const de = /^[AEIOUÉÈ]/i.test(nomCarac) ? "d'" : 'de ';
+      const res = await bonusCondModal('Jet de sauvegarde ' + de + nomCarac, data);
+      if (!res) return;
+      const toutes = { ...(carac.jds_conditions ?? {}) };
+      if (aUnBonusCond(res)) toutes[stat] = res; else delete toutes[stat];
+      scheduleCaracSave({ jds_conditions: toutes });
+      renderJdsCondition(stat);
+    },
+  });
 }
 
 function recalculerModsEtJdS() {
@@ -782,6 +911,20 @@ function renderArmeCard(arme) {
         <label>Dég. spécial</label>
         <input type="number" class="arme-bdegats-input" placeholder="0" />
       </div>
+      <div class="fiche-field arme-portee-field">
+        <label>Portée</label>
+        <input type="text" class="arme-portee-input" placeholder="1,5 m ou 45/180 m" />
+      </div>
+    </div>
+    <div class="arme-cond-grid">
+      <div class="fiche-field arme-cond-de-field">
+        <label>Dégâts cond.</label>
+        <input type="text" class="arme-cond-de-input" placeholder="1d6" />
+      </div>
+      <div class="fiche-field arme-cond-note-field">
+        <label>Condition</label>
+        <input type="text" class="arme-cond-note-input" placeholder="Marque du chasseur" />
+      </div>
     </div>
     <div class="arme-totaux">
       <div class="arme-total-item arme-total-attaque">
@@ -791,7 +934,10 @@ function renderArmeCard(arme) {
       </div>
       <div class="arme-total-item arme-total-degats">
         <div class="arme-total-label">Dégâts</div>
-        <div class="arme-total-val champ-calcule val-clickable" id="arme-degats-${arme.id}">—</div>
+        <div class="arme-degats-ligne">
+          <div class="arme-total-val champ-calcule val-clickable" id="arme-degats-${arme.id}">—</div>
+          <button type="button" class="arme-degats-cond val-clickable mode-jeu-ok" hidden></button>
+        </div>
         <div class="arme-total-note arme-type-note"></div>
       </div>
     </div>
@@ -806,6 +952,9 @@ function renderArmeCard(arme) {
   card.querySelector('.arme-magie-input').value = arme.bonus_magie ?? 0;
   card.querySelector('.arme-bspecial-input').value = arme.bonus_special ?? 0;
   card.querySelector('.arme-bdegats-input').value = arme.bonus_degats_special ?? 0;
+  card.querySelector('.arme-portee-input').value = arme.portee ?? '';
+  card.querySelector('.arme-cond-de-input').value = arme.degats_conditionnels ?? '';
+  card.querySelector('.arme-cond-note-input').value = arme.degats_conditionnels_note ?? '';
 
   // Sauvegarde debounce pour cette arme
   let armeTimer = null;
@@ -823,6 +972,9 @@ function renderArmeCard(arme) {
           de_degats: arme.de_degats,
           bonus_degats_special: arme.bonus_degats_special,
           type_degats: arme.type_degats,
+          portee: arme.portee || null,
+          degats_conditionnels: arme.degats_conditionnels || null,
+          degats_conditionnels_note: arme.degats_conditionnels_note || null,
         });
         showSave('ok');
       } catch { showSave('error'); }
@@ -838,6 +990,22 @@ function renderArmeCard(arme) {
     arme.type_degats = e.target.value;
     scheduleArmeSave();
     card.querySelector('.arme-type-note').textContent = e.target.value;
+  });
+
+  card.querySelector('.arme-portee-input').addEventListener('input', e => {
+    arme.portee = e.target.value;
+    scheduleArmeSave();
+    recalculerArmeCard(card, arme);
+  });
+  card.querySelector('.arme-cond-de-input').addEventListener('input', e => {
+    arme.degats_conditionnels = e.target.value.trim();
+    scheduleArmeSave();
+    recalculerArmeCard(card, arme);
+  });
+  card.querySelector('.arme-cond-note-input').addEventListener('input', e => {
+    arme.degats_conditionnels_note = e.target.value;
+    scheduleArmeSave();
+    recalculerArmeCard(card, arme);
   });
 
   // Champs qui affectent les totaux calculés
@@ -905,6 +1073,13 @@ function renderArmeCard(arme) {
     lancerDegats(arme.de_degats || '1d6', bonusTotal, (arme.nom || 'Arme') + ' — Dégâts');
   });
 
+  // Dégâts conditionnels : lancés seuls, en plus des dégâts de base.
+  card.querySelector('.arme-degats-cond').addEventListener('click', () => {
+    if (getMode() !== 'jeu' || !arme.degats_conditionnels) return;
+    lancerDegats(arme.degats_conditionnels, 0,
+      (arme.nom || 'Arme') + ' — ' + (arme.degats_conditionnels_note || 'Dégâts cond.'));
+  });
+
   recalculerArmeCard(card, arme);
   ajusterArmeCardLayout(card);
   return card;
@@ -919,6 +1094,7 @@ function ajusterArmeCardLayout(card) {
   const maitriseWrap = card.querySelector('.arme-maitrise-wrap');
   const bspecialField = card.querySelector('.arme-bspecial-field');
   const bdegatsField  = card.querySelector('.arme-bdegats-field');
+  const porteeField   = card.querySelector('.arme-portee-field');
   const totalAttaque  = card.querySelector('.arme-total-attaque');
   const totalDegats   = card.querySelector('.arme-total-degats');
   if (!header || !detailsGrid || !caracField || !magieField || !bspecialField || !bdegatsField) return;
@@ -930,7 +1106,7 @@ function ajusterArmeCardLayout(card) {
     if (bdegatsField.parentElement !== totalDegats) totalDegats?.prepend(bdegatsField);
   } else {
     if (caracField.parentElement !== header) header.insertBefore(caracField, maitriseWrap);
-    if (bdegatsField.parentElement !== detailsGrid) detailsGrid.appendChild(bdegatsField);
+    if (bdegatsField.parentElement !== detailsGrid) detailsGrid.insertBefore(bdegatsField, porteeField);
     if (bspecialField.parentElement !== detailsGrid) detailsGrid.insertBefore(bspecialField, bdegatsField);
   }
 }
@@ -955,6 +1131,19 @@ function recalculerArmeCard(card, arme) {
 
   const typeNote = card.querySelector('.arme-type-note');
   if (typeNote) typeNote.textContent = arme.type_degats ?? '';
+
+  // « 1d8+5 (+1d6) », la condition en info-bulle.
+  const condEl = card.querySelector('.arme-degats-cond');
+  const cond = (arme.degats_conditionnels ?? '').trim();
+  if (condEl) {
+    condEl.hidden = !cond;
+    condEl.textContent = cond ? `(+${cond.replace(/^\+/, '')})` : '';
+    condEl.title = cond
+      ? (arme.degats_conditionnels_note ? arme.degats_conditionnels_note + ' — ' : '') + 'lancer ' + cond
+      : '';
+  }
+  card.classList.toggle('sans-portee', !(arme.portee ?? '').trim());
+  card.classList.toggle('sans-cond', !cond && !(arme.degats_conditionnels_note ?? '').trim());
 }
 
 function recalculerArmes() {
@@ -1630,7 +1819,7 @@ function remplirSorts() {
   });
 
   remplirEmplacementsSorts();
-  remplirSortsListe();
+  initSortsListe();
   recalculerSortsTotaux();
 }
 
@@ -1724,27 +1913,21 @@ function scheduleEmplacementSave(emp) {
   }, DEBOUNCE_MS);
 }
 
+// Sort inné (marque, race, objet, don) : lancé sans emplacement, avec son propre compteur.
+function estSortInne(sort) {
+  return (sort.source ?? 'classe') !== 'classe';
+}
+
 function recalculerSortsPrepares() {
   for (let niveau = 0; niveau <= 9; niveau++) {
-    const count = sorts.filter(s => s.niveau_sort === niveau && s.prepare).length;
+    const count = sorts.filter(s => s.niveau_sort === niveau && s.prepare && !estSortInne(s)).length;
     const el = document.getElementById('sort-emp-prepares-' + niveau);
     if (el) el.textContent = count;
   }
 }
 
-function remplirSortsListe() {
-  const container = document.getElementById('sorts-container');
-  if (!container) return;
-  container.innerHTML = '';
-
-  if (!sorts.length) {
-    const empty = document.createElement('p');
-    empty.className = 'sorts-empty';
-    empty.textContent = 'Aucun sort — ajoutez-en un en Mode Édition.';
-    container.appendChild(empty);
-  } else {
-    sorts.forEach(sort => container.appendChild(renderSortCard(sort)));
-  }
+function initSortsListe() {
+  remplirSortsListe();
 
   document.getElementById('btn-add-sort')?.addEventListener('click', async () => {
     const newSort = {
@@ -1760,18 +1943,49 @@ function remplirSortsListe() {
       composante_s: false,
       composante_m: false,
       description: '',
+      source: 'classe',
     };
     try {
       showSave('saving');
       const created = await addSort(newSort);
       showSave('ok');
       sorts.push(created);
-      const emptyEl = container.querySelector('.sorts-empty');
-      if (emptyEl) emptyEl.remove();
-      container.appendChild(renderSortCard(created));
+      remplirSortsListe();
       recalculerSortsPrepares();
     } catch (err) { showSave('error'); console.error(err); }
   });
+}
+
+// Les sorts innés sont regroupés dans une sous-section au-dessus des sorts de classe.
+function remplirSortsListe() {
+  const container = document.getElementById('sorts-container');
+  if (!container) return;
+  container.innerHTML = '';
+
+  if (!sorts.length) {
+    const empty = document.createElement('p');
+    empty.className = 'sorts-empty';
+    empty.textContent = 'Aucun sort — ajoutez-en un en Mode Édition.';
+    container.appendChild(empty);
+    return;
+  }
+
+  const innes = sorts.filter(estSortInne);
+  const classe = sorts.filter(s => !estSortInne(s));
+  if (innes.length) {
+    const titre = document.createElement('h3');
+    titre.className = 'sorts-sous-titre';
+    titre.textContent = 'Sorts de marque / innés';
+    container.appendChild(titre);
+    innes.forEach(sort => container.appendChild(renderSortCard(sort)));
+    if (classe.length) {
+      const titreClasse = document.createElement('h3');
+      titreClasse.className = 'sorts-sous-titre';
+      titreClasse.textContent = 'Sorts de classe';
+      container.appendChild(titreClasse);
+    }
+  }
+  classe.forEach(sort => container.appendChild(renderSortCard(sort)));
 }
 
 function renderSortCard(sort) {
@@ -1794,11 +2008,35 @@ function renderSortCard(sort) {
           ${Object.entries(NIVEAUX_SORTS_LABELS).map(([n, l]) => `<option value="${n}">${n === '0' ? 'Mineur' : n}</option>`).join('')}
         </select>
       </div>
+      <div class="fiche-field sort-source-field">
+        <label>Source</label>
+        <select class="sort-source-select">
+          ${Object.entries(SOURCES_SORTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+        </select>
+      </div>
       <div class="sort-prepare-wrap">
         <input type="checkbox" class="sort-prepare-cb case-maitrise mode-jeu-ok" id="${pId}" />
         <label for="${pId}">Préparé</label>
       </div>
       <button class="btn-structurel sort-del-btn" title="Supprimer ce sort">✕</button>
+    </div>
+    <div class="sort-inne-config edition-only">
+      <div class="fiche-field sort-max-field">
+        <label>Utilisations max</label>
+        <input type="number" class="sort-max-input" min="0" />
+      </div>
+      <div class="fiche-field sort-rechargement-field">
+        <label>Rechargement</label>
+        <select class="sort-rechargement-select">
+          ${Object.entries(RECHARGEMENTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="capacite-usage-row sort-usage-row">
+      <span class="capacite-usage-label">Utilisations</span>
+      <div class="capacite-cases sort-cases"></div>
+      <button class="btn-capacite-utiliser sort-lancer-btn mode-jeu-ok">Lancer (−1)</button>
+      <span class="sort-rechargement-info"></span>
     </div>
     <div class="sort-details-grid">
       <div class="fiche-field">
@@ -1819,6 +2057,7 @@ function renderSortCard(sort) {
       <label class="sort-comp-wrap"><input type="checkbox" class="sort-comp-v-cb case-maitrise" /> V</label>
       <label class="sort-comp-wrap"><input type="checkbox" class="sort-comp-s-cb case-maitrise" /> S</label>
       <label class="sort-comp-wrap"><input type="checkbox" class="sort-comp-m-cb case-maitrise" /> M</label>
+      <input type="text" class="sort-composante-input" placeholder="Composante / focaliseur (ex. sable)" title="Composante matérielle ou focaliseur" />
     </div>
     <details class="sort-description-wrap">
       <summary>Description</summary>
@@ -1828,7 +2067,10 @@ function renderSortCard(sort) {
 
   card.querySelector('.sort-nom-input').value = sort.nom ?? '';
   card.querySelector('.sort-niveau-select').value = String(sort.niveau_sort ?? 0);
+  card.querySelector('.sort-source-select').value = sort.source ?? 'classe';
   card.querySelector('.sort-prepare-cb').checked = sort.prepare ?? false;
+  card.querySelector('.sort-max-input').value = sort.max_utilisations ?? 1;
+  card.querySelector('.sort-rechargement-select').value = sort.rechargement ?? 'long';
   card.querySelector('.sort-temps-input').value = sort.temps_incantation ?? '';
   card.querySelector('.sort-duree-input').value = sort.duree ?? '';
   card.querySelector('.sort-portee-input').value = sort.portee ?? '';
@@ -1836,31 +2078,19 @@ function renderSortCard(sort) {
   card.querySelector('.sort-comp-v-cb').checked = sort.composante_v ?? false;
   card.querySelector('.sort-comp-s-cb').checked = sort.composante_s ?? false;
   card.querySelector('.sort-comp-m-cb').checked = sort.composante_m ?? false;
+  card.querySelector('.sort-composante-input').value = sort.composante_materielle ?? '';
   card.querySelector('.sort-description-input').value = sort.description ?? '';
 
-  let sortTimer = null;
-  const scheduleSortSave = () => {
-    clearTimeout(sortTimer);
-    sortTimer = setTimeout(async () => {
-      showSave('saving');
-      try {
-        await updateSort(sort.id, {
-          nom: sort.nom,
-          niveau_sort: sort.niveau_sort,
-          prepare: sort.prepare,
-          temps_incantation: sort.temps_incantation,
-          duree: sort.duree,
-          portee: sort.portee,
-          concentration: sort.concentration,
-          composante_v: sort.composante_v,
-          composante_s: sort.composante_s,
-          composante_m: sort.composante_m,
-          description: sort.description,
-        });
-        showSave('ok');
-      } catch { showSave('error'); }
-    }, DEBOUNCE_MS);
+  const majAffichageInne = () => {
+    const inne = estSortInne(sort);
+    card.classList.toggle('sort-inne', inne);
+    card.classList.toggle('sort-avec-m', !!sort.composante_m);
+    card.classList.toggle('sort-sans-composante', !sort.composante_materielle);
+    const info = card.querySelector('.sort-rechargement-info');
+    info.textContent = inne ? '/ ' + (RECHARGEMENTS[sort.rechargement ?? 'long'] ?? '').toLowerCase() : '';
   };
+
+  const scheduleSortSave = () => scheduleSortSaveExterne(sort);
 
   card.querySelector('.sort-nom-input').addEventListener('input', e => {
     sort.nom = e.target.value;
@@ -1871,10 +2101,43 @@ function renderSortCard(sort) {
     scheduleSortSave();
     recalculerSortsPrepares();
   });
+  card.querySelector('.sort-source-select').addEventListener('change', e => {
+    sort.source = e.target.value;
+    if (estSortInne(sort)) {
+      // Un sort inné ne se prépare pas et a toujours un compteur.
+      sort.prepare = false;
+      sort.max_utilisations = sort.max_utilisations ?? 1;
+      sort.rechargement = sort.rechargement ?? 'long';
+    } else {
+      sort.max_utilisations = null;
+      sort.utilisations_actuelles = 0;
+      sort.rechargement = null;
+    }
+    scheduleSortSave();
+    remplirSortsListe();
+    recalculerSortsPrepares();
+  });
   card.querySelector('.sort-prepare-cb').addEventListener('change', e => {
     sort.prepare = e.target.checked;
     scheduleSortSave();
     recalculerSortsPrepares();
+  });
+  card.querySelector('.sort-max-input').addEventListener('input', e => {
+    sort.max_utilisations = Math.max(0, Number(e.target.value) || 0);
+    if ((sort.utilisations_actuelles ?? 0) > sort.max_utilisations) sort.utilisations_actuelles = sort.max_utilisations;
+    scheduleSortSave();
+    renderSortCases(card, sort);
+  });
+  card.querySelector('.sort-rechargement-select').addEventListener('change', e => {
+    sort.rechargement = e.target.value;
+    scheduleSortSave();
+    majAffichageInne();
+  });
+  card.querySelector('.sort-lancer-btn').addEventListener('click', () => {
+    if ((sort.utilisations_actuelles ?? 0) >= (sort.max_utilisations ?? 0)) return;
+    sort.utilisations_actuelles = (sort.utilisations_actuelles ?? 0) + 1;
+    scheduleSortSave();
+    renderSortCases(card, sort);
   });
   card.querySelector('.sort-temps-input').addEventListener('input', e => {
     sort.temps_incantation = e.target.value;
@@ -1903,6 +2166,12 @@ function renderSortCard(sort) {
   card.querySelector('.sort-comp-m-cb').addEventListener('change', e => {
     sort.composante_m = e.target.checked;
     scheduleSortSave();
+    majAffichageInne();
+  });
+  card.querySelector('.sort-composante-input').addEventListener('input', e => {
+    sort.composante_materielle = e.target.value;
+    scheduleSortSave();
+    majAffichageInne();
   });
   card.querySelector('.sort-description-input').addEventListener('input', e => {
     sort.description = e.target.value;
@@ -1916,19 +2185,84 @@ function renderSortCard(sort) {
       await deleteSort(sort.id);
       showSave('ok');
       sorts = sorts.filter(s => s.id !== sort.id);
-      card.remove();
+      remplirSortsListe();
       recalculerSortsPrepares();
-      const container = document.getElementById('sorts-container');
-      if (container && !sorts.length) {
-        const empty = document.createElement('p');
-        empty.className = 'sorts-empty';
-        empty.textContent = 'Aucun sort — ajoutez-en un en Mode Édition.';
-        container.appendChild(empty);
-      }
     } catch (err) { showSave('error'); console.error(err); }
   });
 
+  majAffichageInne();
+  renderSortCases(card, sort);
   return card;
+}
+
+function renderSortCases(card, sort) {
+  const container = card.querySelector('.sort-cases');
+  const btn = card.querySelector('.sort-lancer-btn');
+  if (!container) return;
+  container.innerHTML = '';
+  const max = estSortInne(sort) ? (sort.max_utilisations ?? 0) : 0;
+  for (let i = 0; i < max; i++) {
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.className = 'capacite-used-cb case-maitrise mode-jeu-ok';
+    cb.checked = i < (sort.utilisations_actuelles ?? 0);
+    cb.title = cb.checked ? 'Utilisation dépensée' : 'Utilisation disponible';
+    cb.addEventListener('change', () => {
+      sort.utilisations_actuelles = container.querySelectorAll('input:checked').length;
+      scheduleSortSaveExterne(sort);
+      renderSortCases(card, sort);
+    });
+    container.appendChild(cb);
+  }
+  if (btn) btn.disabled = max <= 0 || (sort.utilisations_actuelles ?? 0) >= max;
+}
+
+// Sauvegarde différée d'un sort, partagée par la carte et le repos.
+const sortSaveTimers = {};
+function scheduleSortSaveExterne(sort) {
+  clearTimeout(sortSaveTimers[sort.id]);
+  sortSaveTimers[sort.id] = setTimeout(async () => {
+    showSave('saving');
+    try {
+      await updateSort(sort.id, {
+        nom: sort.nom,
+        niveau_sort: sort.niveau_sort,
+        prepare: sort.prepare,
+        temps_incantation: sort.temps_incantation,
+        duree: sort.duree,
+        portee: sort.portee,
+        concentration: sort.concentration,
+        composante_v: sort.composante_v,
+        composante_s: sort.composante_s,
+        composante_m: sort.composante_m,
+        composante_materielle: sort.composante_materielle || null,
+        description: sort.description,
+        source: sort.source ?? 'classe',
+        max_utilisations: estSortInne(sort) ? (sort.max_utilisations ?? 1) : null,
+        utilisations_actuelles: sort.utilisations_actuelles ?? 0,
+        rechargement: estSortInne(sort) ? (sort.rechargement ?? 'long') : null,
+      });
+      showSave('ok');
+    } catch { showSave('error'); }
+  }, DEBOUNCE_MS);
+}
+
+// Réinitialise les sorts innés dont le rechargement correspond au type de repos pris.
+function resetSortsInnesRepos(types) {
+  let changed = false;
+  sorts.forEach(sort => {
+    if (estSortInne(sort) && types.includes(sort.rechargement ?? 'long') && (sort.utilisations_actuelles ?? 0) !== 0) {
+      sort.utilisations_actuelles = 0;
+      scheduleSortSaveExterne(sort);
+      changed = true;
+    }
+  });
+  if (changed) {
+    document.querySelectorAll('.sort-card').forEach(card => {
+      const sort = sorts.find(s => s.id === card.dataset.id);
+      if (sort) renderSortCases(card, sort);
+    });
+  }
 }
 
 // ── Bloc 10 : Traits & Capacités ──────────────────────────────────────────────
@@ -2312,12 +2646,9 @@ function renderCapaciteInfos(card, cap) {
   el.classList.toggle('vide', !morceaux.length);
 }
 
-// Lance une formule simple « XdY », « XdY+Z » ou « XdY-Z ».
+// Lance une formule de dés (« 1d4 », « 1d6+2 », « 1d4+1d6 »…).
 function lancerFormuleDe(formule, label) {
-  const m = /^\s*(\d+d\d+)\s*(?:([+-])\s*(\d+))?\s*$/i.exec(formule || '');
-  if (!m) { lancerDegats(formule, 0, label); return; }
-  const bonus = m[2] ? (m[2] === '-' ? -1 : 1) * Number(m[3]) : 0;
-  lancerDegats(m[1].toLowerCase(), bonus, label);
+  lancerDegats(formule, 0, label);
 }
 
 // Les PV temporaires ne se cumulent pas : on garde la plus grande valeur.
@@ -2605,6 +2936,7 @@ function remplirPV() {
     remplirJDSMort();
     recalculerPVBar();
     resetCapacitesRepos(['court', 'long', 'aube']);
+    resetSortsInnesRepos(['court', 'long', 'aube']);
   });
 }
 
@@ -2898,6 +3230,7 @@ function renderReposPanel() {
       remplirDesDeVie();
       recalculerPVBar();
       resetCapacitesRepos(['court']);
+      resetSortsInnesRepos(['court']);
       reposRolls = [];
       reposPanelOpen = false;
       panel.setAttribute('hidden', '');
@@ -2913,6 +3246,7 @@ function renderReposPanel() {
       remplirDesDeVie();
       recalculerPVBar();
       resetCapacitesRepos(['court']);
+      resetSortsInnesRepos(['court']);
       reposRolls = [];
       reposPanelOpen = false;
       panel.setAttribute('hidden', '');
@@ -2966,7 +3300,7 @@ function remplirCompetences() {
     tr.innerHTML = `
       <td><input type="checkbox" class="case-maitrise comp-maitrise" data-id="${comp.id}" ${comp.maitrise ? 'checked' : ''}></td>
       <td><input type="checkbox" class="case-maitrise comp-expertise" data-id="${comp.id}" ${comp.expertise ? 'checked' : ''}></td>
-      <td>${nomAff} <span class="comp-carac-label">(${caracNom})</span></td>
+      <td>${nomAff} <span class="comp-carac-label">(${caracNom})</span> <span class="comp-cond" id="comp-cond-${comp.id}"></span></td>
       <td class="comp-val-cell champ-calcule" id="comp-val-${comp.id}" title="${titre}">${fmt(val)}</td>
     `;
     tbody.appendChild(tr);
@@ -2979,6 +3313,8 @@ function remplirCompetences() {
       const mBase = modificateur(carac[s] ?? 10);
       lancerJet(bonusCompetence(mBase, comp.maitrise, comp.expertise, perso.niveau ?? 1), capitaliser(comp.nom));
     });
+
+    renderCompetenceCondition(comp);
 
     tr.querySelector('.comp-maitrise').addEventListener('change', async e => {
       comp.maitrise = e.target.checked;
@@ -2993,6 +3329,32 @@ function remplirCompetences() {
   });
 
   recalculerPerceptionPassive();
+}
+
+function bonusCompetenceDe(comp) {
+  const mBase = modificateur(carac[COMP_CARAC[normaliserNom(comp.nom)]] ?? 10);
+  return bonusCompetence(mBase, comp.maitrise, comp.expertise, perso.niveau ?? 1);
+}
+
+function renderCompetenceCondition(comp) {
+  const el = document.getElementById('comp-cond-' + comp.id);
+  if (!el) return;
+  const data = { bonus_de: comp.bonus_de ?? null, condition: comp.condition ?? null };
+  renderBadgeConditionnel(el, data, {
+    onRoll: () => lancerAvecBonusCond(bonusCompetenceDe(comp), data, capitaliser(comp.nom)),
+    onEdit: async () => {
+      const res = await bonusCondModal(capitaliser(comp.nom), data);
+      if (!res) return;
+      comp.bonus_de = res.bonus_de;
+      comp.condition = res.condition;
+      renderCompetenceCondition(comp);
+      showSave('saving');
+      try {
+        await updateCompetence(comp.id, { bonus_de: comp.bonus_de, condition: comp.condition });
+        showSave('ok');
+      } catch (err) { showSave('error'); console.error(err); }
+    },
+  });
 }
 
 function recalculerCompetences() {
