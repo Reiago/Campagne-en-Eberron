@@ -592,6 +592,52 @@
   color: var(--text-dim);
 }
 
+/* ── Bonus conditionnels (compétences, jets de sauvegarde) ── */
+.jds-cond {
+  display: flex;
+  justify-content: center;
+  margin-top: 3px;
+  min-height: 0;
+}
+body.mode-jeu .jds-cond.vide { display: none; }
+
+.comp-cond { white-space: nowrap; }
+
+.bonus-cond-badge,
+.bonus-cond-ajout {
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  padding: 0 0.35rem;
+  border-radius: 3px;
+  cursor: pointer;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.bonus-cond-badge {
+  background: rgba(201,168,108,0.1);
+  border: 1px solid var(--gold-dim);
+  color: var(--gold-light);
+}
+.bonus-cond-badge[data-type="desav"] {
+  background: rgba(200,80,60,0.08);
+  border-color: rgba(200,80,60,0.45);
+  color: #D87060;
+}
+.bonus-cond-badge[data-type="cond"] { border-style: dashed; }
+body.mode-jeu .bonus-cond-badge:hover { background: rgba(201,168,108,0.22); }
+body.mode-jeu .bonus-cond-badge[data-type="desav"]:hover { background: rgba(200,80,60,0.18); }
+
+.bonus-cond-ajout {
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+.bonus-cond-ajout:hover { color: var(--gold-light); border-color: var(--gold-dim); }
+body.mode-jeu .bonus-cond-ajout { display: none; }
+
 /* Checkbox stylisée */
 input[type="checkbox"].case-maitrise {
   appearance: none;
@@ -3018,6 +3064,23 @@ body.mode-jeu .capacites-catalogue-panel { display: none !important; }
   margin: 0 0 1.25rem;
   box-sizing: border-box;
 }
+.modal-label {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 0.3rem;
+}
+.modal-label + input[type="text"] { margin-bottom: 0.9rem !important; }
+.modal-box p.modal-aide {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--text-dim);
+  margin: 0 0 1.1rem;
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;

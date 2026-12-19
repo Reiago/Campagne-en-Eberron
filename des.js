@@ -21,6 +21,43 @@ export function lancerJet(modificateur, label) {
   return total;
 }
 
+// Jet d20 avec bonus conditionnel : dé en plus (« 1d4 ») et/ou avantage (1)
+// ou désavantage (-1).
+export function lancerJetConditionnel(modificateur, { bonusDe = null, avantage = 0 } = {}, label) {
+  const d1 = lancerDe(20);
+  const d2 = avantage ? lancerDe(20) : null;
+  const d20 = avantage > 0 ? Math.max(d1, d2) : avantage < 0 ? Math.min(d1, d2) : d1;
+  let detail = avantage
+    ? `2d20 ${avantage > 0 ? 'av.' : 'désav.'} (${d1}, ${d2})`
+    : `1d20 (${d20})`;
+  detail += ` ${modificateur >= 0 ? '+' : ''}${modificateur}`;
+
+  let bonus = 0;
+  const formule = bonusDe ? analyserFormule(bonusDe) : null;
+  if (formule) {
+    formule.des.forEach(({ n, f, signe }) => {
+      const rouleaux = Array.from({ length: n }, () => lancerDe(f));
+      bonus += signe * rouleaux.reduce((s, r) => s + r, 0);
+      detail += ` ${signe < 0 ? '−' : '+'} ${n}d${f} (${rouleaux.join('+')})`;
+    });
+    if (formule.constante) {
+      bonus += formule.constante;
+      detail += ` ${formule.constante > 0 ? '+' : ''}${formule.constante}`;
+    }
+  }
+
+  const total = d20 + modificateur + bonus;
+  const classe = d20 === 20 ? 'critique' : d20 === 1 ? 'echec-critique' : '';
+  const mention = d20 === 20 ? ' — CRITIQUE !' : d20 === 1 ? ' — Échec critique' : '';
+  afficherToast(
+    `<span class="toast-label">${label}</span>` +
+    `<span class="toast-detail">${detail}</span>` +
+    `<span class="toast-total">${total}${mention}</span>`,
+    classe
+  );
+  return total;
+}
+
 // Jet de sauvegarde contre la mort (d20 sans modificateur, mention spéciale)
 export function lancerJetMort(label) {
   const d20 = lancerDe(20);

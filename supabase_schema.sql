@@ -206,7 +206,12 @@ CREATE TABLE caracteristiques (
   maitrise_jds_sagesse      boolean NOT NULL DEFAULT false,
   maitrise_jds_dexterite    boolean NOT NULL DEFAULT false,
   maitrise_jds_constitution boolean NOT NULL DEFAULT false,
-  maitrise_jds_charisme     boolean NOT NULL DEFAULT false
+  maitrise_jds_charisme     boolean NOT NULL DEFAULT false,
+
+  -- Bonus conditionnels des jets de sauvegarde, par caractéristique :
+  -- { "intelligence": { "bonus_de": null, "condition": "Avantage vs magie" }, … }
+  -- (une condition commençant par « Avantage » / « Désavantage » lance 2d20)
+  jds_conditions            jsonb   NOT NULL DEFAULT '{}'
 );
 
 
@@ -220,6 +225,10 @@ CREATE TABLE competences (
   nom           text    NOT NULL,   -- 'acrobaties', 'arcanes', etc.
   maitrise      boolean NOT NULL DEFAULT false,
   expertise     boolean NOT NULL DEFAULT false,
+  -- bonus_de : dé en plus, facultatif ('1d4') ; condition : texte libre
+  -- ('Créatures surnaturelles', 'Avantage vs ennemis jurés', 'Désavantage (armure lourde)')
+  bonus_de      text,
+  condition     text,
   UNIQUE(personnage_id, nom)
 );
 

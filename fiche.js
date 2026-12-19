@@ -12,7 +12,7 @@ import {
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
 import { modificateur, bonusMaitrise, caCalculee, bonusCompetence, perceptionPassive, pvMax, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts } from './calculs.js';
-import { lancerJet, lancerDe, lancerJetMort, lancerDegats } from './des.js';
+import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel } from './des.js';
 
 // ── Constantes ─────────────────────────────────────────────────────────────────
 const STATS = ['force', 'dexterite', 'constitution', 'intelligence', 'sagesse', 'charisme'];
@@ -338,6 +338,102 @@ function confirmModal(message) {
   });
 }
 
+// ── Bonus conditionnels (compétences, jets de sauvegarde) ──────────────────────
+// Données : { bonus_de: '1d4' | null, condition: 'Créatures surnaturelles' | null }.
+const bonusCondModalEl = document.getElementById('bonus-cond-modal');
+const bonusCondModalTitre = document.getElementById('bonus-cond-modal-titre');
+const bonusCondModalDe = document.getElementById('bonus-cond-modal-de');
+const bonusCondModalCondition = document.getElementById('bonus-cond-modal-condition');
+const bonusCondModalCancel = document.getElementById('bonus-cond-modal-cancel');
+const bonusCondModalOk = document.getElementById('bonus-cond-modal-ok');
+
+// Résout { bonus_de, condition } (valeurs vides → null), ou null si annulé.
+function bonusCondModal(titre, valeurs) {
+  return new Promise(resolve => {
+    bonusCondModalTitre.textContent = titre;
+    bonusCondModalDe.value = valeurs?.bonus_de ?? '';
+    bonusCondModalCondition.value = valeurs?.condition ?? '';
+    bonusCondModalEl.hidden = false;
+    bonusCondModalDe.focus();
+    const valider = () => close({
+      bonus_de: bonusCondModalDe.value.trim().replace(/^\+/, '') || null,
+      condition: bonusCondModalCondition.value.trim() || null,
+    });
+    const close = (result) => {
+      bonusCondModalEl.hidden = true;
+      bonusCondModalCancel.removeEventListener('click', onCancel);
+      bonusCondModalOk.removeEventListener('click', valider);
+      bonusCondModalEl.removeEventListener('click', onOverlayClick);
+      bonusCondModalEl.removeEventListener('keydown', onKeydown);
+      resolve(result);
+    };
+    const onCancel = () => close(null);
+    const onOverlayClick = (e) => { if (e.target === bonusCondModalEl) close(null); };
+    const onKeydown = (e) => {
+      if (e.key === 'Escape') close(null);
+      else if (e.key === 'Enter') valider();
+    };
+    bonusCondModalCancel.addEventListener('click', onCancel);
+    bonusCondModalOk.addEventListener('click', valider);
+    bonusCondModalEl.addEventListener('click', onOverlayClick);
+    bonusCondModalEl.addEventListener('keydown', onKeydown);
+  });
+}
+
+function echapperHtml(texte) {
+  return String(texte ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+// « Désavantage … » → -1, « Avantage … » → 1, sinon 0.
+function avantageDeCondition(condition) {
+  const c = (condition ?? '').trim().toLowerCase();
+  if (/^d[ée]sav/.test(c)) return -1;
+  if (/^av/.test(c)) return 1;
+  return 0;
+}
+
+function aUnBonusCond(data) {
+  return !!(data?.bonus_de || data?.condition);
+}
+
+// Remplit `el` avec le badge (« +1d4 », « Av. », « Désav. », « Cond. ») ou, en
+// Mode Édition, un petit bouton d'ajout. En Mode Jeu, le badge lance le jet
+// avec le bonus ; en Mode Édition, il ouvre la modale.
+function renderBadgeConditionnel(el, data, { onRoll, onEdit }) {
+  el.innerHTML = '';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  if (aUnBonusCond(data)) {
+    const av = avantageDeCondition(data.condition);
+    btn.className = 'bonus-cond-badge mode-jeu-ok';
+    btn.dataset.type = data.bonus_de ? 'de' : av > 0 ? 'av' : av < 0 ? 'desav' : 'cond';
+    btn.textContent = data.bonus_de ? '+' + data.bonus_de : av > 0 ? 'Av.' : av < 0 ? 'Désav.' : 'Cond.';
+    btn.title = [data.bonus_de ? '+' + data.bonus_de : null, data.condition].filter(Boolean).join(' — ');
+  } else {
+    btn.className = 'bonus-cond-ajout';
+    btn.textContent = '+ cond.';
+    btn.title = 'Ajouter un bonus conditionnel';
+  }
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (getMode() === 'jeu') { if (aUnBonusCond(data)) onRoll(); }
+    else onEdit();
+  });
+  el.appendChild(btn);
+}
+
+// Libellé du toast : « Investigation — Créatures surnaturelles ».
+function labelJetConditionnel(base, data) {
+  return echapperHtml(data?.condition ? `${base} — ${data.condition}` : base);
+}
+
+function lancerAvecBonusCond(mod, data, labelBase) {
+  lancerJetConditionnel(mod, {
+    bonusDe: data?.bonus_de || null,
+    avantage: avantageDeCondition(data?.condition),
+  }, labelJetConditionnel(labelBase, data));
+}
+
 function schedulePersoSave(patch) {
   Object.assign(perso, patch);
   Object.assign(persoPendingPatch, patch);
@@ -394,10 +490,7 @@ function initModeJeuClics() {
   STATS.forEach(stat => {
     document.getElementById('carac-' + stat)?.closest('.carac-box')?.querySelector('.carac-box-jds')?.addEventListener('click', () => {
       if (getMode() !== 'jeu') return;
-      const key = 'maitrise_jds_' + stat;
-      const bm  = bonusMaitrise(perso.niveau ?? 1);
-      const mod = modificateur(carac[stat] ?? 10) + (carac[key] ? bm : 0);
-      lancerJet(mod, 'Sauv. ' + STAT_LABELS[stat]);
+      lancerJet(bonusJdS(stat), 'Sauv. ' + STAT_LABELS[stat]);
     });
   });
 
@@ -583,11 +676,46 @@ function remplirCarac() {
       scheduleCaracSave({ [key]: cb.checked });
       recalculerModsEtJdS();
     });
+
+    const jdsBox = valEl.closest('.carac-box-jds');
+    let condEl = document.getElementById('jds-cond-' + stat);
+    if (jdsBox && !condEl) {
+      condEl = document.createElement('div');
+      condEl.className = 'jds-cond';
+      condEl.id = 'jds-cond-' + stat;
+      jdsBox.insertAdjacentElement('afterend', condEl);
+    }
+    renderJdsCondition(stat);
   });
 
   recalculerModsEtJdS();
   recalculerBM();
   recalculerInitiative();
+}
+
+function bonusJdS(stat) {
+  const bm = bonusMaitrise(perso.niveau ?? 1);
+  return modificateur(carac[stat] ?? 10) + (carac['maitrise_jds_' + stat] ? bm : 0);
+}
+
+function renderJdsCondition(stat) {
+  const el = document.getElementById('jds-cond-' + stat);
+  if (!el) return;
+  const data = (carac.jds_conditions ?? {})[stat] ?? null;
+  el.classList.toggle('vide', !aUnBonusCond(data));
+  renderBadgeConditionnel(el, data, {
+    onRoll: () => lancerAvecBonusCond(bonusJdS(stat), data, 'Sauv. ' + STAT_LABELS[stat]),
+    onEdit: async () => {
+      const nomCarac = STAT_LABELS[stat];
+      const de = /^[AEIOUÉÈ]/i.test(nomCarac) ? "d'" : 'de ';
+      const res = await bonusCondModal('Jet de sauvegarde ' + de + nomCarac, data);
+      if (!res) return;
+      const toutes = { ...(carac.jds_conditions ?? {}) };
+      if (aUnBonusCond(res)) toutes[stat] = res; else delete toutes[stat];
+      scheduleCaracSave({ jds_conditions: toutes });
+      renderJdsCondition(stat);
+    },
+  });
 }
 
 function recalculerModsEtJdS() {
@@ -3172,7 +3300,7 @@ function remplirCompetences() {
     tr.innerHTML = `
       <td><input type="checkbox" class="case-maitrise comp-maitrise" data-id="${comp.id}" ${comp.maitrise ? 'checked' : ''}></td>
       <td><input type="checkbox" class="case-maitrise comp-expertise" data-id="${comp.id}" ${comp.expertise ? 'checked' : ''}></td>
-      <td>${nomAff} <span class="comp-carac-label">(${caracNom})</span></td>
+      <td>${nomAff} <span class="comp-carac-label">(${caracNom})</span> <span class="comp-cond" id="comp-cond-${comp.id}"></span></td>
       <td class="comp-val-cell champ-calcule" id="comp-val-${comp.id}" title="${titre}">${fmt(val)}</td>
     `;
     tbody.appendChild(tr);
@@ -3185,6 +3313,8 @@ function remplirCompetences() {
       const mBase = modificateur(carac[s] ?? 10);
       lancerJet(bonusCompetence(mBase, comp.maitrise, comp.expertise, perso.niveau ?? 1), capitaliser(comp.nom));
     });
+
+    renderCompetenceCondition(comp);
 
     tr.querySelector('.comp-maitrise').addEventListener('change', async e => {
       comp.maitrise = e.target.checked;
@@ -3199,6 +3329,32 @@ function remplirCompetences() {
   });
 
   recalculerPerceptionPassive();
+}
+
+function bonusCompetenceDe(comp) {
+  const mBase = modificateur(carac[COMP_CARAC[normaliserNom(comp.nom)]] ?? 10);
+  return bonusCompetence(mBase, comp.maitrise, comp.expertise, perso.niveau ?? 1);
+}
+
+function renderCompetenceCondition(comp) {
+  const el = document.getElementById('comp-cond-' + comp.id);
+  if (!el) return;
+  const data = { bonus_de: comp.bonus_de ?? null, condition: comp.condition ?? null };
+  renderBadgeConditionnel(el, data, {
+    onRoll: () => lancerAvecBonusCond(bonusCompetenceDe(comp), data, capitaliser(comp.nom)),
+    onEdit: async () => {
+      const res = await bonusCondModal(capitaliser(comp.nom), data);
+      if (!res) return;
+      comp.bonus_de = res.bonus_de;
+      comp.condition = res.condition;
+      renderCompetenceCondition(comp);
+      showSave('saving');
+      try {
+        await updateCompetence(comp.id, { bonus_de: comp.bonus_de, condition: comp.condition });
+        showSave('ok');
+      } catch (err) { showSave('error'); console.error(err); }
+    },
+  });
 }
 
 function recalculerCompetences() {

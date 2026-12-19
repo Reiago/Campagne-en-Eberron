@@ -233,9 +233,9 @@ ALTER TABLE caracteristiques
 - `fiche.css` : style du badge, sans élargir la table sur mobile.
 
 **Fini quand**
-- [ ] Les 5 compétences de Da Mao affichent leur bonus conditionnel.
-- [ ] Un JdS peut afficher « Avantage vs magie ».
-- [ ] Le jet normal reste inchangé quand on ne choisit pas le bonus.
+- [x] Les 5 compétences de Da Mao affichent leur bonus conditionnel.
+- [x] Un JdS peut afficher « Avantage vs magie ».
+- [x] Le jet normal reste inchangé quand on ne choisit pas le bonus.
 
 ---
 

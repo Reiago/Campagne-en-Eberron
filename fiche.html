@@ -561,6 +561,21 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="bonus-cond-modal" hidden>
+  <div class="modal-box">
+    <p id="bonus-cond-modal-titre"></p>
+    <label class="modal-label" for="bonus-cond-modal-de">Dé en plus (facultatif)</label>
+    <input type="text" id="bonus-cond-modal-de" placeholder="1d4" />
+    <label class="modal-label" for="bonus-cond-modal-condition">Condition</label>
+    <input type="text" id="bonus-cond-modal-condition" placeholder="Créatures surnaturelles, Avantage vs magie, Désavantage (armure lourde)…" />
+    <p class="modal-aide">Commencer la condition par « Avantage » ou « Désavantage » lance 2d20. Vider les deux champs supprime le bonus.</p>
+    <div class="modal-actions">
+      <button class="btn-modal-cancel" id="bonus-cond-modal-cancel">Annuler</button>
+      <button class="btn-modal-confirm" id="bonus-cond-modal-ok" style="color: var(--gold-light); border-color: var(--gold-dim);">Valider</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="confirm-modal" hidden>
   <div class="modal-box">
     <p id="confirm-modal-message"></p>

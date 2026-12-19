@@ -16,6 +16,7 @@
 --   [x] Étape 3 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 4 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 5 — exécutée en local   [x] testée   [ ] exécutée en prod
+--   [x] Étape 6 — exécutée en local   [x] testée   [ ] exécutée en prod
 -- ============================================================
 
 
@@ -88,3 +89,17 @@ ALTER TABLE armes
   ADD COLUMN portee                    text,
   ADD COLUMN degats_conditionnels      text,
   ADD COLUMN degats_conditionnels_note text;
+
+
+-- ──────────────────────────────────────────────────────────────
+-- Étape 6 — Compétences et JdS : bonus conditionnels
+-- ──────────────────────────────────────────────────────────────
+
+-- bonus_de : dé en plus, facultatif ('1d4') ; condition : texte libre.
+ALTER TABLE competences
+  ADD COLUMN bonus_de  text,
+  ADD COLUMN condition text;
+
+-- { "intelligence": { "bonus_de": null, "condition": "Avantage vs magie" }, … }
+ALTER TABLE caracteristiques
+  ADD COLUMN jds_conditions jsonb NOT NULL DEFAULT '{}';
