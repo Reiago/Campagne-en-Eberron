@@ -19,6 +19,7 @@
 --   [x] Étape 6 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 7 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 8 — exécutée en local   [x] testée   [ ] exécutée en prod
+--   [x] Étape 9 — exécutée en local   [x] testée   [ ] exécutée en prod
 -- ============================================================
 
 
@@ -165,3 +166,43 @@ ALTER TABLE personnages
   ADD COLUMN bonus_saut_hauteur_m  numeric(4,1) NOT NULL DEFAULT 0,
   ADD COLUMN bonus_pv_par_niveau   int          NOT NULL DEFAULT 0,
   ADD COLUMN sorts_connus_max      int;
+
+
+-- ──────────────────────────────────────────────────────────────
+-- Étape 9 — Compagnons et créatures
+-- ──────────────────────────────────────────────────────────────
+
+-- Canon occulte, familier, monture… affichés dans le bloc 10, PV
+-- modifiables en Mode Jeu. pv_actuel NULL = PV au maximum.
+CREATE TABLE compagnons (
+  id            uuid         DEFAULT gen_random_uuid() PRIMARY KEY,
+  personnage_id uuid         NOT NULL REFERENCES personnages(id) ON DELETE CASCADE,
+  nom           text         NOT NULL,
+  ca            int,
+  pv_max        int,
+  pv_actuel     int,
+  vitesse_m     numeric(4,1),
+  -- attaques : texte libre (modes d'attaque, toucher, dégâts, portée)
+  attaques      text,
+  description   text,
+  ordre         int          NOT NULL DEFAULT 0,
+  created_at    timestamptz  DEFAULT now()
+);
+CREATE INDEX idx_compagnons_pid ON compagnons(personnage_id, ordre);
+ALTER TABLE compagnons ENABLE ROW LEVEL SECURITY;
+
+-- Même policy que les autres tables du personnage. En local (vérifié le
+-- 2026-12-19 via pg_policies), toutes portent encore "dev_all".
+-- En prod, vérifier d'abord la policy de la table capacites :
+--   SELECT policyname FROM pg_policies WHERE tablename = 'capacites';
+-- → "dev_all" : exécuter la ligne ci-dessous.
+CREATE POLICY "dev_all" ON compagnons FOR ALL USING (true) WITH CHECK (true);
+-- → "prod_capacites" : exécuter plutôt celle-ci (au lieu de "dev_all") :
+-- CREATE POLICY "prod_compagnons" ON compagnons
+--   FOR ALL USING (
+--     EXISTS (
+--       SELECT 1 FROM personnages p
+--       WHERE p.id = personnage_id
+--         AND (p.user_id = auth.uid() OR is_mj())
+--     )
+--   );

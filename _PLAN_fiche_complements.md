@@ -371,6 +371,11 @@ ALTER TABLE compagnons ENABLE ROW LEVEL SECURITY;
 
 **Fichiers** : `db.js` (CRUD), nouveau sous-bloc « Compagnons » dans le bloc 10 avec PV modifiables en Mode Jeu.
 
+**Fini quand**
+- [x] Un compagnon (nom, CA, PV max, vitesse, attaques, description) s'ajoute, s'enregistre et se recharge en Mode Édition.
+- [x] En Mode Jeu, les PV se modifient (− / + ou saisie directe, bornés entre 0 et le maximum) et la persistance tient au rechargement.
+- [x] La suppression passe par la modale de confirmation ; le sous-bloc est masqué en Mode Jeu sans compagnon et ne déborde pas sur mobile.
+
 ---
 
 ## Étape 10 — Saisie complète de Da Mao et vérification
