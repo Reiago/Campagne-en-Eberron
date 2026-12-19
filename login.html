@@ -164,6 +164,44 @@
     }
 
     .error-msg.visible { display: block; }
+
+    .success-msg {
+      display: none;
+      background: rgba(201,168,108,0.08);
+      border: 1px solid var(--border-strong);
+      border-radius: 2px;
+      color: var(--gold-light);
+      font-size: 0.9rem;
+      padding: 0.6rem 0.8rem;
+      margin-top: 1rem;
+      text-align: center;
+    }
+
+    .success-msg.visible { display: block; }
+
+    .link-btn {
+      display: block;
+      margin: 1rem auto 0;
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-family: 'Crimson Pro', Georgia, serif;
+      font-size: 0.9rem;
+      font-style: italic;
+      text-decoration: underline;
+      text-decoration-color: var(--border-strong);
+      text-underline-offset: 3px;
+      transition: color 0.2s;
+    }
+
+    .link-btn:hover { color: var(--gold); }
+
+    .form-intro {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 1.25rem;
+    }
   </style>
 </head>
 <body>
@@ -186,11 +224,27 @@
     </div>
     <button type="submit" class="btn-login" id="btn-submit">Entrer dans les archives</button>
     <div class="error-msg" id="error-msg"></div>
+    <button type="button" class="link-btn" id="btn-show-forgot">Mot de passe oublié ?</button>
   </form>
 
-  <!-- Formulaire de choix de mot de passe (première connexion via invitation) -->
+  <!-- Formulaire de demande d'un lien de réinitialisation -->
+  <form id="forgot-form" style="display:none;">
+    <p class="form-intro">
+      Indiquez votre adresse email : vous recevrez un lien pour choisir un nouveau mot de passe.
+    </p>
+    <div class="form-group">
+      <label for="forgot-email">Identifiant</label>
+      <input type="email" id="forgot-email" placeholder="votre@email.com" required autocomplete="email" />
+    </div>
+    <button type="submit" class="btn-login" id="btn-forgot">Envoyer le lien</button>
+    <div class="error-msg" id="forgot-error-msg"></div>
+    <div class="success-msg" id="forgot-success-msg"></div>
+    <button type="button" class="link-btn" id="btn-back-login">Retour à la connexion</button>
+  </form>
+
+  <!-- Formulaire de choix de mot de passe (invitation ou récupération) -->
   <form id="set-password-form" style="display:none;">
-    <p style="font-size:0.9rem;color:var(--text-muted);margin-bottom:1.25rem;">
+    <p class="form-intro" id="set-password-intro">
       Bienvenue ! Choisissez un mot de passe pour accéder à vos archives.
     </p>
     <div class="form-group">
@@ -214,13 +268,14 @@
   const hash = new URLSearchParams(window.location.hash.slice(1));
   const urlType  = hash.get('type');
   const urlError = hash.get('error');
-  const isInvite = urlType === 'invite' || urlType === 'recovery';
+  const isRecovery = urlType === 'recovery';
+  const isInvite   = urlType === 'invite' || isRecovery;
 
   // Lien expiré ou invalide → afficher l'erreur sur le formulaire de connexion
   if (urlError) {
     const errEl = document.getElementById('error-msg');
     errEl.textContent = urlError === 'access_denied'
-      ? 'Le lien d\'invitation a expiré. Demandez au Maître du Jeu de vous renvoyer une invitation.'
+      ? 'Le lien a expiré ou a déjà servi. Utilisez « Mot de passe oublié ? » pour en recevoir un nouveau, ou demandez au Maître du Jeu de vous renvoyer une invitation.'
       : hash.get('error_description')?.replace(/\+/g, ' ') ?? 'Lien invalide.';
     errEl.classList.add('visible');
     // Nettoyer le hash de l'URL sans recharger la page
@@ -231,7 +286,14 @@
     // Supabase SDK traite automatiquement le token du hash et ouvre une session
     document.getElementById('login-form').style.display = 'none';
     document.getElementById('set-password-form').style.display = 'block';
-    document.querySelector('.login-subtitle').textContent = 'Première connexion — choisissez votre mot de passe';
+    if (isRecovery) {
+      document.querySelector('.login-subtitle').textContent = 'Réinitialisation du mot de passe';
+      document.getElementById('set-password-intro').textContent = 'Choisissez un nouveau mot de passe pour accéder à vos archives.';
+      document.getElementById('btn-set-password').textContent = 'Enregistrer ce mot de passe';
+    } else {
+      document.querySelector('.login-subtitle').textContent = 'Première connexion — choisissez votre mot de passe';
+    }
+    const btnSetLabel = document.getElementById('btn-set-password').textContent;
 
     const form = document.getElementById('set-password-form');
     const btn  = document.getElementById('btn-set-password');
@@ -269,7 +331,7 @@
         err.textContent = error.message;
         err.classList.add('visible');
         btn.disabled = false;
-        btn.textContent = 'Choisir ce mot de passe';
+        btn.textContent = btnSetLabel;
       }
     });
 
@@ -302,6 +364,61 @@
         err.classList.add('visible');
         btn.disabled = false;
         btn.textContent = 'Entrer dans les archives';
+      }
+    });
+
+    // --- Mot de passe oublié ---
+    const forgotForm    = document.getElementById('forgot-form');
+    const forgotBtn     = document.getElementById('btn-forgot');
+    const forgotErr     = document.getElementById('forgot-error-msg');
+    const forgotOk      = document.getElementById('forgot-success-msg');
+    const forgotEmail   = document.getElementById('forgot-email');
+    const subtitle      = document.querySelector('.login-subtitle');
+    const subtitleLogin = subtitle.textContent;
+
+    document.getElementById('btn-show-forgot').addEventListener('click', () => {
+      err.classList.remove('visible');
+      forgotErr.classList.remove('visible');
+      forgotOk.classList.remove('visible');
+      forgotEmail.value = document.getElementById('email').value.trim();
+      form.style.display = 'none';
+      forgotForm.style.display = 'block';
+      subtitle.textContent = 'Mot de passe oublié';
+      forgotEmail.focus();
+    });
+
+    document.getElementById('btn-back-login').addEventListener('click', () => {
+      forgotForm.style.display = 'none';
+      form.style.display = 'block';
+      subtitle.textContent = subtitleLogin;
+      if (forgotEmail.value.trim()) document.getElementById('email').value = forgotEmail.value.trim();
+    });
+
+    forgotForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      forgotErr.classList.remove('visible');
+      forgotOk.classList.remove('visible');
+      forgotBtn.disabled = true;
+      forgotBtn.textContent = 'Envoi…';
+
+      const email = forgotEmail.value.trim();
+      // Le lien du mail ramène sur cette page, avec #type=recovery dans le hash
+      const redirectTo = window.location.origin + window.location.pathname;
+
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+        if (error) throw error;
+        // Message volontairement neutre : on ne révèle pas si l'adresse a un compte
+        forgotOk.textContent = 'Si un compte existe pour cette adresse, un email de réinitialisation vient d\'être envoyé. Pensez à vérifier vos indésirables.';
+        forgotOk.classList.add('visible');
+        forgotBtn.textContent = 'Lien envoyé';
+      } catch (error) {
+        forgotErr.textContent = error.status === 429
+          ? 'Trop de demandes rapprochées. Patientez quelques minutes avant de réessayer.'
+          : error.message;
+        forgotErr.classList.add('visible');
+        forgotBtn.disabled = false;
+        forgotBtn.textContent = 'Envoyer le lien';
       }
     });
   }
