@@ -12,7 +12,7 @@ import {
   getEtats, addEtat, updateEtat, deleteEtat,
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
-import { modificateur, bonusMaitrise, caCalculee, bonusCompetence, perceptionPassive, pvMax, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme } from './calculs.js';
+import { modificateur, bonusMaitrise, caCalculee, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme } from './calculs.js';
 import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel } from './des.js';
 
 // ── Constantes ─────────────────────────────────────────────────────────────────
@@ -788,6 +788,17 @@ function remplirDeplacements() {
     });
   });
 
+  // Bonus manuels de saut (m), ajoutés avec et sans élan.
+  ['bonus_saut_longueur_m', 'bonus_saut_hauteur_m'].forEach(f => {
+    const el = document.getElementById('dep-' + f);
+    if (!el) return;
+    el.value = Number(perso[f]) || '';
+    el.addEventListener('input', () => {
+      schedulePersoSave({ [f]: Number(el.value) || 0 });
+      recalculerDeplacements();
+    });
+  });
+
   recalculerDeplacements();
 }
 
@@ -851,10 +862,24 @@ function recalculerDeplacements() {
 
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
   set('dep-force-label', valForce);
-  set('dep-saut-long-elan', fmtMetres(ftToM(sautLongueur(valForce, true))));
-  set('dep-saut-long-sans', fmtMetres(ftToM(sautLongueur(valForce, false))));
-  set('dep-saut-haut-elan', fmtMetres(ftToM(sautHauteur(modForce, true))));
-  set('dep-saut-haut-sans', fmtMetres(ftToM(sautHauteur(modForce, false))));
+
+  // Règle officielle (en pieds, convertie) + bonus manuel, avec et sans élan.
+  const bonusLong = Number(perso?.bonus_saut_longueur_m) || 0;
+  const bonusHaut = Number(perso?.bonus_saut_hauteur_m) || 0;
+  const plusBonus = b => (b ? ` ${b > 0 ? '+' : '−'} ${fmtMetres(Math.abs(b))}` : '');
+  const sauts = [
+    ['long-elan', ftToM(sautLongueur(valForce, true)), bonusLong, 'Force en pieds'],
+    ['long-sans', ftToM(sautLongueur(valForce, false)), bonusLong, 'Force / 2 pieds'],
+    ['haut-elan', ftToM(sautHauteur(modForce, true)), bonusHaut, '3 + mod. Force'],
+    ['haut-sans', ftToM(sautHauteur(modForce, false)), bonusHaut, '(3 + mod. Force) / 2'],
+  ];
+  sauts.forEach(([cle, base, bonus, regle]) => {
+    const total = Math.max(0, Math.round((base + bonus) * 100) / 100);
+    set('dep-saut-' + cle, fmtMetres(total));
+    set('dep-note-' + cle, regle + plusBonus(bonus));
+    const valEl = document.getElementById('dep-saut-' + cle);
+    if (valEl) valEl.title = bonus ? `${regle} : ${fmtMetres(base)}\nBonus : ${plusBonus(bonus).trim()}` : '';
+  });
   set('dep-charge-max', chargeMax(valForce) + ' kg');
   recalculerVitesses();
 }
@@ -1879,6 +1904,16 @@ function remplirSorts() {
     lancerJet(bonusAttaqueSorts(bm, mod), 'Attaque de sort');
   });
 
+  const connusMaxEl = document.getElementById('sorts-connus-max');
+  if (connusMaxEl) {
+    connusMaxEl.value = perso.sorts_connus_max ?? '';
+    connusMaxEl.addEventListener('input', () => {
+      const v = connusMaxEl.value === '' ? null : Math.max(0, Math.trunc(Number(connusMaxEl.value) || 0));
+      schedulePersoSave({ sorts_connus_max: v });
+      recalculerSortsConnus();
+    });
+  }
+
   remplirEmplacementsSorts();
   initSortsListe();
   recalculerSortsTotaux();
@@ -1985,6 +2020,22 @@ function recalculerSortsPrepares() {
     const el = document.getElementById('sort-emp-prepares-' + niveau);
     if (el) el.textContent = count;
   }
+  recalculerSortsConnus();
+}
+
+// « Sorts connus : x / max » — x = sorts de classe de niveau 1 et plus (les
+// sorts mineurs et les sorts innés ne comptent pas). Masqué en Mode Jeu si le
+// maximum n'est pas renseigné.
+function recalculerSortsConnus() {
+  const item = document.getElementById('sorts-connus-item');
+  const el = document.getElementById('sorts-connus');
+  if (!item || !el || !perso) return;
+  const connus = sorts.filter(s => (s.niveau_sort ?? 0) >= 1 && !estSortInne(s)).length;
+  const max = perso.sorts_connus_max;
+  const suivi = max != null && max !== '';
+  el.textContent = suivi ? `${connus} / ${max}` : String(connus);
+  item.classList.toggle('sans-max', !suivi);
+  el.classList.toggle('sorts-connus-depasse', suivi && connus > Number(max));
 }
 
 function initSortsListe() {
@@ -3256,6 +3307,17 @@ function remplirPV() {
   remplirPVNiveaux();
   recalculerPVMax();
 
+  // Bonus PV par niveau : appliqué à chaque niveau (cases de la grille et PV max).
+  const bonusPvEl = document.getElementById('pv-bonus_pv_par_niveau');
+  if (bonusPvEl) {
+    bonusPvEl.value = Number(perso.bonus_pv_par_niveau) || '';
+    bonusPvEl.addEventListener('input', () => {
+      schedulePersoSave({ bonus_pv_par_niveau: Math.trunc(Number(bonusPvEl.value) || 0) });
+      remplirPVNiveaux();
+      recalculerPVMax();
+    });
+  }
+
   // Repos court : ouvre le panneau interactif
   document.getElementById('btn-repos-court')?.addEventListener('click', () => {
     toggleReposPanel();
@@ -3294,15 +3356,17 @@ function recalculerPVMax() {
   const rolls   = Array.isArray(perso.pv_niveaux_roules) ? perso.pv_niveaux_roules : [];
   const moyenne = Math.floor(faces / 2) + 1;
 
+  const bonusNiv = Number(perso.bonus_pv_par_niveau) || 0;
+
   let total = 0;
   for (let i = 0; i < niveau; i++) {
     let pvCeNiveau;
     if (i === 0) {
-      pvCeNiveau = Math.max(1, faces + modCon);
+      pvCeNiveau = pvParNiveau(faces, modCon, bonusNiv);
     } else {
       const roll = rolls[i];
       const val  = (roll != null && roll > 0) ? roll : moyenne;
-      pvCeNiveau = Math.max(1, val + modCon);
+      pvCeNiveau = pvParNiveau(val, modCon, bonusNiv);
     }
     total += pvCeNiveau;
     const totalEl = document.getElementById('pv-niveau-total-' + i);
@@ -3314,7 +3378,10 @@ function recalculerPVMax() {
   }
 
   const el = document.getElementById('pv-max');
-  if (el) el.textContent = total;
+  if (el) {
+    el.textContent = total;
+    el.title = bonusNiv ? `Dont ${fmt(bonusNiv)} PV par niveau × ${niveau} = ${fmt(bonusNiv * niveau)}` : '';
+  }
   if (total !== perso.pv_max) {
     schedulePersoSave({ pv_max: total });
   }
@@ -3329,6 +3396,7 @@ function remplirPVNiveaux() {
   const rolls   = Array.isArray(perso.pv_niveaux_roules) ? perso.pv_niveaux_roules : [];
   const modCon  = carac ? modificateur(carac.constitution ?? 10) : 0;
   const moyenne = Math.floor(faces / 2) + 1;
+  const bonusNiv = Number(perso.bonus_pv_par_niveau) || 0;
   container.innerHTML = '';
 
   for (let i = 0; i < niveau; i++) {
@@ -3362,11 +3430,11 @@ function remplirPVNiveaux() {
     }
 
     const pvCeNiveau = i === 0
-      ? Math.max(1, faces + modCon)
+      ? pvParNiveau(faces, modCon, bonusNiv)
       : (() => {
           const roll = rolls[i];
           const val  = (roll != null && roll > 0) ? roll : moyenne;
-          return Math.max(1, val + modCon);
+          return pvParNiveau(val, modCon, bonusNiv);
         })();
     const estimated = i > 0 && (rolls[i] == null || rolls[i] <= 0);
 

@@ -338,6 +338,11 @@ ALTER TABLE personnages
 ### 8d. Encombrement
 - Déjà décrit dans `_TODO_perso.md` (seuils Force × 5 / × 10) : à traiter dans ce TODO, pas ici.
 
+**Fini quand**
+- [x] Un bonus de saut s'ajoute aux valeurs avec et sans élan, et la note l'indique.
+- [x] Le bonus de PV par niveau s'ajoute à chaque niveau et au PV max.
+- [x] « Sorts connus : x / max » s'affiche (masqué en Mode Jeu sans maximum, en rouge en cas de dépassement).
+
 ---
 
 ## Étape 9 — Compagnons et créatures (optionnelle)

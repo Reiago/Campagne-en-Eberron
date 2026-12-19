@@ -120,6 +120,10 @@ CREATE TABLE personnages (
   vitesse_nage_m              numeric(4,1),
   vitesse_escalade_m          numeric(4,1),
   vitesse_vol_m               numeric(4,1),
+  -- Sauts : bonus manuels (m) ajoutés aux valeurs calculées (règle officielle),
+  -- avec et sans élan
+  bonus_saut_longueur_m       numeric(4,1) NOT NULL DEFAULT 0,
+  bonus_saut_hauteur_m        numeric(4,1) NOT NULL DEFAULT 0,
 
   -- Bloc 4 · Armure
   -- type_armure : 'sans' | 'legere' | 'intermediaire' | 'lourde'
@@ -135,6 +139,8 @@ CREATE TABLE personnages (
   pv_max                      int,
   pv_actuel                   int,
   pv_temporaires              int         NOT NULL DEFAULT 0,
+  -- PV en plus à chaque niveau (Ensorceleur draconique, Robuste, Ténacité naine…)
+  bonus_pv_par_niveau         int         NOT NULL DEFAULT 0,
   des_de_vie_depenses         int         NOT NULL DEFAULT 0,
   jds_succes                  int         NOT NULL DEFAULT 0 CHECK (jds_succes BETWEEN 0 AND 3),
   jds_echecs                  int         NOT NULL DEFAULT 0 CHECK (jds_echecs BETWEEN 0 AND 3),
@@ -148,6 +154,8 @@ CREATE TABLE personnages (
   -- Bloc 9 · Sorts
   -- caracteristique_incantation : 'charisme' | 'sagesse' | 'intelligence'
   caracteristique_incantation text,
+  -- Nombre maximal de sorts connus (classes à sorts connus) ; NULL = non suivi
+  sorts_connus_max            int,
 
   -- Bloc 10 · Traits & capacités
   -- Les traits raciaux et capacités de classe sont désormais des lignes de

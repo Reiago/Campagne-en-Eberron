@@ -3226,3 +3226,34 @@ body.mode-edition .etat-bascule[data-actif="1"]:hover { border-color: var(--gold
   .etat-bascule { font-size: 9px; padding: 0.3rem 0.6rem; }
   .etats-bandeau { font-size: 13px; }
 }
+
+/* ── Ajustements secondaires (étape 8) ───────────────────────────────────────── */
+/* 8a. Bonus manuels de saut (Mode Édition) */
+.dep-sauts-bonus {
+  margin: 0.25rem 0 1rem;
+}
+body.mode-edition .dep-sauts-bonus {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.dep-sauts-bonus input { text-align: center; }
+.dep-sauts-bonus-aide {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--text-dim);
+}
+
+/* 8b. Bonus PV par niveau */
+.pv-bonus-niveau-field {
+  max-width: 220px;
+  margin-bottom: 0.75rem;
+}
+
+/* 8c. Sorts connus */
+.sorts-connus-max-wrap { margin-top: 4px; }
+.sorts-connus-max-wrap input { width: 70px; text-align: center; }
+body.mode-jeu .sorts-connus-item.sans-max { display: none; }
+.sorts-connus-depasse { color: #D87060 !important; }

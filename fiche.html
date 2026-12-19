@@ -258,23 +258,34 @@
       <div class="dep-saut-item">
         <div class="dep-saut-label">Longueur avec élan</div>
         <div class="dep-saut-val champ-calcule" id="dep-saut-long-elan">3 m</div>
-        <div class="dep-saut-note">Force en pieds</div>
+        <div class="dep-saut-note" id="dep-note-long-elan">Force en pieds</div>
       </div>
       <div class="dep-saut-item">
         <div class="dep-saut-label">Longueur sans élan</div>
         <div class="dep-saut-val champ-calcule" id="dep-saut-long-sans">1.5 m</div>
-        <div class="dep-saut-note">Force / 2 pieds</div>
+        <div class="dep-saut-note" id="dep-note-long-sans">Force / 2 pieds</div>
       </div>
       <div class="dep-saut-item">
         <div class="dep-saut-label">Hauteur avec élan</div>
         <div class="dep-saut-val champ-calcule" id="dep-saut-haut-elan">0.9 m</div>
-        <div class="dep-saut-note">3 + mod. Force</div>
+        <div class="dep-saut-note" id="dep-note-haut-elan">3 + mod. Force</div>
       </div>
       <div class="dep-saut-item">
         <div class="dep-saut-label">Hauteur sans élan</div>
         <div class="dep-saut-val champ-calcule" id="dep-saut-haut-sans">0.5 m</div>
-        <div class="dep-saut-note">(3 + mod. Force) / 2</div>
+        <div class="dep-saut-note" id="dep-note-haut-sans">(3 + mod. Force) / 2</div>
       </div>
+    </div>
+    <div class="dep-sauts-bonus edition-only">
+      <div class="fiche-field">
+        <label for="dep-bonus_saut_longueur_m">Bonus longueur (m)</label>
+        <input id="dep-bonus_saut_longueur_m" type="number" step="0.1" placeholder="0" />
+      </div>
+      <div class="fiche-field">
+        <label for="dep-bonus_saut_hauteur_m">Bonus hauteur (m)</label>
+        <input id="dep-bonus_saut_hauteur_m" type="number" step="0.1" placeholder="0" />
+      </div>
+      <p class="dep-sauts-bonus-aide">Ajouté avec et sans élan (capacité, objet magique…).</p>
     </div>
 
     <h3 class="bloc-subtitle">Charge</h3>
@@ -380,6 +391,10 @@
     <div class="edition-only" id="pv-niveaux-container">
       <h3 class="bloc-subtitle">Jets de PV par niveau</h3>
       <p class="pv-niveaux-info">Niveau 1 = max du dé (automatique). Niveaux suivants = votre jet réel (1–dé). Les cases vides utilisent la valeur moyenne.</p>
+      <div class="fiche-field pv-bonus-niveau-field">
+        <label for="pv-bonus_pv_par_niveau">Bonus PV par niveau</label>
+        <input id="pv-bonus_pv_par_niveau" type="number" placeholder="0" title="Ensorceleur draconique, Robuste, Ténacité naine…" />
+      </div>
       <div class="pv-niveaux-grid" id="pv-niveaux-grid"></div>
     </div>
 
@@ -485,6 +500,13 @@
         <div class="sorts-total-item">
           <div class="sorts-total-label">Attaque de sort</div>
           <div class="sorts-total-val champ-calcule val-clickable" id="sorts-attaque">—</div>
+        </div>
+        <div class="sorts-total-item sorts-connus-item" id="sorts-connus-item">
+          <div class="sorts-total-label">Sorts connus</div>
+          <div class="sorts-total-val champ-calcule" id="sorts-connus" title="Sorts de classe de niveau 1 et plus">—</div>
+          <div class="fiche-field edition-only sorts-connus-max-wrap">
+            <input id="sorts-connus-max" type="number" min="0" placeholder="max" title="Nombre maximal de sorts connus (vide = non suivi)" />
+          </div>
         </div>
       </div>
     </div>

@@ -18,6 +18,7 @@
 --   [x] Étape 5 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 6 — exécutée en local   [x] testée   [ ] exécutée en prod
 --   [x] Étape 7 — exécutée en local   [x] testée   [ ] exécutée en prod
+--   [x] Étape 8 — exécutée en local   [x] testée   [ ] exécutée en prod
 -- ============================================================
 
 
@@ -150,3 +151,17 @@ CREATE POLICY "dev_all" ON etats FOR ALL USING (true) WITH CHECK (true);
 --         AND (p.user_id = auth.uid() OR is_mj())
 --     )
 --   );
+
+
+-- ──────────────────────────────────────────────────────────────
+-- Étape 8 — Ajustements secondaires
+-- ──────────────────────────────────────────────────────────────
+
+-- 8a. Sauts : bonus manuels (m), ajoutés avec et sans élan.
+-- 8b. PV : bonus par niveau (Ensorceleur draconique, Robuste, Ténacité naine…).
+-- 8c. Sorts connus : maximum (NULL = non suivi).
+ALTER TABLE personnages
+  ADD COLUMN bonus_saut_longueur_m numeric(4,1) NOT NULL DEFAULT 0,
+  ADD COLUMN bonus_saut_hauteur_m  numeric(4,1) NOT NULL DEFAULT 0,
+  ADD COLUMN bonus_pv_par_niveau   int          NOT NULL DEFAULT 0,
+  ADD COLUMN sorts_connus_max      int;

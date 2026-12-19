@@ -23,13 +23,21 @@ export function caCalculee(typeArmure, bonusArmure, modDex, bouclier, magie, aut
   return ca + (magie || 0) + (autre || 0);
 }
 
+// PV gagnés à un niveau : dé (ou jet) + mod Con, minimum 1, puis le bonus
+// par niveau (Ensorceleur draconique, Robuste, Ténacité naine…).
+export function pvParNiveau(valeurDe, modCon, bonusParNiveau = 0) {
+  return Math.max(1, valeurDe + modCon) + (bonusParNiveau || 0);
+}
+
 // PV max théoriques (règle de la valeur moyenne)
-// Niv 1 : max du dé + mod Con ; niveaux suivants : floor(dé/2)+1 + mod Con
-export function pvMax(niveau, typeDe, modCon) {
+// Niv 1 : max du dé + mod Con ; niveaux suivants : floor(dé/2)+1 + mod Con ;
+// + bonus par niveau à chaque niveau.
+export function pvMax(niveau, typeDe, modCon, bonusParNiveau = 0) {
   if (!niveau || niveau < 1) return 0;
   const facesDe = parseInt(typeDe?.replace('d', '') || 8, 10);
   const moyenneDe = Math.floor(facesDe / 2) + 1;
-  return facesDe + modCon + (niveau - 1) * (moyenneDe + modCon);
+  return pvParNiveau(facesDe, modCon, bonusParNiveau)
+    + (niveau - 1) * pvParNiveau(moyenneDe, modCon, bonusParNiveau);
 }
 
 // Bonus à une compétence (mod carac + maîtrise/expertise)
