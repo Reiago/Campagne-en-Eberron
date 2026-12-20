@@ -25,7 +25,16 @@
   <div class="fiche-auth-bar">
     <span id="perso-titre">Fiche de personnage</span>
     <div class="fiche-auth-right">
-      <button class="btn-mode actif" id="btn-mode" title="Basculer entre Mode Jeu et Mode Édition">⚔ Mode Jeu</button>
+      <button class="btn-mode actif" id="btn-mode" title="Basculer entre Mode Jeu et Mode Édition" aria-label="Mode Jeu"><span class="btn-mode-ico" aria-hidden="true">⚔</span><span class="btn-mode-txt">Mode Jeu</span></button>
+      <button type="button" class="btn-icone btn-journal" id="btn-journal-jets" title="Journal des jets de dés" aria-label="Journal des jets de dés" aria-haspopup="dialog">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="1.5" width="11" height="13" rx="1.2" />
+          <line x1="5" y1="5" x2="11" y2="5" />
+          <line x1="5" y1="8" x2="11" y2="8" />
+          <line x1="5" y1="11" x2="9" y2="11" />
+        </svg>
+        <span class="journal-compteur" id="journal-jets-compteur" hidden></span>
+      </button>
       <a class="btn-icone btn-accueil" href="index.html" title="Retour à l'accueil" aria-label="Retour à l'accueil">⌂</a>
       <a class="btn-icone btn-gear" href="parametres.html" title="Paramètres &amp; profil" aria-label="Paramètres et profil">⚙</a>
     </div>
@@ -634,6 +643,20 @@
     <div class="modal-actions">
       <button class="btn-modal-cancel" id="confirm-modal-cancel">Annuler</button>
       <button class="btn-modal-confirm" id="confirm-modal-ok" style="color: var(--gold-light); border-color: var(--gold-dim);">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-journal-jets" hidden>
+  <div class="modal-box journal-box" role="dialog" aria-modal="true" aria-labelledby="journal-jets-titre">
+    <div class="journal-entete">
+      <h2 class="journal-titre" id="journal-jets-titre">Journal des jets</h2>
+      <span class="journal-aide">Session en cours · non enregistré</span>
+    </div>
+    <ol class="journal-liste" id="journal-jets-liste"></ol>
+    <div class="modal-actions">
+      <button class="btn-modal-cancel" id="btn-journal-vider">Vider</button>
+      <button class="btn-modal-confirm" id="btn-journal-fermer" style="color: var(--gold-light); border-color: var(--gold-dim);">Fermer</button>
     </div>
   </div>
 </div>

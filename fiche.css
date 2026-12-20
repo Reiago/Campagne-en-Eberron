@@ -60,6 +60,29 @@
   flex-shrink: 0;
 }
 .btn-accueil { font-size: 16px; line-height: 1; }
+button.btn-icone { background: transparent; cursor: pointer; padding: 0; font: inherit; }
+.btn-journal { position: relative; }
+.btn-journal svg { display: block; }
+.journal-compteur {
+  position: absolute;
+  top: -0.35rem;
+  right: -0.45rem;
+  min-width: 0.95rem;
+  height: 0.95rem;
+  padding: 0 0.2rem;
+  box-sizing: border-box;
+  border-radius: 0.5rem;
+  background: var(--gold-dim);
+  color: var(--stone);
+  font-family: var(--font-heading);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 0.95rem;
+  letter-spacing: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.journal-compteur[hidden] { display: none; }
 .btn-icone:hover {
   color: var(--gold-light);
   border-color: var(--gold-dim);
@@ -1391,8 +1414,24 @@ td.comp-val-cell {
   text-align: center;
   transition: color 0.2s, border-color 0.2s, background 0.2s, box-shadow 0.2s;
 }
+.btn-mode-ico { margin-right: 0.45em; }
+/* Téléphone : seul l'icône reste, bouton carré (coins droits) avec la même
+   bascule de couleurs Jeu / Édition. */
 @media (max-width: 480px) {
-  .btn-mode { min-width: 0; padding: 0.4rem 0.7rem; }
+  .btn-mode {
+    min-width: 0;
+    width: 1.9rem;
+    height: 1.9rem;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    letter-spacing: 0;
+    flex-shrink: 0;
+  }
+  .btn-mode-ico { margin-right: 0; }
+  .btn-mode-txt { display: none; }
 }
 .btn-mode.actif {
   color: var(--gold-light);
@@ -3429,4 +3468,61 @@ body.mode-jeu .compagnon-ca-input {
 @media (max-width: 480px) {
   .compagnon-stats-grid { grid-template-columns: 1fr 1fr; }
   .compagnon-pv-field { grid-column: 1 / -1; }
+}
+
+/* ── Journal des jets de dés ────────────────────────────────────────────────── */
+.journal-box { max-width: 460px; display: flex; flex-direction: column; max-height: calc(100vh - 2rem); }
+.journal-entete { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; flex-wrap: wrap; }
+.journal-titre {
+  font-family: var(--font-heading);
+  font-size: 13px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  margin: 0;
+}
+.journal-aide { font-size: 12px; font-style: italic; color: var(--text-dim); }
+.journal-liste {
+  list-style: none;
+  margin: 0 0 1.1rem;
+  padding: 0;
+  overflow-y: auto;
+  max-height: 60vh;
+  border-top: 1px solid var(--border);
+}
+.journal-jet {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.journal-heure { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.journal-corps { display: flex; flex-direction: column; min-width: 0; }
+.journal-label {
+  font-family: var(--font-heading);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.journal-detail { font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
+.journal-total {
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--gold-light);
+  text-align: right;
+  white-space: nowrap;
+}
+.journal-jet.critique .journal-total { color: var(--gold); }
+.journal-jet.critique { background: rgba(201,168,108,0.06); }
+.journal-jet.echec-critique .journal-total { color: #D87060; }
+.journal-vide { padding: 1rem 0.25rem; font-style: italic; color: var(--text-dim); font-size: 14px; }
+.btn-modal-cancel:disabled { opacity: 0.4; cursor: default; }
+@media (max-width: 480px) {
+  .journal-total { white-space: normal; font-size: 13px; }
+  .journal-heure { font-size: 10px; }
 }
