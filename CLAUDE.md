@@ -15,7 +15,7 @@ Quand une modification du fichier `supabase_schema.sql` ajoute ou change une col
 ## Test des modification de la fiche de personnage
 
 - Utilise la fiche suivante pour visualiser les modifications :
-fiche.html?id=4e43894d-731a-4ec7-babc-22ce9c49e34a
+fiche.html?id=51b21f51-9c8a-4ae1-9610-fbedae4aca4c (Da Mao)
 
 ## UI — pas de pop-up natives
 
