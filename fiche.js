@@ -14,7 +14,7 @@ import {
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
 import { modificateur, bonusMaitrise, caCalculee, sommeBonusCA, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme } from './calculs.js';
-import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel } from './des.js';
+import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel, journaliserJet, initJournalJets } from './des.js';
 
 // ── Constantes ─────────────────────────────────────────────────────────────────
 const STATS = ['force', 'dexterite', 'constitution', 'intelligence', 'sagesse', 'charisme'];
@@ -115,13 +115,11 @@ function setMode(mode) {
   document.body.classList.toggle('mode-edition', mode === 'edition');
   const btn = document.getElementById('btn-mode');
   if (!btn) return;
-  if (mode === 'jeu') {
-    btn.textContent = '⚔ Mode Jeu';
-    btn.classList.add('actif');
-  } else {
-    btn.textContent = '✏ Mode Édition';
-    btn.classList.remove('actif');
-  }
+  // Icône + libellé séparés : sur téléphone seul l'icône reste (bouton carré).
+  const [icone, libelle] = mode === 'jeu' ? ['⚔\uFE0E', 'Mode Jeu'] : ['✏\uFE0E', 'Mode Édition'];
+  btn.innerHTML = `<span class="btn-mode-ico" aria-hidden="true">${icone}</span><span class="btn-mode-txt">${libelle}</span>`;
+  btn.setAttribute('aria-label', libelle);
+  btn.classList.toggle('actif', mode === 'jeu');
 }
 
 // Appliquer le mode sauvegardé immédiatement (avant chargement des données)
@@ -129,6 +127,16 @@ setMode(getMode());
 
 document.getElementById('btn-mode')?.addEventListener('click', () => {
   setMode(getMode() === 'jeu' ? 'edition' : 'jeu');
+});
+
+// ── Journal des jets de dés (session, sans base) ──────────────────────────────
+initJournalJets({
+  bouton:    document.getElementById('btn-journal-jets'),
+  modale:    document.getElementById('modal-journal-jets'),
+  liste:     document.getElementById('journal-jets-liste'),
+  btnVider:  document.getElementById('btn-journal-vider'),
+  btnFermer: document.getElementById('btn-journal-fermer'),
+  compteur:  document.getElementById('journal-jets-compteur'),
 });
 
 // ── Auth & chargement ──────────────────────────────────────────────────────────
@@ -3899,6 +3907,12 @@ function renderReposPanel() {
         const gain = Math.max(1, roll + modCon);
         reposRolls.push({ roll, gain });
       }
+      const modStrJ = modCon >= 0 ? `+${modCon}` : `${modCon}`;
+      journaliserJet({
+        label:  'Repos court — dés de vie',
+        detail: `${reposDiceCount}d${faces} (${reposRolls.map(r => r.roll).join('+')}) ${modStrJ} Con/dé`,
+        total:  `+${reposRolls.reduce((s, r) => s + r.gain, 0)} PV`,
+      });
       renderReposPanel();
     } else if (reposMode === 'auto' && hasRolled) {
       // Appliquer la guérison
