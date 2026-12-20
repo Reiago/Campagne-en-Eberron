@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
+  <title>Confirmez votre nouvelle adresse e-mail — Eberron</title>
+</head>
+<body style="margin:0; padding:0; background-color:#1C1A17;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#1C1A17;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px; background-color:#252218; border:1px solid #6B5A3C;">
+          <tr>
+            <td align="center" style="padding:32px 32px 8px 32px; font-family:Georgia, 'Times New Roman', serif;">
+              <div style="font-size:11px; letter-spacing:3px; text-transform:uppercase; color:#A07B42;">Archives du Khorvaire</div>
+              <div style="font-size:30px; letter-spacing:2px; color:#C9A86C; padding-top:6px;">Eberron</div>
+              <div style="font-size:14px; color:#A07B42; padding-top:6px;">&mdash; &#11045; &mdash;</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 32px 8px 32px; font-family:Georgia, 'Times New Roman', serif; font-size:16px; line-height:1.6; color:#F5EFDF;">
+              <h1 style="margin:0 0 16px 0; font-size:20px; font-weight:normal; color:#E8D09A;">Changement d'adresse e-mail</h1>
+              <p style="margin:0 0 12px 0;">Une demande de changement d'adresse a été faite pour votre compte sur les archives d'Eberron&nbsp;:</p>
+              <p style="margin:0 0 12px 0;"><strong>{{ .Email }}</strong> &rarr; <strong>{{ .NewEmail }}</strong></p>
+              <p style="margin:0 0 12px 0;">Cliquez sur le bouton ci-dessous pour confirmer ce changement.</p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:16px 32px 24px 32px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" bgcolor="#C9A86C" style="background-color:#C9A86C;">
+                    <a href="{{ .ConfirmationURL }}" style="display:inline-block; padding:12px 28px; font-family:Georgia, 'Times New Roman', serif; font-size:15px; letter-spacing:1px; color:#1C1A17; text-decoration:none;">Confirmer le changement</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 32px 28px 32px; font-family:Georgia, 'Times New Roman', serif; font-size:14px; line-height:1.5; color:#9E9080;">
+              <p style="margin:0 0 12px 0;">Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur&nbsp;:<br />
+              <a href="{{ .ConfirmationURL }}" style="color:#C9A86C; word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+              <p style="margin:0 0 12px 0;">Si vous n'êtes pas à l'origine de cette demande, ignorez ce message et prévenez le Maître du Jeu.</p>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+          <tr>
+            <td align="center" style="padding:16px; font-family:Georgia, 'Times New Roman', serif; font-size:12px; color:#9E9080;">
+              Eberron &mdash; Encyclop&eacute;die du Khorvaire<br />
+              <a href="{{ .SiteURL }}" style="color:#A07B42;">{{ .SiteURL }}</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
