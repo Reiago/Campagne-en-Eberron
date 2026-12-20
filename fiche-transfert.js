@@ -118,6 +118,24 @@ export function nomFichierExport(data) {
   return `eberron-fiche-${nom}-${date}.json`;
 }
 
+// ── Export groupé (page MJ) ──────────────────────────────────────────────────
+// Un seul fichier contenant plusieurs fiches, chacune au format d'une fiche
+// exportée seule.
+
+export const FORMAT_GROUPE = 'eberron-fiches';
+
+export async function exporterFiches(personnageIds) {
+  const fiches = [];
+  for (const id of personnageIds) fiches.push(await exporterFiche(id));
+  return { format: FORMAT_GROUPE, version: VERSION, exporte_le: new Date().toISOString(), fiches };
+}
+
+export function nomFichierExportGroupe(data) {
+  if (data.fiches.length === 1) return nomFichierExport(data.fiches[0]);
+  const date = (data.exporte_le || new Date().toISOString()).slice(0, 10);
+  return `eberron-fiches-${data.fiches.length}-personnages-${date}.json`;
+}
+
 export function telechargerJSON(data, nomFichier) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -163,6 +181,28 @@ export function validerFichier(data) {
     }
   }
   return data;
+}
+
+// Accepte un export groupé ou l'export d'une seule fiche ; renvoie la liste
+// des fiches, chacune contrôlée par validerFichier.
+export function lireFichiers(data) {
+  if (estObjet(data) && data.format === FORMAT) return [validerFichier(data)];
+  if (!estObjet(data) || data.format !== FORMAT_GROUPE) {
+    throw new Error('Ce fichier n\'est pas un export de fiches Eberron.');
+  }
+  if (typeof data.version !== 'number' || data.version > VERSION) {
+    throw new Error('Ce fichier vient d\'une version plus récente du site : il ne peut pas être importé ici.');
+  }
+  if (!Array.isArray(data.fiches) || !data.fiches.length) {
+    throw new Error('Ce fichier ne contient aucune fiche.');
+  }
+  return data.fiches.map((fiche, i) => {
+    try {
+      return validerFichier(fiche);
+    } catch (e) {
+      throw new Error(`Fiche n° ${i + 1} : ${e.message}`);
+    }
+  });
 }
 
 // ── Import ───────────────────────────────────────────────────────────────────
