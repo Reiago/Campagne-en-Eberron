@@ -27,6 +27,24 @@ export async function updatePersonnage(id, data) {
   if (error) throw error;
 }
 
+// Crée une fiche vierge (valeurs par défaut du schéma). Le trigger
+// init_personnage crée les caractéristiques, compétences et emplacements.
+export async function createPersonnage(data = {}) {
+  const { data: perso, error } = await supabase
+    .from('personnages')
+    .insert(data)
+    .select('id')
+    .single();
+  if (error) throw error;
+  return perso;
+}
+
+// Supprime le personnage ; les tables liées suivent par ON DELETE CASCADE.
+export async function deletePersonnage(id) {
+  const { error } = await supabase.from('personnages').delete().eq('id', id);
+  if (error) throw error;
+}
+
 export async function getAllPersonnages() {
   const { data, error } = await supabase
     .from('personnages')
