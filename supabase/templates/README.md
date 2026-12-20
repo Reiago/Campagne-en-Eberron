@@ -8,6 +8,10 @@ copier-coller l'objet et le HTML dans le tableau de bord.
 
 ## Où les coller (prod)
 
+> **Prérequis** : en offre gratuite, Supabase verrouille les modèles tant qu'aucun
+> SMTP perso n'est configuré (« Set up custom SMTP to edit templates »). Configurer
+> d'abord le SMTP Gmail (section plus bas).
+
 Tableau de bord Supabase → **Authentication → Emails → Templates**. Pour chaque
 modèle : remplacer **Subject** par l'objet ci-dessous, et le corps (**Source**)
 par tout le contenu du fichier HTML.
@@ -36,12 +40,39 @@ rien ne parte en anglais si un de ces flux est utilisé un jour.
 
 ## Expéditeur et pied de page « powered by Supabase »
 
-Les modèles ne changent ni l'expéditeur (`Supabase Auth <noreply@mail.app.supabase.io>`)
-ni le pied de page ajouté par Supabase. Pour ça il faut un SMTP perso :
-**Authentication → Emails → SMTP Settings** → activer *Custom SMTP*, puis renseigner
-nom d'expéditeur (ex. « Eberron »), adresse, hôte, port, identifiants (Brevo, Resend,
-Gmail avec mot de passe d'application…). Le SMTP par défaut de Supabase est en plus
-limité à quelques mails par heure.
+Sans SMTP perso, Supabase envoie depuis `Supabase Auth <noreply@mail.app.supabase.io>`,
+ajoute son pied de page, limite l'envoi à quelques mails par heure et interdit de
+modifier les modèles. Le SMTP perso règle les quatre points.
+
+### SMTP via Gmail (choix retenu : une poignée de joueurs)
+
+1. **Compte Gmail dédié** (conseillé), par exemple `archives.eberron@gmail.com` :
+   c'est l'adresse que verront les joueurs, et le mot de passe d'application
+   donne accès à toute la boîte.
+2. **Validation en deux étapes** : <https://myaccount.google.com/security> →
+   *Validation en deux étapes* → activer (obligatoire pour l'étape suivante).
+3. **Mot de passe d'application** : <https://myaccount.google.com/apppasswords> →
+   nom « Supabase Eberron » → *Créer* → noter les 16 caractères (sans les espaces).
+   Il ne s'affiche qu'une fois ; il est révoqué si le mot de passe du compte change.
+4. **Supabase** → *Authentication → Emails → SMTP Settings* → activer *Custom SMTP* :
+   | Champ          | Valeur                                         |
+   |----------------|------------------------------------------------|
+   | Sender email   | l'adresse Gmail (exactement la même)           |
+   | Sender name    | `Eberron — Archives du Khorvaire`              |
+   | Host           | `smtp.gmail.com`                               |
+   | Port           | `587` (si échec : `465`)                       |
+   | Username       | l'adresse Gmail complète                       |
+   | Password       | le mot de passe d'application                  |
+   | Minimum interval between emails | laisser la valeur par défaut  |
+   Puis *Save*.
+5. **Modèles** : les écrans *Templates* deviennent modifiables → coller objet et HTML.
+6. **Test** : « Mot de passe oublié » sur la page de connexion de prod avec sa propre
+   adresse ; vérifier expéditeur, mise en forme et lien. Regarder dans les indésirables
+   et marquer « Non spam » si besoin.
+
+Limites Gmail : environ 500 mails par jour, largement suffisant ici. Supabase
+applique aussi sa propre limite (*Authentication → Rate Limits*, ~30 mails/heure
+par défaut avec un SMTP perso).
 
 ## Variables utilisées
 
