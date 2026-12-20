@@ -210,6 +210,127 @@
     }
     .btn-modal-confirm:hover { background: rgba(200,80,60,0.1); }
 
+    /* ── Export / import groupé ── */
+    .mj-transfert {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+    .btn-mj {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--gold-dim);
+      cursor: pointer;
+      font-family: var(--font-heading);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      padding: 0.5rem 1rem;
+      text-transform: uppercase;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .btn-mj:hover:not(:disabled) { border-color: var(--gold-dim); color: var(--gold); }
+    .btn-mj:disabled { cursor: wait; opacity: 0.5; }
+    .mj-statut {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-style: italic;
+    }
+    .mj-statut.erreur { color: #D4806A; font-style: normal; }
+
+    .modal-box.modal-large { max-width: 560px; }
+    .modal-titre {
+      font-family: var(--font-heading);
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--gold);
+      margin: 0 0 0.75rem;
+    }
+    .modal-liste {
+      list-style: none;
+      margin: 0 0 1rem;
+      padding: 0;
+      max-height: 50vh;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+    .modal-liste li {
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-main);
+      font-size: 14px;
+    }
+    .modal-liste li:last-child { border-bottom: none; }
+    .modal-liste label {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      cursor: pointer;
+    }
+    .modal-liste input[type="checkbox"] { accent-color: var(--gold); flex-shrink: 0; }
+    .modal-liste .ligne-nom { font-weight: 600; }
+    .modal-liste .ligne-sous {
+      display: block;
+      color: var(--text-dim);
+      font-size: 12px;
+    }
+    .modal-liste select {
+      width: 100%;
+      margin-top: 0.4rem;
+      background: var(--stone);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text-main);
+      font: inherit;
+      font-size: 13px;
+      padding: 0.35rem 0.5rem;
+    }
+    .modal-liste .ok { color: var(--green-accent); }
+    .modal-liste .ko { color: #D4806A; }
+    .modal-option {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0 0 1rem;
+      color: var(--text-muted);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .modal-option input { accent-color: var(--gold); }
+    .modal-box .modal-erreur {
+      color: #D4806A;
+      font-size: 13px;
+      margin: 0 0 1rem;
+    }
+    .btn-lien {
+      background: none;
+      border: none;
+      color: var(--gold-dim);
+      cursor: pointer;
+      font: inherit;
+      font-size: 12px;
+      padding: 0;
+      text-decoration: underline;
+    }
+    .btn-lien:hover { color: var(--gold); }
+    .modal-actions .btn-modal-primary {
+      background: transparent;
+      border: 1px solid var(--gold-dim);
+      border-radius: 4px;
+      color: var(--gold);
+      cursor: pointer;
+      font-family: var(--font-heading);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      padding: 0.5rem 1rem;
+      text-transform: uppercase;
+    }
+    .modal-actions .btn-modal-primary:hover { background: var(--stone-light); }
+    .modal-actions .btn-modal-primary:disabled { cursor: not-allowed; opacity: 0.5; }
+
     .perso-nom {
       font-family: var(--font-heading);
       font-size: 1.05rem;
@@ -255,6 +376,12 @@
   <a href="races-classes-base.html" class="btn-base-link">Gérer les races, classes &amp; capacités</a>
 
   <div class="section-label">Personnages</div>
+  <div class="mj-transfert">
+    <button type="button" class="btn-mj" id="btn-export-fiches">⇩ Exporter des fiches</button>
+    <button type="button" class="btn-mj" id="btn-import-fiches">⇧ Importer des fiches…</button>
+    <input type="file" id="input-import-fiches" accept=".json,application/json" hidden />
+    <span class="mj-statut" id="mj-statut" hidden></span>
+  </div>
   <div class="perso-grid" id="perso-grid">
     <p class="loading">Chargement des personnages…</p>
   </div>
@@ -279,10 +406,24 @@
   </div>
 </div>
 
+<!-- Export / import groupé : sélection des fiches, plan d'import, résultat -->
+<div class="modal-overlay" id="transfert-modal" hidden>
+  <div class="modal-box modal-large" role="dialog" aria-modal="true" aria-labelledby="transfert-modal-titre">
+    <h2 class="modal-titre" id="transfert-modal-titre"></h2>
+    <div id="transfert-modal-contenu"></div>
+    <p class="modal-erreur" id="transfert-modal-erreur" hidden></p>
+    <div class="modal-actions" id="transfert-modal-actions"></div>
+  </div>
+</div>
+
 <script src="nav.js"></script>
 <script type="module">
   import { requireMJ } from './auth.js';
   import { getAllPersonnages, createPersonnage, deletePersonnage } from './db.js';
+  import {
+    exporterFiche, exporterFiches, importerFiche, lireFichiers,
+    nomFichierExportGroupe, telechargerJSON, FORMAT_GROUPE, VERSION,
+  } from './fiche-transfert.js';
 
   const user = await requireMJ();
   if (!user) throw new Error('Accès refusé');
@@ -409,6 +550,241 @@
         await alertModal(`Impossible de créer le personnage : ${err.message}`);
       }
     }
+  });
+
+  // ── Export / import groupé ──
+  const btnExport = document.getElementById('btn-export-fiches');
+  const btnImport = document.getElementById('btn-import-fiches');
+  const inputImport = document.getElementById('input-import-fiches');
+  const statut = document.getElementById('mj-statut');
+
+  const setStatut = (texte, erreur = false) => {
+    statut.textContent = texte;
+    statut.classList.toggle('erreur', erreur);
+    statut.hidden = !texte;
+  };
+  const occupe = actif => { btnExport.disabled = actif; btnImport.disabled = actif; };
+
+  const el = (tag, props = {}, ...enfants) => {
+    const n = Object.assign(document.createElement(tag), props);
+    n.append(...enfants.filter(e => e != null));
+    return n;
+  };
+  const descriptionPerso = p => [p.classe?.nom, p.race?.nom, p.niveau ? `niveau ${p.niveau}` : null]
+    .filter(Boolean).join(' · ');
+
+  // Modale générique : `contenu` est un nœud DOM ; chaque bouton renvoie sa
+  // valeur. `valider(valeur)` peut refuser la fermeture en renvoyant un message.
+  const tModal = document.getElementById('transfert-modal');
+  const tTitre = document.getElementById('transfert-modal-titre');
+  const tContenu = document.getElementById('transfert-modal-contenu');
+  const tErreur = document.getElementById('transfert-modal-erreur');
+  const tActions = document.getElementById('transfert-modal-actions');
+
+  function transfertModal({ titre, contenu, boutons, valider }) {
+    return new Promise(resolve => {
+      tTitre.textContent = titre;
+      tContenu.replaceChildren(contenu);
+      tErreur.hidden = true;
+      const boutonsEls = boutons.map(b => {
+        const btn = el('button', { type: 'button', className: b.classe, textContent: b.label });
+        btn.addEventListener('click', () => {
+          const message = b.valeur !== null && valider ? valider(b.valeur) : null;
+          if (message) {
+            tErreur.textContent = message;
+            tErreur.hidden = false;
+            return;
+          }
+          close(b.valeur);
+        });
+        return btn;
+      });
+      tActions.replaceChildren(...boutonsEls);
+      tModal.hidden = false;
+      boutonsEls[0]?.focus();
+      const onKeydown = (e) => { if (e.key === 'Escape') close(null); };
+      const onOverlayClick = (e) => { if (e.target === tModal) close(null); };
+      function close(valeur) {
+        tModal.hidden = true;
+        document.removeEventListener('keydown', onKeydown);
+        tModal.removeEventListener('click', onOverlayClick);
+        resolve(valeur);
+      }
+      document.addEventListener('keydown', onKeydown);
+      tModal.addEventListener('click', onOverlayClick);
+    });
+  }
+
+  // Export : cocher les fiches, puis un seul fichier JSON
+  btnExport.addEventListener('click', async () => {
+    if (!personnages.length) {
+      await alertModal('Aucun personnage à exporter.');
+      return;
+    }
+    const cases = personnages.map(p => el('input', { type: 'checkbox', checked: true, value: p.id }));
+    const liste = el('ul', { className: 'modal-liste' }, ...personnages.map((p, i) => el('li', {},
+      el('label', {}, cases[i], el('span', {},
+        el('span', { className: 'ligne-nom', textContent: p.nom || '(sans nom)' }),
+        el('span', { className: 'ligne-sous', textContent: descriptionPerso(p) || '—' }))))));
+    const toutes = el('button', { type: 'button', className: 'btn-lien', textContent: 'Tout cocher' });
+    const aucune = el('button', { type: 'button', className: 'btn-lien', textContent: 'Tout décocher' });
+    toutes.addEventListener('click', () => cases.forEach(c => { c.checked = true; }));
+    aucune.addEventListener('click', () => cases.forEach(c => { c.checked = false; }));
+
+    const ok = await transfertModal({
+      titre: 'Exporter des fiches',
+      contenu: el('div', {},
+        el('p', { textContent: 'Les fiches cochées seront enregistrées dans un seul fichier JSON.' }),
+        el('p', {}, toutes, ' · ', aucune),
+        liste),
+      boutons: [
+        { label: 'Exporter', classe: 'btn-modal-primary', valeur: true },
+        { label: 'Annuler', classe: 'btn-modal-cancel', valeur: null },
+      ],
+      valider: () => (cases.some(c => c.checked) ? null : 'Cochez au moins une fiche.'),
+    });
+    if (!ok) return;
+
+    const ids = cases.filter(c => c.checked).map(c => c.value);
+    occupe(true);
+    setStatut(`Export de ${ids.length} fiche${ids.length > 1 ? 's' : ''}…`);
+    try {
+      const data = await exporterFiches(ids);
+      telechargerJSON(data, nomFichierExportGroupe(data));
+      setStatut(`Exporté : ${nomFichierExportGroupe(data)}`);
+    } catch (err) {
+      setStatut('Export impossible : ' + err.message, true);
+    } finally {
+      occupe(false);
+    }
+  });
+
+  // Import : pour chaque fiche du fichier, remplacer la fiche du même nom,
+  // en créer une nouvelle, ou l'ignorer
+  btnImport.addEventListener('click', () => inputImport.click());
+
+  const normNom = s => String(s ?? '').trim().toLocaleLowerCase('fr');
+
+  inputImport.addEventListener('change', async () => {
+    const fichier = inputImport.files[0];
+    inputImport.value = '';
+    if (!fichier) return;
+    setStatut('');
+
+    let fiches;
+    try {
+      if (fichier.size > 50 * 1024 * 1024) throw new Error('Fichier trop volumineux (plus de 50 Mo).');
+      let brut;
+      try { brut = JSON.parse(await fichier.text()); }
+      catch { throw new Error('Ce fichier n\'est pas un fichier JSON lisible.'); }
+      fiches = lireFichiers(brut);
+    } catch (err) {
+      await alertModal(err.message);
+      return;
+    }
+
+    try { personnages = await getAllPersonnages(); render(); } catch { /* liste déjà affichée */ }
+
+    const selects = fiches.map(f => {
+      const homonymes = personnages.filter(p => normNom(p.nom) === normNom(f.personnage.nom));
+      const options = homonymes.map(p => el('option', {
+        value: 'remplacer:' + p.id,
+        textContent: homonymes.length > 1
+          ? `Remplacer « ${p.nom} » (${descriptionPerso(p) || 'fiche existante'})`
+          : `Remplacer la fiche existante${p.user_id ? ' (le compte joueur lié est conservé)' : ''}`,
+      }));
+      options.push(el('option', { value: 'creer', textContent: 'Créer une nouvelle fiche' }));
+      options.push(el('option', { value: 'ignorer', textContent: 'Ne pas importer' }));
+      return el('select', {}, ...options);
+    });
+    const liste = el('ul', { className: 'modal-liste' }, ...fiches.map((f, i) => el('li', {},
+      el('span', { className: 'ligne-nom', textContent: f.personnage.nom || '(sans nom)' }),
+      el('span', { className: 'ligne-sous', textContent: descriptionPerso(f.personnage) || '—' }),
+      selects[i])));
+    const caseSauvegarde = el('input', { type: 'checkbox', checked: true });
+
+    const ok = await transfertModal({
+      titre: `Importer ${fiches.length} fiche${fiches.length > 1 ? 's' : ''}`,
+      contenu: el('div', {},
+        el('p', { textContent: 'Une fiche remplacée perd tout son contenu actuel (identité, caractéristiques, '
+          + 'équipement, sorts, capacités, notes…). Une fiche sans homonyme sur le site est créée.' }),
+        liste,
+        el('label', { className: 'modal-option' }, caseSauvegarde,
+          'Télécharger d\'abord une sauvegarde des fiches remplacées')),
+      boutons: [
+        { label: 'Importer', classe: 'btn-modal-primary', valeur: true },
+        { label: 'Annuler', classe: 'btn-modal-cancel', valeur: null },
+      ],
+      valider: () => {
+        const choix = selects.map(s => s.value);
+        if (choix.every(c => c === 'ignorer')) return 'Aucune fiche à importer.';
+        const cibles = choix.filter(c => c.startsWith('remplacer:'));
+        if (new Set(cibles).size !== cibles.length) {
+          return 'Deux fiches du fichier remplaceraient la même fiche : choisissez « Créer » pour l\'une d\'elles.';
+        }
+        return null;
+      },
+    });
+    if (!ok) return;
+
+    const plan = fiches.map((data, i) => {
+      const choix = selects[i].value;
+      return { data, choix, cible: choix.startsWith('remplacer:') ? choix.slice('remplacer:'.length) : null };
+    }).filter(p => p.choix !== 'ignorer');
+
+    occupe(true);
+    const resultats = [];
+    try {
+      // Fiches actuelles des cibles : sauvegarde et remise en état en cas d'échec
+      const avants = new Map();
+      const aRemplacer = plan.filter(p => p.cible);
+      for (const [i, p] of aRemplacer.entries()) {
+        setStatut(`Lecture des fiches à remplacer (${i + 1}/${aRemplacer.length})…`);
+        avants.set(p.cible, await exporterFiche(p.cible));
+      }
+      if (caseSauvegarde.checked && avants.size) {
+        const sauvegarde = { format: FORMAT_GROUPE, version: VERSION, exporte_le: new Date().toISOString(),
+          fiches: [...avants.values()] };
+        telechargerJSON(sauvegarde, nomFichierExportGroupe(sauvegarde).replace(/\.json$/, '-sauvegarde.json'));
+      }
+
+      for (const [i, p] of plan.entries()) {
+        const nom = p.data.personnage.nom || '(sans nom)';
+        setStatut(`Import ${i + 1}/${plan.length} : ${nom}…`);
+        let creeId = null;
+        try {
+          let cible = p.cible;
+          if (!cible) {
+            creeId = (await createPersonnage({ nom })).id;
+            cible = creeId;
+          }
+          const avertissements = await importerFiche(cible, p.data, avants.get(cible) ?? null);
+          resultats.push({ nom, ok: true, texte: p.cible ? 'remplacée' : 'créée', avertissements });
+        } catch (err) {
+          // Une fiche créée pour l'occasion ne doit pas rester à moitié remplie
+          if (creeId) { try { await deletePersonnage(creeId); } catch { /* au mieux */ } }
+          resultats.push({ nom, ok: false, texte: err.message, avertissements: [] });
+        }
+      }
+    } catch (err) {
+      resultats.push({ nom: 'Import interrompu', ok: false, texte: err.message, avertissements: [] });
+    } finally {
+      occupe(false);
+    }
+
+    try { personnages = await getAllPersonnages(); render(); } catch { /* au mieux */ }
+    const echecs = resultats.filter(r => !r.ok).length;
+    setStatut(echecs ? `Import terminé avec ${echecs} erreur${echecs > 1 ? 's' : ''}.` : 'Import terminé.', echecs > 0);
+
+    await transfertModal({
+      titre: echecs ? 'Import terminé, avec des erreurs' : 'Import terminé',
+      contenu: el('ul', { className: 'modal-liste' }, ...resultats.map(r => el('li', {},
+        el('span', { className: r.ok ? 'ok' : 'ko', textContent: r.ok ? '✓ ' : '✗ ' }),
+        el('span', { className: 'ligne-nom', textContent: r.nom }),
+        ` : ${r.texte}`,
+        ...r.avertissements.map(a => el('span', { className: 'ligne-sous', textContent: a }))))),
+      boutons: [{ label: 'OK', classe: 'btn-modal-cancel', valeur: true }],
+    });
   });
 
   try {
