@@ -11,7 +11,6 @@
     } catch (e) {}
   </script>
   <title>Là où le sang a coulé — Eberron</title>
-  <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <script type="module" src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -101,21 +100,12 @@
       margin-top: 0.5rem;
     }
 
-    /* Brouillon non publié : passages à vérifier par le MJ */
-    .brouillon-note {
-      border: 1px dashed var(--red-accent);
+    /* Renvoi vers un document annexe (notes de groupe) */
+    .renvoi {
+      border-left: 2px solid var(--gold-dim);
+      padding-left: 1rem;
       color: var(--text-muted);
-      font-size: 14px;
       font-style: italic;
-      padding: 0.75rem 1rem;
-      margin: 1.5rem 0 2rem;
-      text-align: center;
-    }
-    mark.a-verifier {
-      background: transparent;
-      color: var(--red-accent);
-      border-bottom: 1px dashed var(--red-accent);
-      cursor: help;
     }
   </style>
 </head>
@@ -132,7 +122,6 @@
   </header>
   <p class="session-meta">Session du 5 décembre</p>
 
-  <p class="brouillon-note">Brouillon en attente de relecture du MJ. Les passages <mark class="a-verifier">soulignés en pointillés</mark> sont à vérifier.</p>
 
   <div class="section-label">Compagnons</div>
   <div class="name-tags" style="margin-bottom:2rem;">
@@ -148,11 +137,13 @@
     <div class="scene-eyebrow">Scène 01</div>
     <div class="scene-title">Le vœu brisé</div>
     <div class="lore-block">
-      <p>Les compagnons étaient revenus au village. Une femme vint à leur rencontre. Elle voulait savoir si l'on pouvait réparer un vœu.</p>
-      <p>On pouvait, peut-être. Mais il faudrait négocier avec l'esprit qui exauce les vœux. Un esprit capricieux, qui les malmène en les interprétant à sa façon.</p>
-      <p>La vieille Hélène leur indiqua le chemin. Il fallait descendre dans le puits.</p>
-      <p>Au fond, une échelle menait à une dalle gravée. Sur la pierre, une énigme : <span class="q">« Je prends sans toucher, je donne sans offrir, je suis ce que tu veux, mais jamais ce que tu attends. »</span></p>
-      <p>La réponse était l'eau. Un esprit de l'eau, gardien du <mark class="a-verifier" title="À vérifier par le MJ">Nexos ?</mark>.</p>
+      <p>Après avoir quitté la vieille Mireille et son moulin aux murmures, les compagnons remontèrent vers le nord, sous la pluie. Ils arrivèrent au village de Refuge.</p>
+      <p>L'atmosphère y était pesante. Une femme vint à leur rencontre. Elle voulait savoir si l'on pouvait réparer un vœu.</p>
+      <p>La question intrigua les compagnons. On pouvait, peut-être. Les habitants murmuraient et évitaient le puits central. À l'écart, un enfant pleurait. Le puits était entouré de rubans rouges, le signe local de mise en garde. Et un garçon, Jeannot, semblait… étrange : son ombre ne suivait pas ses mouvements.</p>
+      <p>Pour en savoir plus, il fallait voir la vieille Hélène, la sage du village. Elle tenait une échoppe d'herboriste, et Frack en profita pour l'interroger.</p>
+      <p><span class="q">« Le puits n'exauce pas les vœux. Il les interprète. Et il n'aime pas les demandes impossibles ou égoïstes. L'enfant voulait revoir sa mère… morte depuis deux ans. Le puits a pris le prix, et plus encore : son ombre. Pour réparer cela, il faudra descendre dans la crypte. Mais attention : l'esprit du puits teste toujours les intentions. »</span></p>
+      <p>La vieille Hélène leur indiqua le chemin. Il fallait descendre dans le puits. Là, une dalle gravée portait une énigme : <span class="q">« Je prends sans toucher, je donne sans offrir, je suis ce que tu veux, mais jamais ce que tu attends. »</span> Le barbare n'avait aucune envie de s'encombrer les méninges. Il demanda directement la réponse.</p>
+      <p>La réponse était le souhait. Restait à négocier avec l'esprit qui exauce les vœux. Un esprit capricieux, qui les malmène en les interprétant à sa façon. Un esprit de l'eau, gardien d'un nexus druidique.</p>
     </div>
   </article>
 
@@ -160,8 +151,12 @@
     <div class="scene-eyebrow">Scène 02</div>
     <div class="scene-title">L'esprit du puits</div>
     <div class="lore-block">
-      <p>Ce soir-là, ils mangèrent et dormirent dans une auberge que seul Da Mao aurait pu dénicher.</p>
-      <p>Puis ils redescendirent dans le puits. Là, face à l'esprit de l'eau, ils négocièrent. Et ils sauvèrent l'ombre du gamin.</p>
+      <p>Ce soir-là, ils mangèrent et dormirent dans une auberge que seul Da Mao aurait pu dénicher. Le gîte et le couvert leur furent offerts gratuitement !</p>
+      <p>Après leur pause, les forgeliers jugèrent bon d'aller voir ce qui se passait dans le puits. Ils y descendirent. L'eau ruisselait sur les murs. Les voix des anciens vœux résonnaient, déformées. Dans une pièce, un bassin parfaitement immobile reflétait non pas les aventuriers… mais ce qu'ils pourraient devenir.</p>
+      <p>Plus loin s'ouvrait une salle où des racines pétrifiées formaient un réseau complexe. Des fleurs de pierre semblaient figées dans un instant éternel. Les racines réagissaient aux émotions : elles vibraient quand elles sentaient la peur, et s'ouvraient devant un souhait sincère. Pour les forgeliers, c'en était trop. Ils parvenaient parfois à libérer un passage vers une autre salle, mais se retrouvaient souvent bloqués. Ils finirent par ressortir, et revinrent avec leurs compagnons.</p>
+      <p>Marteau réussit à sortir par un puits inversé. Il déconseilla à quiconque d'en faire autant. <span class="q">« Comment dire. L'eau est froide. »</span></p>
+      <p>Dans l'une des salles, les compagnons trouvèrent des centaines de pièces, de jouets, de bijoux et d'objets sentimentaux, déposés dans des alcôves. Aux yeux de Zarn, certains brillaient d'une faible aura bleutée.</p>
+      <p>Là, face à l'esprit de l'eau, ils négocièrent. Et ils sauvèrent l'ombre du gamin. En récompense, le village leur offrit une amulette du Courage Simple : une fois par jour, elle accorde +1 à un jet de sauvegarde contre la peur.</p>
       <p>Le lendemain, Da Mao reprit la tête. Il les guida à travers les champs, loin des routes, comme lui seul savait le faire. Au bout du chemin apparut un bourg de pierre : Doux-Repos.</p>
     </div>
   </article>
@@ -170,10 +165,13 @@
     <div class="scene-eyebrow">Scène 03</div>
     <div class="scene-title">Doux-Repos</div>
     <div class="lore-block">
-      <p>Doux-Repos était une jolie cité. Ses rues étaient dallées de pierre, car elle avait été bâtie sur les fondations d'une cité bien plus ancienne. Mais un plan d'existence n'était pas loin. Et sous les dalles, quelque chose pourrissait.</p>
-      <p>À la forge, un homme complètement fou se mit à lancer des lames d'ombre sur la foule. Frack l'endormit d'un geste. Les gardes l'emmenèrent à la prison, dans la Maison de Pierre.</p>
-      <p>Le capitaine de la garde s'appelait Roule. Il avait peut-être des informations sur le groupe que les compagnons poursuivaient. Mais d'abord, il fallait lui rendre un service.</p>
-      <p>Car une eau étrange coulait sous la ville. Un mélange de Khyber, d'Eberron et de Sibérys, qui sortait d'un tuyau dans les égouts. Les compagnons suivirent les tuyaux. Ils arrivèrent dans une salle où des rats géants les attendaient.</p>
+      <p>Doux-Repos était bâti sur une colline creuse, au bord d'un affluent de la Dague. Le bourg était connu pour son ordre et sa propreté inhabituelle : les eaux usées s'écoulaient par un réseau de canalisations souterraines en pierre noire, entretenu par un petit corps de techniciens de la maison Cannith. L'air y était frais, les rues pavées, et les habitants fiers de leur réputation de <em>bourg civilisé</em>. Mais une zone manifeste n'était pas loin. Et sous les dalles, quelque chose pourrissait.</p>
+      <p>Les compagnons se séparèrent. Zarn partit pour le petit atelier que dirigeait Tessa d'Cannith, une ingénieure pragmatique. D'autres reprirent contact avec la pègre. Brix sut décoder le vrai sens des mots échangés, et leur contact chez les Boromar leur conseilla de se faire un ami du capitaine Roul.</p>
+      <p>À la forge, un homme complètement fou, un marqué lui aussi, se mit à lancer des lames d'ombre sur la foule. Frack l'endormit d'un geste. Les gardes l'emmenèrent à la prison, dans la Maison de Pierre.</p>
+      <p>Le capitaine de la garde, Roul, avait peut-être des informations sur le groupe que les compagnons poursuivaient. Mais d'abord, il fallait lui rendre un service. <span class="q">« On a un problème… un gros. Les rats deviennent agressifs. Trop organisés. On a perdu deux hommes là-dessous. Je peux plus me permettre d'envoyer mes recrues. Vous, par contre… vous avez l'air capables. »</span></p>
+      <p>Certains devinèrent qu'il ne disait pas toute la vérité. <span class="q">« Ce ne sont pas… des monstres. Juste des rats. De gros rats. … D'accord, peut-être un peu trop gros. »</span></p>
+      <p>Dans les égouts, les murs portaient des griffures verticales, qui formaient des symboles incompréhensibles.</p>
+      <p>Une eau étrange coulait sous la ville. Zarn sortit son matériel d'alchimie. Dix minutes plus tard, pendant qu'Aristote et Da Mao tuaient de très gros rats, il avait trouvé : l'eau était polluée par un mélange de Khyber, d'Eberron et de Sibérys, qui sortait d'un tuyau dans les égouts. Les compagnons remontèrent la piste, vers les concentrations les plus fortes. Ils arrivèrent dans une salle où des rats géants les attendaient.</p>
     </div>
   </article>
 
@@ -207,10 +205,10 @@
     <div class="scene-title">Le Roi Prophète</div>
     <div class="lore-block">
       <p>Le Roi Prophète leva une patte. <span class="q">« Ah, vous, humains valeureux ! »</span> Il proposait de parlementer.</p>
-      <p>Aristote se redressa. <span class="q">« Eh bien, partons pourparler ! Il s'avère que c'est ma spécialité, les pourparlers, quand je suis en rage. »</span> Et il chargea.</p>
+      <p>Aristote se redressa. <span class="q">« Eh bien, parlons pourparlers ! Il s'avère que c'est ma spécialité, les pourparlers, quand je suis en rage. »</span> Et il chargea.</p>
       <p>Un carreau de Marteau frappa le roi en plein corps. Da Mao voulut décocher une flèche, et la corde de son arc se brisa. Encore.</p>
       <p>Les deux rats mutants se jetèrent sur le barbare. Le premier mordait avec un venin terrible. Le second, Griffe-Tordue, entra en frénésie. Aristote tomba à terre. Autour du roi flottait une aura empoisonnée.</p>
-      <p>Alors le Roi Prophète sortit de sa poche un bloc de pierre verte. De la malpierre. Il le croqua. Crunch, crunch. Aussitôt, de petits éclairs verts se mirent à crépiter tout autour de lui.</p>
+      <p>Alors le Roi Prophète sortit de sa poche un bloc de pierre verte. De la malepierre. Il la croqua. Crunch, crunch. Aussitôt, de petits éclairs verts se mirent à crépiter tout autour de lui.</p>
       <p>Il fallait le tuer vite. Sinon, tout le monde allait mourir.</p>
     </div>
   </article>
@@ -231,13 +229,13 @@
 
   <article class="scene">
     <div class="scene-eyebrow">Scène 08</div>
-    <div class="scene-title">Le journal et la malpierre</div>
+    <div class="scene-title">Le journal et la malepierre</div>
     <div class="lore-block">
       <p>Dans les décombres, les compagnons trouvèrent de l'or. Et un journal.</p>
-      <p>Il ressemblait à celui de Bonal Gelden. Même symbole très ancien de la maison Cannith sur la couverture. Zarn portait la marque de cette maison : sous ses doigts, le texte apparut. Mais beaucoup de pages avaient été arrachées.</p>
+      <p>Il ressemblait à celui de Bonal Gelden. Même symbole très ancien de la maison Cannith sur la couverture. Comme Zarn portait la marque de cette maison, le texte apparut sous ses doigts. Mais beaucoup de pages avaient été arrachées.</p>
       <p>La dernière parlait des zones manifestes. Thelanis, la Cour des Fées, où poussent des arbres au bois magique, où un cercle de champignons peut servir de portail. Et Xoriat, le royaume de la folie, où la réalité elle-même est déchirée. Là-bas, ceux qui restent trop longtemps finissent par muter, de corps et d'esprit.</p>
       <p>D'autres écrits laissaient penser que la maison Vadalis était à l'origine des hommes-rats.</p>
-      <p>Il y avait aussi leurs armes. Un fusil à répétition à malpierre. Un lance-feu. Une grenade. Une mine. La malpierre était un mélange instable, né dans une zone manifeste, lors d'une conjonction des astres. Elle rendait fous ceux qui s'en servaient. Leur population se régulait d'elle-même.</p>
+      <p>Il y avait aussi leurs armes. Un fusil à répétition à malepierre. Un lance-feu. Une grenade. Une mine. La malepierre était un mélange instable, né dans une zone manifeste, lors d'une conjonction des astres. Elle rend fous ceux qui s'en servent. La population des hommes-rats se régulait d'elle-même.</p>
     </div>
   </article>
 
@@ -247,10 +245,10 @@
     <div class="lore-block">
       <p>Il fallait des preuves. Les compagnons tranchèrent la tête du Roi Prophète. Ils prirent aussi les deux rats mutants. Et pour ne pas trop s'encombrer, ils coupèrent les queues de tous les hommes-rats. Avec, ils tressèrent une couronne.</p>
       <p>C'est ainsi qu'ils sortirent des égouts, une couronne de queues à la main.</p>
-      <p>Da Mao prit la parole devant le capitaine Roule. <span class="q">« Vous n'aviez pas tort, il y avait du danger là-dessous. Mais nous avons vaincu. Regardez ça. Vous croyez que c'est un rat, ça ? »</span></p>
+      <p>Da Mao prit la parole devant le capitaine Roul. <span class="q">« Vous n'aviez pas tort, il y avait du danger là-dessous. Mais nous avons vaincu. Regardez ça. Vous croyez que c'est un rat, ça ? »</span></p>
       <p>Le capitaine regarda la tête du Roi Prophète. <span class="q">« C'est donc vrai ? Des hommes-rats ? Sous nos pieds ? Je dois prévenir le conseil. »</span></p>
       <p>On lui laissa la tête du chef, les queues de tout le monde, et les deux mascottes. Puis on lui fit comprendre qu'une récompense serait appréciée.</p>
-      <p><span class="q">« Vous nous trouverez à l'auberge du Repos <mark class="a-verifier" title="À vérifier par le MJ">Véritable ?</mark>. »</span></p>
+      <p><span class="q">« Vous nous trouverez à l'auberge du Repos Véritable. »</span></p>
     </div>
   </article>
 
@@ -263,7 +261,7 @@
       <p><span class="q">« Holà, noble aventurier ! Vous avez la reconnaissance de la cité de Doux-Repos, notre petit bourg de la Brelande septentrionale. D'un commun accord, nous vous offrons ce modeste présent. »</span></p>
       <p>C'était une cassette, pleine de petite monnaie. Trois cents pièces d'or en tout. La cassette valait sans doute plus cher que son contenu.</p>
       <p>Da Mao remercia. Mais ce service, ils l'avaient surtout rendu parce qu'ils cherchaient un groupe. Il le décrivit. Le chef, très grand, au gantelet violacé. Un prêtre. Un grand maître assassin.</p>
-      <p>La femme aux fils s'appelait Tessa. C'était l'ingénieur de la cité. Elle sortit une araignée mécanique, qui se mit à dessiner un portrait. L'araignée avait même une patte pour gommer.</p>
+      <p>La femme aux fils s'appelait Tessa. C'était l'ingénieure de la cité. Elle sortit une araignée mécanique, qui se mit à dessiner un portrait. L'araignée avait même une patte pour gommer.</p>
     </div>
   </article>
 
@@ -297,7 +295,7 @@
     <div class="scene-title">Le Hobbit qui avait peur</div>
     <div class="lore-block">
       <p>Le petit déjeuner était simple et bon. Du pain rôti au feu de la cheminée, du beurre, de la confiture, du cidre. Frack, lui, avait passé une partie de la nuit à disséquer des morceaux de rats mutants, son livre d'anatomie ouvert à côté.</p>
-      <p>À la fin du repas, le capitaine Roule entra. Un Hobbit terrifié était venu au poste de garde. Il avait fui une bande d'une dizaine de mercenaires armés jusqu'aux dents. Parmi eux, un demi-elfe, un bandeau sur l'œil droit, la main gauche couverte d'un étrange gantelet violacé, parcouru de veines. Il y avait aussi un prêtre et un sorcier.</p>
+      <p>À la fin du repas, le capitaine Roul entra. Un Hobbit terrifié était venu au poste de garde. Il avait fui une bande d'une dizaine de mercenaires armés jusqu'aux dents. Parmi eux, un demi-elfe, un bandeau sur l'œil droit, la main gauche couverte d'un étrange gantelet violacé, parcouru de veines. Il y avait aussi un prêtre et un sorcier.</p>
       <p>C'était hier soir. Dans la ville même.</p>
       <p>Quelqu'un saisit la pierre de communication pour prévenir la guilde. Rien. Sharn était trop loin.</p>
       <p><span class="q">« D'après les descriptions, ce sont des vétérans, prévint le capitaine. N'essayez pas de les affronter. »</span></p>
@@ -314,7 +312,7 @@
       <p>Pour le rassurer, on lui montra la marque noire. Oliver avait été touché par une flèche. Lui aussi était marqué. On lui expliqua que la marque grandissait, lentement. Qu'une ombre viendrait hanter certaines de ses nuits.</p>
       <p><span class="q">« Et si je coupe mon bras ? »</span></p>
       <p>Personne n'avait essayé cette solution.</p>
-      <p>Oliver voulait partir pour Courloyal, tout près, et prendre le Fulgurant jusqu'à Sharn. On l'envoya à la guilde des marqués, dans l'auberge délabrée nommée Aux Berges. On lui confia la pierre de communication, qui fonctionnerait une fois près de la ville. Il devait les prévenir : le groupe était passé par Doux-Repos, et il marquait des gens bien au-delà de Sharn.</p>
+      <p>Oliver voulait partir pour Cour loyale, tout près, et prendre le Fulgurail jusqu'à Sharn. On l'envoya à la guilde des marqués, dans l'auberge délabrée nommée Aux Berges. On lui confia la pierre de communication, qui fonctionnerait une fois près de la ville. Il devait les prévenir : le groupe était passé par Doux-Repos, et il marquait des gens bien au-delà de Sharn.</p>
       <p>Da Mao lui expliqua que les armes ordinaires ne font rien à l'ombre. Il lui donna une dague. <span class="q">« Prends ça. Au moins, tu auras de quoi te défendre. »</span></p>
     </div>
   </article>
@@ -336,10 +334,10 @@
     <div class="scene-title">Chacun son atelier</div>
     <div class="lore-block">
       <p>Le groupe se sépara.</p>
-      <p>Marteau passa à la forge. Il lui manquait deux carreaux pour son bras. Pour une commande urgente, le forgeron se mit au travail aussitôt, et promit même un troisième carreau en bonus. Ici, on ne détestait pas les forgelier. C'était rare. À Sharn, le représentant des forges, un nain, payait des gens pour les tabasser.</p>
-      <p>Zarn, lui, se rendit à l'atelier Cannith. Comme il portait la marque de la maison, on l'accueillit. L'ingénieur responsable n'était autre que Tessa, une femme pragmatique, qui avait fort à faire avec tous les automates vivant sous la cité.</p>
+      <p>Marteau passa à la forge. Il lui manquait deux carreaux pour son bras. Pour une commande urgente, le forgeron se mit au travail aussitôt, et promit même un troisième carreau en bonus. Ici, on ne détestait pas les forgeliers. C'était rare. À Sharn, il s'avérait que le représentant des forges, un nain, payait des gens pour les tabasser.</p>
+      <p>Zarn, lui, se rendit à l'atelier Cannith. Comme il portait la marque de la maison, on l'accueillit. L'ingénieure responsable était Tessa, une femme pragmatique, qui avait fort à faire avec tous les automates vivant sous la cité et avec la gestion des égouts.</p>
       <p>Zarn avait une idée. Sa catapulte de bras devait pouvoir lancer des boules de feu. Il sacrifia un parchemin de mains brûlantes et un éclat pur de dracolithe d'Eberron. Il y ajouta un peu de son précieux transpacier. Cinq artificiers l'aidèrent. En échange, l'atelier recevrait un plan de sa conception.</p>
-      <p>Puis il remplit des boules avec le liquide de malpierre récupéré dans le lance-feu des hommes-rats. Six projectiles. Plus question de chatouiller l'ennemi.</p>
+      <p>Puis il remplit des boules avec le liquide de malepierre récupéré dans le lance-feu des hommes-rats. Six projectiles. Plus question de se contenter de chatouiller l'ennemi.</p>
     </div>
   </article>
 
@@ -351,8 +349,7 @@
       <p>Marteau frappa à la porte. <span class="q">« Toc toc ! Bonjour, c'est Marteau ! »</span></p>
       <p>Derrière, une multitude de verrous. Et le bruit d'une arbalète qu'on arme. Le vieux voisin voulut d'abord savoir s'ils étaient de la garde. Absolument pas. <span class="q">« Eh bien c'est bien, ce sont des incapables. »</span> Il se plaignait de tout. Du conseil. De la garde. De la voisine d'en face, qui recevait des hommes le soir.</p>
       <p>Mais il avait tout vu. La main de pierre sortie du sol. Le Hobbit paniqué. Son cousin qui fuyait. Le garde qui ne bougeait pas. La grosse flèche noire. Puis un mercenaire avait dit : <span class="q">« Bon, ben voilà, ça fait dix. »</span> Un autre avait répondu qu'il espérait que, cette fois-ci, ce serait la bonne. L'un d'eux s'appelait Jacques. Jacques l'Éventreur.</p>
-      <p>Et le cracheur ? Sa chique venait de chez madame <mark class="a-verifier" title="À vérifier par le MJ">Barbiturique ?</mark>. La boutique peinte en bleu criard, qui jurait avec toute la rue.</p>
-      <p><span class="q">« Donnez-lui un coup de boule de ma part ! »</span></p>
+      <p>Et le cracheur ? Sa chique venait de chez madame Barbiturique. La boutique peinte en bleu criard, qui jurait avec toute la rue. <span class="q">« Donnez-lui un coup de boule de ma part ! »</span></p>
     </div>
   </article>
 
@@ -360,10 +357,10 @@
     <div class="scene-eyebrow">Scène 18</div>
     <div class="scene-title">La boutique bleue</div>
     <div class="lore-block">
-      <p>La boutique de madame <mark class="a-verifier" title="À vérifier par le MJ">Barbiturique ?</mark> était presque vide. Elle proposait de la chique de mauvaise qualité, de la poudre à priser, un produit pour les lavements, un autre pour déboucher les oreilles, et une gratte pour entre les orteils. Les compagnons prirent poliment congé.</p>
+      <p>La boutique de madame Barbiturique était presque vide. Elle proposait de la chique de mauvaise qualité, de la poudre à priser, un produit pour les lavements, un autre pour déboucher les oreilles, et une gratte pour nettoyer entre les orteils. Les compagnons prirent poliment congé.</p>
       <p>Au moment de sortir, un gros gaillard entra. Un mercenaire patibulaire. Il sentait la chique.</p>
       <p>Aristote l'aborda comme un collègue. Le patron leur avait demandé de chercher ceux qui portaient une marque draconique, non ?</p>
-      <p>Le mercenaire fronça les sourcils. <span class="q">« Vous ne devriez pas être là. Chaque groupe a sa région. »</span> Il était avec Jacques. Leur chef, c'était <mark class="a-verifier" title="À vérifier par le MJ">Murkias ?</mark>. Et eux, c'était qui, leur chef ?</p>
+      <p>Le mercenaire fronça les sourcils. <span class="q">« Vous ne devriez pas être là. Chaque groupe a sa région. »</span> Il était avec Jacques. Leur chef, c'était Murkhas. Et pour eux, c'était qui, leur chef ?</p>
       <p><span class="q">« Nous, c'est Tourteau »</span>, répondit Aristote sans ciller.</p>
       <p>Le mensonge était gros. Mais il en avait appris assez. Des équipes comme celle-ci marquaient des gens un peu partout. Dans d'autres régions. Dans d'autres villes.</p>
       <p>Le mercenaire porta la main à son arme.</p>
@@ -378,7 +375,7 @@
       <p>Da Mao l'atteignit le premier. Une frappe piégeuse : des ronces l'enserrèrent aussitôt. Une rapière tinta contre son armure de plates. Puis la marque de Da Mao lança un éclair glacé, nécrotique. Le mercenaire resta figé, étourdi.</p>
       <p>Personne ne voulait le tuer. Il fallait l'interroger. Frack l'endormit.</p>
       <p>Dans la rue, des passants approchaient. Frack prit son air le plus sérieux. <span class="q">« Ne vous inquiétez pas, je suis médecin. Un petit malaise. Il faut qu'il respire. »</span> Tout le monde le crut.</p>
-      <p>On le transporta dans la maison vide d'Oliver. Il fallut une heure pour lui retirer son armure. On le ligota, on le bâillonna avec un bout de tissu jaune.</p>
+      <p>On le transporta dans la maison vide d'Oliver. Il fallut une heure pour lui retirer son armure. On le ligota, on le bâillonna avec un bout de tissu jaune, toujours aussi pratique.</p>
       <p>Sur lui, une arbalète magique, une armure de plates, un sac plein d'ustensiles de cuisine, un briquet frappé du symbole de la maison Cannith. Un anneau de force, qu'Aristote passa à son doigt. Et, sur sa peau, un tatouage. Un cœur. Et en dessous : <span class="q">« Pour maman »</span>.</p>
       <p>On l'enferma dans une malle percée de trous, enchaîné avec des chaînes d'iridium.</p>
     </div>
@@ -388,11 +385,11 @@
     <div class="scene-eyebrow">Scène 20</div>
     <div class="scene-title">Il faut partir maintenant</div>
     <div class="lore-block">
-      <p>Da Mao, le plus rapide, courut jusqu'à l'atelier Cannith. <span class="q">« Il faut qu'on parte. Maintenant. »</span></p>
+      <p>Da Mao, le plus rapide, courut jusqu'à l'atelier Cannith prévenir l'artificier. <span class="q">« Il faut qu'on parte. Maintenant. »</span></p>
       <p>Zarn termina en deux minutes ce qui devait en prendre quinze. Il laissa cinq pièces d'or pour le rangement de l'atelier.</p>
       <p>On acheta des potions de sommeil. Dix, pour cent pièces d'or. Une heure de sommeil chacune. Au comptoir de la maison Orien, on loua une grande diligence, pour six voyageurs et une malle. Cinquante-quatre pièces d'or, après réduction.</p>
       <p>L'un d'eux prit les rênes. Les autres s'assirent sur la malle. Même le meilleur des magiciens ne s'échappe pas d'un coffre quand on est assis dessus.</p>
-      <p>En trois heures, ils furent à Courloyal.</p>
+      <p>En trois heures, ils furent à Cour loyale.</p>
     </div>
   </article>
 
@@ -400,23 +397,24 @@
     <div class="scene-eyebrow">Scène 21</div>
     <div class="scene-title">La veillée des lanternes</div>
     <div class="lore-block">
-      <p>Ce soir-là, Courloyal était en fête.</p>
-      <p>Des dizaines de lanternes cristallines illuminaient la ville. Des sphères lumineuses à éclats draconiques, bricolées par les artisans du coin. Leur lumière pulsait doucement, comme un cœur artificiel. Les habitants se rassemblaient pour la veillée des lanternes, un rituel censé apaiser les esprits de la forêt manifeste voisine.</p>
+      <p>Ce soir-là, Cour loyale était en fête.</p>
+      <p>Des dizaines de lanternes cristallines illuminaient la ville. Des sphères lumineuses à éclats draconiques, bricolées par les artisans du coin. Leur lumière pulsait doucement, comme un cœur artificiel. Les habitants se rassemblaient pour la veillée des lanternes, un rituel censé apaiser les esprits de la zone manifeste de la forêt voisine.</p>
       <p>Avant d'entrer dans la foule, on fit boire au prisonnier sa première potion de sommeil.</p>
-      <p>Puis il y eut la gare. Et le Fulgurant. Un train qui avance en lévitant au-dessus de grands dômes, qui crachent la foudre à chaque passage. La magie de la maison Orien. Il y avait une troisième classe, une seconde, une première, un wagon-restaurant. Et tout au bout, le wagon de marchandises.</p>
-      <p>Les compagnons choisirent la troisième classe. Juste à côté du cargo.</p>
+      <p>Puis il y eut la gare. Et le Fulgurail. Un train qui avance en lévitant au-dessus de grands dômes, qui crachent la foudre à chaque passage. La magie de la maison Orien. Il y avait une première classe, un wagon-restaurant, une seconde puis une troisième classe, et tout au bout, le wagon de marchandises.</p>
+      <p>Les compagnons choisirent la troisième classe, et le wagon de marchandises pour les forgeliers.</p>
     </div>
   </article>
 
   <article class="scene">
     <div class="scene-eyebrow">Scène 22</div>
-    <div class="scene-title">Le prix du Fulgurant</div>
+    <div class="scene-title">Le prix du Fulgurail</div>
     <div class="lore-block">
-      <p>Le Fulgurant était très rapide. Il était aussi très cher. Deux cents pièces d'or par cent kilos de marchandise.</p>
-      <p>Quelqu'un proposa de se mettre tous dans des malles, et de s'expédier comme des colis. On compta, on recompta. Les forgeliers pesaient lourd. La malle aussi, avec le mercenaire et ses chaînes. On obtint une place gratuite. Il fallut tout de même débourser une somme considérable.</p>
+      <p>Le Fulgurail était très rapide. Il était aussi très cher : cent pièces d'or par cent kilos de marchandise.</p>
+      <p>Quelqu'un proposa de se mettre tous dans des malles, et de s'expédier comme des colis. On compta, on recompta. Les forgeliers pesaient lourd. La malle aussi, avec le mercenaire et ses chaînes. Une place gratuite était possible, mais pas avec deux forgeliers et une malle. Il fallut tout de même débourser une somme considérable.</p>
       <p>Il y avait trois trains directs par jour. Le prochain partait dans trois quarts d'heure.</p>
-      <p>Dans le wagon de marchandises, la malle fut fixée au sol par des aimants. Elle ne bougerait plus. Deux conduits de ventilation laissaient passer l'air. Pendant le trajet, une caisse mal arrimée vint s'écraser tout près d'eux.</p>
-      <p>Puis le train les ramena à Sharn.</p>
+      <p>Dans le wagon de marchandises, la malle fut fixée au sol par des aimants. Elle ne bougerait plus. Deux conduits de ventilation laissaient passer l'air. Pendant le trajet, une caisse mal arrimée vint s'écraser tout près des forgeliers.</p>
+      <p>En troisième classe, les autres entendirent des cris de panique. Des bandits attaquaient les passagers. Après un repli stratégique dans le wagon de queue, Aristote bloqua la porte, et Da Mao l'aération du plafond. Les bandits tentèrent de forcer la fenêtre de toit à coups de pied-de-biche. Une décharge électrique les fit s'envoler au loin.</p>
+      <p>Puis le train les ramena à Sharn, à Bas Tavick.</p>
     </div>
   </article>
 
@@ -424,7 +422,7 @@
     <div class="scene-eyebrow">Scène 23</div>
     <div class="scene-title">Ce qui se vend à Sharn</div>
     <div class="lore-block">
-      <p>À Sharn, il fallait faire de la place. Et de l'argent.</p>
+      <p>À Sharn, il fallait faire de la place dans les sacs et les bourses sans fond. Et de l'argent.</p>
       <p>Chez un prêteur sur gages, on leur expliqua les règles. Soit il prêtait un dixième de la valeur, et l'on pouvait racheter l'objet dans l'année. Soit il prêtait la valeur entière, mais pour récupérer l'objet dans le mois, il faudrait payer le double. Une masse lourde de maître partit ainsi pour soixante-quinze pièces d'or.</p>
       <p>Chez un marchand d'instruments, on présenta une très belle flûte en iridium. Le marchand comprit vite que ses clients ne connaissaient rien à la musique. Il en proposa quatre cents pièces d'or.</p>
       <p>Plus tard, ce fut au tour de l'armure de plates du mercenaire. Un harnois complet, de quarante-deux kilos. Le marchand sentait le rhum.</p>
@@ -437,12 +435,14 @@
     <div class="scene-eyebrow">Scène 24</div>
     <div class="scene-title">Ce que savait le mercenaire</div>
     <div class="lore-block">
-      <p>Le prisonnier, lui, finit par parler.</p>
+      <p>Avec Civax, Frack s'entraîna à la torture, psychologique autant que médicale. Le prisonnier finit par parler.</p>
       <p>On lui demanda où se regroupaient les siens. Comment circulaient les informations. Comment ils savaient qu'il existait plusieurs groupes.</p>
-      <p>Il ne savait pas tout. Mais parfois, de garde près du nécromancien, ou du prêtre, il avait entendu des choses. Et il avait compris une chose : ce prêtre appartenait au Sang de Vol.</p>
+      <p>Il ne savait pas tout. Il confirma que le chef de leur groupe se nommait Murkhas, et qu'il semblait avoir un rang important. Leur mission : répandre la marque sur le plus de personnes possible, pour que l'expérience porte sur l'échantillon le plus large et le plus varié. Le but serait de créer une marque aussi proche que possible d'un véritable dracogramme. La mission s'étendait sur plusieurs royaumes, et le groupe avait reçu des ordres pour différentes villes. Le marquage de Sharn était terminé.</p>
+      <p>Parfois, de garde près du nécromancien, ou du prêtre, il avait entendu des choses. Et il avait compris une chose : ce prêtre appartenait au Sang de Vol.</p>
       <p>Cela fit tilt. Les moines. Exactement.</p>
       <p>Son contrat ? Jusqu'à sa mort. Il était payé chaque semaine, et c'était renouvelé chaque semaine. Très bien payé. Les compagnons, eux, avaient reçu une poignée de pièces pour sauver une ville entière.</p>
-      <p>L'un d'eux, à côté, faisait la conversation. <span class="q">« Vous savez, une chope vide, c'est un problème. Mais deux chopes vides, c'est une urgence. »</span></p>
+      <p>Aristote, à côté, faisait la conversation. <span class="q">« Vous savez, une chope vide, c'est un problème. Mais deux chopes vides, c'est une urgence. »</span></p>
+      <p>Brix remarqua alors une rose dans sa poche. Le signe du clan Boromar, accompagné d'un message des plus courts : <span class="q">« Coq d'Or. Salle des Faucons. Une heure après le coucher du soleil. Venez armés mais discrets. Ariel »</span></p>
     </div>
   </article>
 
@@ -450,11 +450,11 @@
     <div class="scene-eyebrow">Scène 25</div>
     <div class="scene-title">Le trèfle des Boromar</div>
     <div class="lore-block">
-      <p>Il était une heure du matin. Ariel Boromar les avait fait appeler.</p>
-      <p>Dans la demeure, les jeux clandestins battaient leur plein. Des contrebandiers négociaient à voix basse. Des musiciens jouaient des airs entraînants. Un serviteur les conduisit très vite à l'écart. Devant une porte, deux gardes halfelins, des barbares des steppes.</p>
+      <p>Une heure après le coucher du soleil, les compagnons poussèrent la porte du Coq d'Or. Ariel Boromar les avait fait appeler.</p>
+      <p>Dans l'établissement, les jeux clandestins battaient leur plein. Des contrebandiers négociaient à voix basse. Des musiciens jouaient des airs entraînants. Un serviteur les conduisit très vite à l'écart, vers la salle des Faucons. Devant la porte, deux gardes halfelins, des barbares des steppes.</p>
       <p>À l'intérieur, plus de serviteurs. Les portes étaient fermées, les fenêtres occultées. Ariel les attendait, seule. Pour la première fois depuis qu'ils la connaissaient, elle était contrariée. Plus de sourire, plus d'humour. Des feuilles avaient été chiffonnées de colère. Une bouteille de vin était ouverte, presque intacte.</p>
       <p>Elle ferma la porte. <span class="q">« Nous avons un problème. »</span></p>
-      <p>Il y a quatre nuits, l'un des intermédiaires du clan avait disparu. Elle laissa passer quelques secondes de silence. Puis elle poussa vers eux une plaque de métal gravée d'un trèfle. Le signe de reconnaissance du clan Boromar.</p>
+      <p>Il y a quatre nuits, l'un des intermédiaires du clan avait disparu. Elle laissa passer quelques secondes de silence. <span class="q">« Pas un simple coursier. Pas un voyou de bas étage. Un homme qui travaillait pour mon grand-père depuis près de dix ans. »</span> Puis elle poussa vers eux une plaque de métal gravée d'un trèfle. Le signe de reconnaissance du clan Boromar.</p>
       <p>L'homme gérait certains livres de comptes sensibles. Et ces documents avaient été volés.</p>
     </div>
   </article>
@@ -463,15 +463,14 @@
     <div class="scene-eyebrow">Scène 26</div>
     <div class="scene-title">Seulement les noms</div>
     <div class="lore-block">
-      <p>Le voleur s'appelait Garec <mark class="a-verifier" title="À vérifier par le MJ">l'Ébréché ?</mark>. Un ancien homme de main de la maison Tarkanan. Un assassin.</p>
+      <p>Le voleur s'appelait Garek l'Ébréché. Ancien homme de main de Tarkanan. Ancien combattant. Ancien mercenaire. Aujourd'hui, personne ne savait vraiment ce qu'il était devenu.</p>
       <p>Les documents disparus étaient des registres. Transport d'alcool, contrebande, commissions occultes, paiements de fonctionnaires, marchandises jamais déclarées. Assez pour faire arrêter une cinquantaine d'associés. Des espions, aussi. Certaines personnes ignoraient même que le clan avait pris leur identité.</p>
       <p><span class="q">« Si ces informations sortent, beaucoup mourront. »</span></p>
       <p>Elle tendit un coffret. Dedans, des copies partielles. De quoi faire tomber des carrières. De quoi déclencher une guerre au conseil municipal.</p>
       <p><span class="q">« Le problème, c'est qu'il a ignoré les coffres remplis d'or. Il a ignoré les bijoux. Les pierres précieuses. Il n'a pris que les noms. »</span></p>
-      <p>Trois quartiers étaient possibles. Le quartier Déchu, que Da Mao et Aristote connaissaient bien. Les Rouages, où les forgelier étaient bien vus. Et Callestan, là où ils l'avaient sauvée.</p>
-      <p>Garec ne se déplaçait jamais sans un jeune féral, attaché comme un chien. Et le garçon portait une marque aberrante.</p>
-      <p><span class="q">« Votre mission est simple : retrouver les documents. »</span></p>
-      <p>Un léger sourire revint enfin sur son visage. <span class="q">« Ma grand-mère apprécierait. »</span></p>
+      <p>Trois quartiers étaient possibles. Le quartier Déchu, que Da Mao et Aristote connaissaient bien. Les Rouages, où les forgeliers étaient bien vus. Et Callestan, là où ils l'avaient sauvée.</p>
+      <p>Garek ne se déplaçait jamais sans un jeune féral, attaché comme un chien. Et le garçon portait une marque aberrante.</p>
+      <p><span class="q">« Votre mission est simple : retrouver les documents. Et si vous pouvez éviter un bain de sang… »</span> Un léger sourire revint enfin sur son visage. <span class="q">« Ma grand-mère apprécierait. »</span></p>
       <p>L'intermédiaire, lui, était désormais l'aimable invité du clan. Au cachot, en plein interrogatoire.</p>
     </div>
   </article>
@@ -482,9 +481,9 @@
     <div class="lore-block">
       <p>Ariel était tendue, inquiète. Quelqu'un proposa de lui montrer leur magnifique tissu jaune. Ce n'était sans doute pas la priorité.</p>
       <p>Ils décidèrent d'aller dormir.</p>
-      <p>Pour rentrer, l'un d'eux prit les commandes d'un véhicule mû par un élémentaire <mark class="a-verifier" title="À vérifier par le MJ">?</mark>. On largua les amarres. Il fallait convaincre l'élémentaire qu'on était plus fort que lui. Le pilote se concentra. Il anticipa le passage au-dessus d'une zone de lave, reprit les courants, et les ramena près de la gare Terminus.</p>
+      <p>Pour rentrer, Da Mao prit les commandes d'une aérodiligence, mue par un élémentaire. On largua les amarres. Il fallait convaincre l'élémentaire qu'on était plus fort que lui. Le pilote se concentra. Il anticipa le passage au-dessus d'une zone de lave, reprit les courants, et les ramena près de la gare Terminus.</p>
       <p>Là, un jeune employé de la maison Orien se moqua du frère de l'un des féraux. Il n'aurait pas dû. Une simple intimidation suffit. Le garçon faillit faire une crise cardiaque, et l'odeur ne laissait aucun doute sur la suite.</p>
-      <p>Ils montèrent s'installer chez les Grennik. Le prisonnier fut mis sous bonne garde.</p>
+      <p>Ils montèrent s'installer chez Zarn Grennik.</p>
       <p>Cette nuit-là encore, l'ombre ne vint pas.</p>
     </div>
   </article>
@@ -494,9 +493,9 @@
     <div class="scene-title">Retour aux Berges</div>
     <div class="lore-block">
       <p>Au matin, il y eut du porridge. Ils y avaient pris goût.</p>
-      <p>On passa chercher Frack, puis on marcha jusqu'à l'auberge Aux Berges, le repaire de la guilde des marqués. Une petite promenade digestive.</p>
+      <p>On passa chercher Frack, qui avait découvert que le silence et la courtoisie avaient leur effet pendant une torture. Puis on marcha jusqu'à l'auberge Aux Berges, le repaire de la guilde des marqués. Une petite promenade digestive.</p>
       <p>L'interrogatoire du mercenaire avait laissé des traces. Frack y avait beaucoup appris sur la physiologie humaine. Curieusement, cet homme payé si cher n'avait pas un sou sur lui.</p>
-      <p>À la guilde, on raconta tout. La flûte vendue. L'appel d'Ariel Boromar. Et la mission : retrouver Garec, et récupérer les documents, avec le moins de dégâts possible, en toute discrétion.</p>
+      <p>À la guilde, on raconta tout. La flûte vendue. L'appel d'Ariel Boromar. Et la mission : retrouver Garek, et récupérer les documents, avec le moins de dégâts possible, en toute discrétion.</p>
       <p>Quelqu'un se souvint d'avoir vu un grand gaillard, bien musclé, armé d'une double lame. Il traînait un jeune féral.</p>
       <p>Et les deux frères se rappelaient un bar du quartier Déchu. Un endroit où l'on pariait sur des combats de féraux.</p>
     </div>
@@ -508,34 +507,37 @@
     <div class="lore-block">
       <p>Dans le quartier Déchu, ils posèrent des questions. Ils fouillèrent. Ils trouvèrent.</p>
       <p>Sur une passerelle effondrée se tenait un homme, une chaîne à la main. Au bout de la chaîne, un jeune féral de dix ou onze ans.</p>
-      <p>C'était bien Garec. Un ancien combattant de l'arène. Un ancien favori du public. L'un des hommes qui combattaient le jour où Da Mao était revenu chercher son frère.</p>
-      <p>Ils le suivirent de loin. Garec entra dans une ancienne fabrique.</p>
-      <p>Un morceau de tissu vert dépassait, avec une tache marron.</p>
-      <p>La porte s'ouvrit. Et derrière, il n'y avait pas d'atelier. Il y avait une arène.</p>
+      <p>Da Mao le reconnut. Cet homme, Garek l'Ébréché, était un ancien combattant de l'arène, un ancien favori du public. L'un des hommes qui combattaient le jour où Da Mao était revenu chercher son frère. Le jour du massacre. Le jour où Aristote aurait dû mourir. Garek avait vieilli. Mais Da Mao n'avait jamais pu l'oublier. Il revoyait l'arène, les cris, les paris, les chaînes. Et surtout : ce jour-là, Garek riait.</p>
+      <p>Ils le suivirent de loin. Garek se dirigea vers une ancienne fabrique. Juste avant d'y entrer, il frappa le garçon, qui s'effondra. Son seul vêtement, un morceau de tissu vert, portait une tache marron.</p>
+      <p>La porte s'ouvrit. Garek ressortit, et se figea en voyant Aristote. Son sourire disparut aussitôt. <span class="q">« Non… Ce n'est pas possible. Tu es mort. »</span> Puis : <span class="q">« On t'a jeté dans la fosse avec les autres. »</span></p>
+      <p>Derrière lui, deux combattants de Tarkanan activèrent leurs marques aberrantes.</p>
     </div>
   </article>
 
   <article class="scene">
     <div class="scene-eyebrow">Scène 30</div>
-    <div class="scene-title">L'arène cachée</div>
+    <div class="scene-title">L'affrontement</div>
     <div class="lore-block">
       <p>Aristote était déjà en rage. Il épaula son arbalète lourde et tira.</p>
-      <p>Garec portait un plastron renforcé. Puis sa peau se transforma sous leurs yeux. Son épiderme se couvrit de plaques cristallines.</p>
-      <p>On tira. On frappa. Des fléchettes qui traînaient là furent saisies et lancées.</p>
-      <p><span class="q">« Je suis pas encore au point, les gars, mais j'y travaille. »</span></p>
-      <p>Le combat fut rude. Quand il s'acheva, les documents étaient à eux.</p>
+      <p>Garek portait un plastron renforcé. À ses côtés, la peau de l'un de ses acolytes se transforma sous leurs yeux, et se couvrit de plaques cristallines. L'autre, une combattante, fit jaillir le sang de son corps pour en former des armes.</p>
+      <p>Da Mao se retrouva pris dans un filet magique, un filet de compétition. Le colosse aux plaques d'armure lui asséna un coup violent, pendant qu'Aristote et Brix s'en prenaient à Garek. La combattante attaqua avec ses excroissances rouges et passa devant Marteau, qui en profita pour la frapper. Elle resta étourdie. Zarn se rapprocha de Da Mao. Garek lança une sorte de sort, et Zarn en subit les effets. La combattante voulut se dégager ; Da Mao la frappa au passage et l'abattit.</p>
+      <p>Le colosse lança une onde de choc, qui jeta Zarn à terre. Aristote l'attaqua, mais le colosse répliqua. Brix frappa à son tour.</p>
+      <p>Alors le groupe remarqua une chose étrange : ils récupéraient plus vite que d'habitude, et cela en plein combat ! Zarn profita de cette nouvelle faculté pour sortir sa mitrailleuse de foudre Cannith. Une décharge, et le colosse ne bougea plus.</p>
+      <p>Garek l'Ébréché tira son épée bâtarde. Il ne frappa qu'une fois, et Aristote s'écroula. Puis son filet arrêta Marteau dans son élan. Frack attaqua Garek, sans effet, puis fit boire une potion de soin à Aristote. Zarn tira sur Garek, mais la décharge atteignit Marteau, qui s'effondra. Au tour suivant, Garek frappa Zarn, qui tomba à son tour.</p>
+      <p>Zarn lutta contre la mort. Et il gagna. Il commença par faire boire une potion de soin à Marteau, qui répara à son tour Frack.</p>
+      <p>Le combat fut rude. Quand il s'acheva, ils trouvèrent une clef. Le jeune féral, Perrin, tressaillit en entendant le nom d'Aristote. Il connaissait une certaine Hessa, qui disait connaître Aristote. Mieux encore : il savait où se trouvait la planque de Garek, sous les Rouages.</p>
     </div>
   </article>
 
   <article class="scene">
     <div class="scene-eyebrow">Scène 31</div>
-    <div class="scene-title">Les comptes de Garec</div>
+    <div class="scene-title">Les comptes de Garek</div>
     <div class="lore-block">
       <p>Il y avait des dossiers, des listes, une lettre chiffrée. Pour la déchiffrer, un membre de la maison Sivis aurait été bien utile. Zarn s'y attela quand même. Il en tira le nom d'un archiviste militaire, lié au bureau d'une conseillère. Et les noms de deux ou trois hommes, qui seraient encore vivants.</p>
-      <p>La planque de Garec était minuscule. Une paillasse, rien de plus. Le jeune féral devait dormir dans un coin, à même le sol.</p>
+      <p class="renvoi">Les registres contenaient aussi de quoi faire tomber trois conseillers de Sharn. Le détail de ces preuves est consigné à part, dans les notes de groupe de la session 3.</p>
+      <p>La planque de Garek était minuscule. Une paillasse, rien de plus. Le jeune féral devait dormir dans un coin, à même le sol.</p>
       <p>Pas de trésor caché. S'il avait été riche, il ne vivrait pas ici. C'était pourtant un champion de l'arène. Mais il avait beaucoup perdu au jeu, chez Chance, dans le quartier de la Porte de la Mort.</p>
       <p>Les compagnons étaient en piteux état. Certains étaient tombés. Frack sortit son nécessaire de couture. Il retira un à un les éclats de métal. Il fit un premier point, puis vingt-cinq. Il fallut des heures. On ne coud pas comme ça en plein combat.</p>
-      <p>Pendant ce temps, on fit copier les listes.</p>
     </div>
   </article>
 
@@ -544,9 +546,9 @@
     <div class="scene-title">La vieille du réservoir</div>
     <div class="lore-block">
       <p>Ils pouvaient retourner voir Ariel. Ils choisirent d'abord de mettre le petit féral à l'abri.</p>
-      <p>Ils arrivèrent dans un ancien réservoir abandonné. Là vivait une vieille férale, <mark class="a-verifier" title="À vérifier par le MJ">Grigue l'Écorchée ?</mark>. Elle reconnut Aristote tout de suite. Lui ne la reconnaissait pas.</p>
-      <p>Elle parla de Garec. Ce n'était pas un simple gladiateur. Dans l'arène, on entraînait des porteurs de marques. Les combats servaient à mieux utiliser les marques aberrantes. Certains mouraient. Certains devenaient monstrueux. Et depuis quelques mois, quelque chose avait changé.</p>
-      <p>Puis elle se tourna vers Da Mao. <span class="q">« Toi, tu revenais chaque semaine. Tu demandais si ton frère vivait encore. »</span></p>
+      <p>Ils arrivèrent dans un ancien réservoir abandonné. Là vivait une vieille férale, Hessa l'Écorchée. Elle portait une puissante marque aberrante. Ancienne de Tarkanan, ancienne soigneuse de l'arène, elle reconnut Aristote immédiatement. <span class="q">« Je t'ai recousu plus de fois que je ne peux les compter. »</span></p>
+      <p>Elle expliqua. Aristote n'était pas un simple gladiateur. Dans l'arène, on entraînait des porteurs de marques. Les combats servaient à mieux utiliser les marques aberrantes. Certains mouraient. Certains devenaient monstrueux.</p>
+      <p>Puis elle se tourna vers Da Mao. <span class="q">« Toi aussi, je me souviens de toi. Tu revenais chaque semaine. Tu demandais si ton frère vivait encore. »</span></p>
     </div>
   </article>
 
@@ -555,7 +557,10 @@
     <div class="scene-title">Les trois visages de Tarkanan</div>
     <div class="lore-block">
       <p>La maison Tarkanan, expliqua-t-elle, était bien plus complexe qu'on ne le croyait. Le conseil de Sharn n'y voyait que des assassins, des criminels, des terroristes.</p>
-      <p>En vérité, elle était divisée en trois factions. Les Prédateurs, de purs criminels : assassinats, extorsion, trafics. Les Survivants, des porteurs de marques qui ne cherchaient qu'à vivre, et qui représentaient l'avenir des aberrants. Et une dernière faction, <mark class="a-verifier" title="À vérifier par le MJ">les Révélateurs ?</mark>, qui gagnait peu à peu du terrain.</p>
+      <p>En vérité, elle était divisée en trois factions.</p>
+      <p><strong>Les Prédateurs</strong> : des criminels purs. Assassinats, extorsion, trafics.</p>
+      <p><strong>Les Survivants</strong> : des porteurs de marques qui veulent simplement vivre. Ils cachent leurs familles. Leurs enfants. Leurs proches.</p>
+      <p><strong>Les Éveillés</strong> : des fanatiques, persuadés que les marques aberrantes représentent l'avenir d'Eberron. Cette dernière faction prend peu à peu le pouvoir.</p>
       <p>Quand on lui posa d'autres questions, ses yeux se troublèrent. Elle refusa d'en parler.</p>
       <p>Aristote, lui, haussa les épaules. <span class="q">« Après tout, nous avons vécu de sacrés moments, et vaincu des ennemis en supériorité numérique. Mais généralement, le soir, on était en supériorité alcoolique. »</span></p>
       <p><span class="q">« Si vous voulez mon avis, répondit-elle, vous pourriez retrouver ici des éléments de votre passé. »</span></p>
@@ -594,7 +599,7 @@
     <div class="lore-block">
       <p>Alors, d'un coup, Aristote se souvint.</p>
       <p>Des dizaines de spectateurs. Un combat. Sa marque qui explose de puissance. Sa rage à son paroxysme. Son adversaire, littéralement déchiré. La foule qui applaudit.</p>
-      <p>Et dans cette foule, un visage. Un demi-elfe, avec un bandeau sur l'œil.</p>
+      <p>Et dans cette foule, un visage. Un demi-elfe, avec un bandeau sur l'œil. Murkhas. L'homme du pont d'où les flèches noires avaient été tirées.</p>
       <p>Des combats, des marques qui s'activent, des ennemis éventrés. Mais surtout, ce personnage.</p>
       <p>Les compagnons voulurent voir le reste. Les laboratoires, peut-être, où traînait encore du matériel. Les quartiers des contremaîtres. Les chambres des gladiateurs. Il fallait aussi se reposer.</p>
       <p>Ils avaient tous les documents. Et quelques copies, au cas où il faudrait fuir.</p>
