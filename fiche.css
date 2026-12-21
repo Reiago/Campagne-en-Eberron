@@ -3522,6 +3522,11 @@ body.mode-jeu .compagnon-ca-input {
 .journal-jet.echec-critique .journal-total { color: #D87060; }
 .journal-vide { padding: 1rem 0.25rem; font-style: italic; color: var(--text-dim); font-size: 14px; }
 .btn-modal-cancel:disabled { opacity: 0.4; cursor: default; }
+/* PC : la barre de défilement de la liste peut se superposer au contenu
+   (barres « overlay ») et cacher les totaux → on les décale vers la gauche. */
+@media (min-width: 481px) {
+  .journal-jet { padding-right: 1.1rem; }
+}
 @media (max-width: 480px) {
   .journal-total { white-space: normal; font-size: 13px; }
   .journal-heure { font-size: 10px; }
