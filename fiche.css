@@ -224,8 +224,16 @@ button.btn-icone { background: transparent; cursor: pointer; padding: 0; font: i
 /* Bouton « Retour à la fiche » : même aspect que Mode Jeu, mais c'est un lien */
 a.btn-retour { display: inline-block; text-decoration: none; }
 a.btn-retour:hover { color: var(--gold-light); background: rgba(201,168,108,0.14); }
+/* Téléphone : flèche seule dans le carré, couleurs des boutons ronds voisins */
 @media (max-width: 480px) {
-  a.btn-retour .txt-long { display: none; }
+  a.btn-retour.actif {
+    display: inline-flex;
+    color: var(--gold);
+    border-color: var(--border-strong);
+    background: transparent;
+    box-shadow: none;
+  }
+  a.btn-retour.actif:hover { border-color: var(--gold-dim); background: rgba(201,168,108,0.08); }
 }
 
 .param-aide {
