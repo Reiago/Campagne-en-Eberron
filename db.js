@@ -2,12 +2,13 @@ import { supabase } from './supabase_config.js';
 
 // ── Personnages ──────────────────────────────────────────────────────────────
 
+// Renvoie null si le MJ n'a pas encore associé de personnage à ce compte.
 export async function getPersonnage(userId) {
   const { data, error } = await supabase
     .from('personnages')
     .select('*')
     .eq('user_id', userId)
-    .single();
+    .maybeSingle();
   if (error) throw error;
   return data;
 }

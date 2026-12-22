@@ -1,4 +1,4 @@
-import { requireAuth } from './auth.js';
+import { requireAuth, isMJ } from './auth.js';
 import {
   getPersonnage, getPersonnageById, updatePersonnage,
   getCaracteristiques, updateCaracteristiques,
@@ -159,9 +159,10 @@ const ficheId = params.get('id');
 const gearLink = document.querySelector('.btn-gear');
 if (gearLink && ficheId) gearLink.href = 'parametres.html?id=' + encodeURIComponent(ficheId);
 
+const SANS_PERSONNAGE = 'Aucun personnage associé à ce compte.';
 try {
   perso = ficheId ? await getPersonnageById(ficheId) : await getPersonnage(user.id);
-  if (!perso) throw new Error('Aucun personnage trouvé pour ce compte.');
+  if (!perso) throw new Error(SANS_PERSONNAGE);
 
   let equipementTagLinks, capsRace, capsClasse;
   [carac, competences, armes, equipement, tags, equipementTagLinks, sorts, emplacementsSorts, capacites,
@@ -212,8 +213,12 @@ try {
   remplirNotes();
   initModeJeuClics();
 } catch (err) {
-  console.error('[fiche]', err);
-  afficherErreur(err.message || 'Impossible de charger la fiche.');
+  if (err.message === SANS_PERSONNAGE) {
+    afficherSansPersonnage(await isMJ(user));
+  } else {
+    console.error('[fiche]', err);
+    afficherErreur(err.message || 'Impossible de charger la fiche.');
+  }
 }
 
 // ── Navigation entre blocs ─────────────────────────────────────────────────────
@@ -4134,6 +4139,15 @@ function recalculerPerceptionPassive() {
 // ── Utilitaires ────────────────────────────────────────────────────────────────
 function fmt(n) {
   return n >= 0 ? '+' + n : String(n);
+}
+
+// Compte sans personnage : ce n'est pas une erreur, on explique la situation.
+function afficherSansPersonnage(estMJ) {
+  const main = document.getElementById('fiche-main');
+  if (!main) return;
+  main.innerHTML = estMJ
+    ? '<div class="bloc-a-venir">Ce compte est un compte de maître du jeu : aucun personnage ne lui est associé. Les fiches des joueurs s\'ouvrent depuis la page <a href="mj.html">Maître du jeu</a>.</div>'
+    : '<div class="bloc-a-venir">Pour le moment, le maître du jeu n\'a pas encore associé de personnage à votre compte. Votre fiche apparaîtra ici dès que ce sera fait.</div>';
 }
 
 function afficherErreur(msg) {

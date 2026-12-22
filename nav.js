@@ -11,12 +11,12 @@ document.addEventListener("DOMContentLoaded", function() {
   ];
 
   // Menu utilisateur (à droite) : l'e-mail s'affiche, le menu se déroule au survol.
-  // "Maître du jeu" est ajouté plus bas, une fois le rôle MJ vérifié.
+  // Le lien "Maître du jeu" (MJ) ou "Fiche" (joueur) est ajouté plus bas, une fois
+  // le rôle vérifié.
   const userMenuHTML =
     '<div class="nav-user" hidden>' +
     '<button type="button" class="nav-user-toggle" aria-haspopup="true" aria-expanded="false"></button>' +
     '<div class="nav-user-menu">' +
-    '<a href="' + root + 'fiche.html">Fiche</a>' +
     '<button type="button" class="nav-user-logout">Déconnexion</button>' +
     "</div>" +
     "</div>";
@@ -120,10 +120,9 @@ document.addEventListener("DOMContentLoaded", function() {
       container.querySelector(".nav-sep").hidden = false;
       container.querySelector(".nav-user-logout").addEventListener("click", auth.logout);
       return auth.isMJ(user).then(function(userIsMJ) {
-        if (!userIsMJ) return;
         const link = document.createElement("a");
-        link.href = root + "mj.html";
-        link.textContent = "Maître du jeu";
+        link.href = root + (userIsMJ ? "mj.html" : "fiche.html");
+        link.textContent = userIsMJ ? "Maître du jeu" : "Fiche";
         userList.insertBefore(link, userList.querySelector(".nav-user-logout"));
       });
     });
