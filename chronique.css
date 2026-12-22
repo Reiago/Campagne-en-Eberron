@@ -190,6 +190,15 @@
 }
 
 /* ── Illustrations ── */
+/* Même cadre que les portraits de la fiche (.id-portrait dans fiche.css) */
+.case img, .bandeau img {
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  transition: filter 0.2s, border-color 0.2s;
+}
+.case a:hover img, .case a:focus-visible img,
+.bandeau a:hover img, .bandeau a:focus-visible img { border-color: var(--gold-dim); }
 /* Une image et le texte qui l'habille : deux images ne se gênent jamais.
    chronique.js évite les lignes isolées autour de l'image. */
 .passage { display: flow-root; }
@@ -200,9 +209,18 @@
   width: 100%;
   height: auto;
   filter: drop-shadow(0 6px 14px rgba(0,0,0,0.35));
-  transition: filter 0.2s;
 }
 .case a:hover img, .case a:focus-visible img { filter: drop-shadow(0 6px 14px rgba(0,0,0,0.35)) brightness(1.08); }
+/* Case découpée en biais (fond transparent) : le liseré suit la découpe */
+.case-biais img {
+  --lisere: drop-shadow(0.5px 0.5px 0 var(--border-strong)) drop-shadow(-0.5px -0.5px 0 var(--border-strong));
+  border: 0;
+  border-radius: 0;
+  filter: var(--lisere) drop-shadow(0 6px 14px rgba(0,0,0,0.35));
+}
+.case-biais a:hover img, .case-biais a:focus-visible img {
+  filter: var(--lisere) drop-shadow(0 6px 14px rgba(0,0,0,0.35)) brightness(1.08);
+}
 @media (min-width: 640px) {
   .case-gauche, .case-droite { max-width: none; width: 43%; margin-top: 0.5rem; margin-bottom: 1rem; }
   .case-petite { width: 39%; }
