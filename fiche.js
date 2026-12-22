@@ -215,6 +215,9 @@ try {
 } catch (err) {
   if (err.message === SANS_PERSONNAGE) {
     afficherSansPersonnage(await isMJ(user));
+  } else if (!perso && ['PGRST116', '22P02'].includes(err.code)) {
+    // Aucune ligne renvoyée (fiche supprimée ou d'un autre joueur) ou identifiant mal formé
+    afficherFicheIntrouvable();
   } else {
     console.error('[fiche]', err);
     afficherErreur(err.message || 'Impossible de charger la fiche.');
@@ -4147,7 +4150,12 @@ function afficherSansPersonnage(estMJ) {
   if (!main) return;
   main.innerHTML = estMJ
     ? '<div class="bloc-a-venir">Ce compte est un compte de maître du jeu : aucun personnage ne lui est associé. Les fiches des joueurs s\'ouvrent depuis la page <a href="mj.html">Maître du jeu</a>.</div>'
-    : '<div class="bloc-a-venir">Pour le moment, le maître du jeu n\'a pas encore associé de personnage à votre compte. Votre fiche apparaîtra ici dès que ce sera fait.</div>';
+    : '<div class="bloc-a-venir">Pour le moment, le maître du jeu n\'a pas encore associé de personnage à votre compte.<br>Votre fiche apparaîtra ici dès que ce sera fait.</div>';
+}
+
+function afficherFicheIntrouvable() {
+  const main = document.getElementById('fiche-main');
+  if (main) main.innerHTML = '<div class="bloc-a-venir">Cette fiche est introuvable.<br>Elle n\'existe pas ou plus, ou votre compte n\'y a pas accès.</div>';
 }
 
 function afficherErreur(msg) {

@@ -46,6 +46,11 @@ export async function login(email, password) {
   await redirectAfterLogin(data.user);
 }
 
+export async function updatePassword(password) {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw error;
+}
+
 export async function logout() {
   await supabase.auth.signOut();
   window.location.href = 'index.html';
