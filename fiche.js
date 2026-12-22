@@ -22,6 +22,16 @@ const STAT_LABELS = {
   force: 'Force', dexterite: 'Dextérité', constitution: 'Constitution',
   intelligence: 'Intelligence', sagesse: 'Sagesse', charisme: 'Charisme',
 };
+// Images des protagonistes, retrouvées par le nom de la fiche (et non par son id)
+// pour fonctionner à l'identique sur les bases locale et de production.
+const PORTRAITS = [
+  { motif: /\bda mao\b/i,   fichier: 'da-mao' },
+  { motif: /\baristote\b/i, fichier: 'aristote' },
+  { motif: /\bzarn\b/i,     fichier: 'zarn' },
+  { motif: /\bbrix\b/i,     fichier: 'brix' },
+  { motif: /\bmarteau\b/i,  fichier: 'marteau' },
+  { motif: /\bfrack\b/i,    fichier: 'frack' },
+];
 // Formate une valeur numérique avec son unité, pour qu'elle reste identifiable
 // une fois affichée sans titre de champ (ex: "25 ans", "1 m 92").
 const UNITE_FORMATTERS = {
@@ -549,6 +559,35 @@ function initModeJeuClics() {
 }
 
 // ── Bloc 1 : Identité ──────────────────────────────────────────────────────────
+function remplirPortrait() {
+  const portrait = PORTRAITS.find(p => p.motif.test(perso.nom ?? ''));
+  if (!portrait) return;
+
+  const src = `images/protagonistes/${portrait.fichier}.webp`;
+  const bouton = document.getElementById('id-portrait');
+  const img = document.getElementById('id-portrait-img');
+  const modale = document.getElementById('portrait-modal');
+  const imgModale = document.getElementById('portrait-modal-img');
+  const btnFermer = document.getElementById('portrait-modal-fermer');
+
+  img.src = imgModale.src = src;
+  img.alt = imgModale.alt = `Portrait de ${perso.nom}`;
+  bouton.hidden = false;
+  bouton.closest('.id-grid').classList.add('avec-portrait');
+
+  const fermer = () => {
+    if (modale.hidden) return;
+    modale.hidden = true;
+    bouton.focus();
+  };
+  bouton.addEventListener('click', () => {
+    modale.hidden = false;
+    btnFermer.focus();
+  });
+  modale.addEventListener('click', fermer);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+}
+
 // Champ texte qui affiche "valeur + unité" au repos, et la valeur brute en édition.
 function bindChampUnite(f) {
   const el = document.getElementById('id-' + f);
@@ -646,6 +685,7 @@ function remplirIdentite() {
   }
 
   remplirRaceClasseSelects();
+  remplirPortrait();
 }
 
 // Remplit les listes déroulantes Race/Classe depuis le catalogue MJ. Si la

@@ -118,11 +118,14 @@
       <div class="id-box id-box-wide">
         <input id="id-devise" type="text" autocomplete="off" placeholder="Devise" />
       </div>
-    </div>
-
-    <div class="fiche-field" style="grid-column:1/-1; margin-top:0.6rem;">
-      <label for="id-description_physique">Description physique</label>
-      <textarea id="id-description_physique" class="mode-jeu-ok" rows="6" placeholder="Traits distinctifs, allure générale…"></textarea>
+      <div class="fiche-field id-description">
+        <label for="id-description_physique">Description physique</label>
+        <textarea id="id-description_physique" class="mode-jeu-ok" rows="6" placeholder="Traits distinctifs, allure générale…"></textarea>
+      </div>
+      <!-- Affiché seulement si une image existe pour le personnage (PORTRAITS dans fiche.js) -->
+      <button type="button" class="id-portrait" id="id-portrait" title="Agrandir l'image" hidden>
+        <img id="id-portrait-img" alt="" />
+      </button>
     </div>
   </section>
 
@@ -635,6 +638,11 @@
       <button class="btn-modal-confirm" id="info-modal-ok" style="color: var(--gold-light); border-color: var(--gold-dim);">OK</button>
     </div>
   </div>
+</div>
+
+<div class="modal-overlay portrait-modal" id="portrait-modal" role="dialog" aria-modal="true" aria-label="Image du personnage" hidden>
+  <img id="portrait-modal-img" alt="" />
+  <button type="button" class="portrait-modal-fermer" id="portrait-modal-fermer" aria-label="Fermer">✕</button>
 </div>
 
 <div class="modal-overlay" id="confirm-modal" hidden>
