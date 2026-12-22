@@ -391,7 +391,7 @@ a.btn-retour:hover { color: var(--gold-light); background: rgba(201,168,108,0.14
   grid-template-columns: repeat(3, 1fr);
   gap: 0.75rem;
 }
-@media (max-width: 480px) {
+@media (max-width: 760px) {
   .id-grid { grid-template-columns: repeat(2, 1fr); }
   /* Ordre spécifique mobile (2 colonnes) : Classe, Race, Niveau, Expérience,
      Alignement, Dieu/Idole, Poids, Taille, Âge — Nom et Devise restent en tête/fin. */
@@ -405,6 +405,7 @@ a.btn-retour:hover { color: var(--gold-light); background: rgba(201,168,108,0.14
   .id-grid > *:nth-child(7)  { order: 8; }  /* Taille */
   .id-grid > *:nth-child(4)  { order: 9; }  /* Âge */
   .id-grid > *:nth-child(11) { order: 10; } /* Devise */
+  .id-grid > *:nth-child(12) { order: 11; } /* Description physique */
 }
 
 .id-box {
@@ -482,7 +483,7 @@ a.btn-retour:hover { color: var(--gold-light); background: rgba(201,168,108,0.14
   grid-template-columns: repeat(3, 1fr);
   gap: 0.75rem;
 }
-@media (max-width: 480px) { .id-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 760px) { .id-grid { grid-template-columns: repeat(2, 1fr); } }
 
 .id-box {
   background: var(--stone-light);
@@ -560,6 +561,79 @@ a.btn-retour:hover { color: var(--gold-light); background: rgba(201,168,108,0.14
   font-size: 13px;
   font-style: italic;
   color: var(--text-dim);
+}
+
+.id-description { grid-column: 1 / -1; }
+
+/* Avec portrait : image dans la 1re colonne sur toute la hauteur, les trois
+   colonnes de champs se tassent à droite. */
+.id-portrait {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  background: var(--stone-mid);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  cursor: zoom-in;
+}
+.id-portrait[hidden] { display: none; }
+.id-portrait:hover,
+.id-portrait:focus-visible { border-color: var(--gold-dim); outline: none; }
+.id-portrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 12%; /* garde le visage si l'image est rognée en hauteur */
+}
+@media (min-width: 761px) {
+  .id-grid.avec-portrait {
+    grid-template-columns: 1.7fr repeat(3, minmax(0, 1fr));
+    /* La description absorbe la hauteur restante de l'image */
+    grid-template-rows: repeat(5, auto) 1fr;
+  }
+  .avec-portrait .id-portrait {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    aspect-ratio: 2 / 3;
+  }
+  .avec-portrait .id-box-wide,
+  .avec-portrait .id-description { grid-column: 2 / -1; }
+  .avec-portrait .id-description textarea { flex: 1 1 auto; height: 0; min-height: 5rem; }
+}
+/* Colonnes plus étroites : on gagne un peu de place pour les textes */
+.avec-portrait .id-box:not(.id-box-wide) { padding-inline: 0.45rem; }
+.avec-portrait .id-box-sous-champ::placeholder { letter-spacing: 0.06em; }
+.avec-portrait #id-alignement { font-size: 13px; }
+/* Mobile : le portrait occupe la colonne de gauche, face à Classe, Race,
+   Niveau, Expérience et Alignement ; les autres champs suivent dessous. */
+@media (max-width: 760px) {
+  .id-grid.avec-portrait { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .avec-portrait .id-portrait {
+    grid-column: 1;
+    grid-row: 2 / span 5;
+  }
+}
+.portrait-modal { background: rgba(0,0,0,0.85); cursor: zoom-out; }
+.portrait-modal img {
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+.portrait-modal-fermer {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--stone-mid);
+  color: var(--text-main);
+  font-size: 16px;
+  cursor: pointer;
 }
 
 /* ── Grille 2 colonnes ──────────────────────────────────────────────────────── */
