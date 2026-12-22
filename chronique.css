@@ -97,6 +97,8 @@
 .passage + .passage { margin-top: 1.15rem; }
 
 /* Lettrine en début de scène */
+/* Le premier paragraphe contient sa lettrine, même quand il tient sur une ligne */
+.scene-title + .lore-block > p:first-child { display: flow-root; }
 .scene-title + .lore-block > p:first-child:not(.sans-lettrine)::first-letter,
 .scene-title + .lore-block > .passage:first-child > p:first-of-type::first-letter {
   float: left;
@@ -167,6 +169,14 @@
   text-align: left;
   color: var(--text-dim);
   margin-top: 0.5rem;
+}
+
+/* Renvoi vers un document annexe */
+.scene .lore-block .renvoi {
+  border-left: 2px solid var(--gold-dim);
+  padding-left: 1rem;
+  color: var(--text-muted);
+  font-style: italic;
 }
 
 /* ── Illustrations ── */
