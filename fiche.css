@@ -268,6 +268,13 @@ a.btn-retour:hover { color: var(--gold-light); background: rgba(201,168,108,0.14
   font-style: italic;
 }
 .param-statut[hidden] { display: none; }
+.param-mdp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+.param-mdp .fiche-field { width: 100%; max-width: 320px; }
 .param-statut.erreur { color: #D87060; font-style: normal; }
 .param-case {
   display: flex;

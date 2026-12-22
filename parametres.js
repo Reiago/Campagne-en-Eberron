@@ -1,4 +1,4 @@
-import { requireAuth, logout } from './auth.js';
+import { requireAuth, logout, updatePassword } from './auth.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
 import { getPersonnage, getPersonnageById } from './db.js';
 import {
@@ -10,6 +10,42 @@ if (!user) throw new Error('Non authentifié');
 
 document.getElementById('param-user-email').textContent = user.email;
 document.getElementById('btn-logout').addEventListener('click', logout);
+
+// ── Mot de passe ───────────────────────────────────────────────────────────────
+// L'ancien mot de passe n'est pas demandé : un joueur invité peut ne jamais en avoir défini.
+const ERREURS_MDP = {
+  same_password: 'Ce mot de passe est déjà le vôtre : choisissez-en un autre.',
+  weak_password: 'Ce mot de passe est trop simple : choisissez-en un plus long ou plus varié.',
+  reauthentication_needed: 'Votre connexion est trop ancienne : déconnectez-vous, puis passez par « Mot de passe oublié ? » sur la page de connexion.',
+};
+document.getElementById('param-mdp-email').value = user.email;
+document.getElementById('form-mdp').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const btn = document.getElementById('btn-mdp');
+  const statut = document.getElementById('mdp-statut');
+  const setStatut = (texte, erreur = false) => {
+    statut.textContent = texte;
+    statut.classList.toggle('erreur', erreur);
+    statut.hidden = !texte;
+  };
+  const mdp = document.getElementById('param-mdp').value;
+  if (mdp.length < 8) return setStatut('Le mot de passe doit contenir au moins 8 caractères.', true);
+  if (mdp !== document.getElementById('param-mdp-confirm').value) return setStatut('Les mots de passe ne correspondent pas.', true);
+
+  btn.disabled = true;
+  setStatut('Enregistrement…');
+  try {
+    await updatePassword(mdp);
+    form.reset();
+    document.getElementById('param-mdp-email').value = user.email;
+    setStatut('Mot de passe enregistré. Utilisez-le à votre prochaine connexion.');
+  } catch (err) {
+    setStatut(ERREURS_MDP[err.code] ?? 'Enregistrement impossible : ' + err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 const ficheId = new URLSearchParams(window.location.search).get('id');
 const backLink = document.getElementById('btn-retour');
