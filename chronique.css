@@ -105,8 +105,33 @@
   font-family: var(--font-heading);
   font-size: 3.4em;
   line-height: 0.85;
-  padding: 0.06em 0.1em 0 0;
+  padding: 0.16em 0.1em 0 0;
   color: var(--gold);
+}
+/* Paragraphe d'une seule ligne (classe posée par chronique.js) : la lettrine
+   s'élève au-dessus du texte, qui reste aligné sur son pied */
+.scene-title + .lore-block > p:first-child:not(.sans-lettrine).une-ligne::first-letter,
+.scene-title + .lore-block > .passage:first-child > p:first-of-type.une-ligne::first-letter {
+  float: none;
+  padding: 0 0.04em 0 0;
+}
+/* Pied de la lettrine posé exactement sur la deuxième ligne, quelle que soit la police */
+@supports (initial-letter: 2) or (-webkit-initial-letter: 2) {
+  .scene-title + .lore-block > p:first-child:not(.sans-lettrine)::first-letter,
+  .scene-title + .lore-block > .passage:first-child > p:first-of-type::first-letter {
+    float: none;
+    font-size: inherit;
+    line-height: inherit;
+    padding: 0 0.35em 0 0;
+    -webkit-initial-letter: 2;
+    initial-letter: 2;
+  }
+  .scene-title + .lore-block > p:first-child:not(.sans-lettrine).une-ligne::first-letter,
+  .scene-title + .lore-block > .passage:first-child > p:first-of-type.une-ligne::first-letter {
+    padding-right: 0.15em;
+    -webkit-initial-letter: 2 1;
+    initial-letter: 2 1;
+  }
 }
 
 .q { color: var(--gold-light); font-style: italic; }

@@ -1,12 +1,16 @@
-// Évite les lignes isolées autour des images : quand un paragraphe ne laisse
+// Mise en page des chroniques.
+// 1. Repère les scènes dont le premier paragraphe tient sur une seule ligne,
+//    pour que leur lettrine s'aligne sur le texte (voir chronique.css).
+// 2. Évite les lignes isolées autour des images : quand un paragraphe ne laisse
 // qu'une ou deux lignes sous l'image, elles restent dans la colonne d'à côté ;
 // quand il n'a qu'une ligne à côté de l'image, il passe entièrement dessous.
 (function () {
   var MAX_SOUS = 2;
 
-  function lignes(p) {
+  function lignes(p, sansLettrine) {
     var r = document.createRange();
     r.selectNodeContents(p);
+    if (sansLettrine && p.firstChild.nodeType === 3) r.setStart(p.firstChild, 1);
     var h = parseFloat(getComputedStyle(p).lineHeight), hauts = [];
     Array.prototype.forEach.call(r.getClientRects(), function (b) {
       var milieu = (b.top + b.bottom) / 2;
@@ -15,7 +19,17 @@
     return hauts;
   }
 
+  function ajusterLettrines() {
+    document.querySelectorAll('.scene-title + .lore-block').forEach(function (bloc) {
+      var p = bloc.querySelector('p');
+      if (!p || p.classList.contains('sans-lettrine')) return;
+      p.classList.remove('une-ligne');
+      if (lignes(p, true).length === 1) p.classList.add('une-ligne');
+    });
+  }
+
   function ajuster() {
+    ajusterLettrines();
     document.querySelectorAll('.passage').forEach(function (passage) {
       var img = passage.querySelector('.case'), ps = passage.querySelectorAll('p');
       img.style.marginBottom = '';
