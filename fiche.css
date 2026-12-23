@@ -285,6 +285,9 @@ a.btn-retour:hover { color: var(--gold-light); background: rgba(201,168,108,0.14
   margin: 0 0 1.25rem;
   cursor: pointer;
 }
+.param-volume { max-width: 260px; margin-bottom: 1.25rem; }
+.param-volume input[type="range"] { padding: 0; min-height: 32px; accent-color: var(--gold); cursor: pointer; }
+.param-volume input[type="range"]:disabled { opacity: 0.4; cursor: default; }
 .param-liste {
   margin: -0.5rem 0 1.25rem;
   padding-left: 1.1rem;
@@ -1571,6 +1574,18 @@ body.mode-jeu textarea {
   color: var(--text-muted) !important;
   cursor: default !important;
 }
+
+/* Modale des demandes de jet du MJ : la saisie reste active en Mode Jeu */
+body.mode-jeu #dj-saisie,
+body.mode-jeu #dj-saisie-bonus {
+  pointer-events: auto !important;
+  background: var(--stone) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text-main) !important;
+  cursor: text !important;
+}
+
+body.mode-jeu #dj-condition { pointer-events: auto !important; cursor: pointer !important; }
 
 /* En mode jeu, les valeurs de carac prennent l'apparence de texte */
 body.mode-jeu .carac-box-val {

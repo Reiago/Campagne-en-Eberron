@@ -331,6 +331,99 @@
     .modal-actions .btn-modal-primary:hover { background: var(--stone-light); }
     .modal-actions .btn-modal-primary:disabled { cursor: not-allowed; opacity: 0.5; }
 
+    /* ── Demandes de jet ── */
+    .btn-mj#btn-demander-jet { border-color: var(--gold-dim); color: var(--gold); }
+    .modal-box.modal-large { max-height: calc(100vh - 2rem); overflow-y: auto; }
+    .dj-mj-persos { max-height: 30vh; }
+    .dj-mj-persos li { padding: 0.4rem 0.75rem; }
+    .dj-mj-persos label:has(input:disabled) { cursor: default; opacity: 0.55; }
+    .modal-box p.dj-mj-qui { margin-bottom: 0.5rem; }
+    .dj-champ { margin-bottom: 0.9rem; }
+    .dj-champ[hidden] { display: none; }
+    .dj-champ label { display: block; color: var(--text-muted); font-size: 13px; margin-bottom: 0.25rem; }
+    .dj-champ select,
+    .dj-champ input {
+      width: 100%;
+      background: var(--stone);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      color: var(--text-main);
+      font: inherit;
+      font-size: 16px;
+      padding: 0.45rem 0.6rem;
+    }
+    .dj-mj-liste {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+      align-items: start;
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    /* ── Ordre d'initiative ── */
+    .init-bloc { max-width: 640px; margin-bottom: 2rem; }
+    .init-liste { list-style: none; margin: 0 0 1rem; border: 1px solid var(--border); border-radius: 4px; }
+    .init-liste li {
+      display: grid;
+      grid-template-columns: 24px 1.4rem 1fr auto 2.2rem;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 1rem;
+      background: var(--stone-mid);
+      border-bottom: 1px solid var(--border);
+    }
+    .init-liste li:last-child { border-bottom: none; }
+    .init-liste li.monstre .dj-mj-nom { color: #D4806A; }
+    .init-liste li.attente, .init-liste li.joue { opacity: 0.6; }
+    .init-liste li.actif { background: var(--stone-pale); box-shadow: inset 3px 0 0 var(--gold); }
+    .init-liste input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--gold); cursor: pointer; }
+    .init-tour { display: block; font-size: 14px; font-weight: 600; color: var(--gold-light); }
+    .init-entete { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem; }
+    .init-entete[hidden] { display: none; }
+    .init-round { flex: 1; font-family: var(--font-heading); font-size: 1.2rem; font-weight: 600; color: var(--gold); white-space: nowrap; }
+    #init-round-suivant.pret { background: var(--gold); border-color: var(--gold); color: var(--stone); font-weight: 600; }
+    .modal-box p.dj-mj-avis { color: #D4806A; margin-bottom: 0.9rem; }
+    .modal-box p.dj-mj-avis[hidden] { display: none; }
+    .init-rang { font-family: var(--font-heading); color: var(--text-muted); }
+    .init-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; }
+    .init-actions .btn-lien { min-height: 32px; font-size: 14px; }
+    .init-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-top: 1rem; }
+    .init-form .dj-champ { flex: 1 1 7rem; margin-bottom: 0; }
+    .init-form .init-champ-nom { flex: 3 1 12rem; }
+    .init-form .btn-mj { min-height: 42px; }
+    #init-erreur { margin-top: 0.5rem; }
+    .dj-mj-vide { color: var(--text-muted); font-style: italic; }
+    .dj-mj-groupe {
+      background: var(--stone-mid);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.9rem 1.1rem;
+    }
+    .dj-mj-entete { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+    .dj-mj-titre { font-family: var(--font-heading); font-weight: 600; color: var(--gold); overflow-wrap: anywhere; }
+    .dj-mj-heure { font-size: 13px; color: var(--text-dim); white-space: nowrap; }
+    .dj-mj-message { font-style: italic; color: var(--text-muted); font-size: 0.95rem; overflow-wrap: anywhere; }
+    .dj-mj-groupe ul { list-style: none; margin: 0.4rem 0; }
+    .dj-mj-groupe li {
+      display: grid;
+      grid-template-columns: 1fr auto 2.2rem;
+      align-items: baseline;
+      gap: 0.6rem;
+      padding: 0.3rem 0;
+    }
+    .dj-mj-nom { overflow-wrap: anywhere; }
+    .dj-mj-detail { display: block; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+    .dj-mj-verdict { font-size: 14px; font-weight: 600; }
+    .dj-mj-verdict.reussite { color: var(--green-accent); }
+    .dj-mj-verdict.echec { color: #D4806A; }
+    .modal-option[hidden] { display: none; }
+    .dj-mj-total {
+      font-family: var(--font-heading);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--gold-light);
+      text-align: right;
+    }
+
     .perso-nom {
       font-family: var(--font-heading);
       font-size: 1.05rem;
@@ -374,6 +467,39 @@
 
   <a href="equipement-base.html" class="btn-base-link">Gérer la base d'équipement officielle</a>
   <a href="races-classes-base.html" class="btn-base-link">Gérer les races, classes &amp; capacités</a>
+
+  <div class="section-label">Combat</div>
+  <div class="init-bloc">
+    <div class="init-entete" id="init-entete" hidden>
+      <span class="init-round" id="init-round" role="status"></span>
+      <button type="button" class="btn-mj" id="init-round-suivant">Round suivant</button>
+      <button type="button" class="btn-mj" id="init-fin">Fin du combat</button>
+    </div>
+    <div id="init-liste" aria-live="polite"></div>
+    <form class="init-form" id="init-form" novalidate>
+      <div class="dj-champ init-champ-nom">
+        <label for="init-nom">Monstre ou PNJ</label>
+        <input type="text" id="init-nom" name="nom" maxlength="60" placeholder="Gobelins" autocomplete="off" />
+      </div>
+      <div class="dj-champ">
+        <label for="init-bonus">Bonus au d20</label>
+        <input type="number" id="init-bonus" name="bonus" step="1" min="-20" max="50" placeholder="0" />
+      </div>
+      <div class="dj-champ">
+        <label for="init-total">Ou initiative fixe</label>
+        <input type="number" id="init-total" name="total" step="1" min="-20" max="99" />
+      </div>
+      <button type="submit" class="btn-mj">Ajouter</button>
+    </form>
+    <p class="mj-statut erreur" id="init-erreur" role="alert" hidden></p>
+  </div>
+
+  <div class="section-label">Demandes de jet</div>
+  <div class="mj-transfert">
+    <button type="button" class="btn-mj" id="btn-demander-jet" disabled>Demander un jet…</button>
+    <span class="mj-statut" id="dj-statut" role="status" hidden></span>
+  </div>
+  <div class="dj-mj-liste" id="dj-mj-liste" aria-live="polite"></div>
 
   <div class="section-label">Personnages</div>
   <div class="mj-transfert">
@@ -424,6 +550,8 @@
     exporterFiche, exporterFiches, importerFiche, lireFichiers,
     nomFichierExportGroupe, telechargerJSON, FORMAT_GROUPE, VERSION,
   } from './fiche-transfert.js';
+  import { initDemandesMJ } from './demandes-jets-mj.js';
+  import { initInitiativeMJ } from './initiative-mj.js';
 
   const user = await requireMJ();
   if (!user) throw new Error('Accès refusé');
@@ -615,6 +743,27 @@
     });
   }
 
+  // Demandes de jet aux joueurs
+  const btnDemanderJet = document.getElementById('btn-demander-jet');
+  const { relanceCombat } = initInitiativeMJ({
+    conteneur: document.getElementById('init-liste'),
+    form: document.getElementById('init-form'),
+    entete: document.getElementById('init-entete'),
+    titreRound: document.getElementById('init-round'),
+    btnRound: document.getElementById('init-round-suivant'),
+    btnFin: document.getElementById('init-fin'),
+    erreur: document.getElementById('init-erreur'),
+    modale: transfertModal,
+  });
+  initDemandesMJ({
+    bouton: btnDemanderJet,
+    conteneur: document.getElementById('dj-mj-liste'),
+    statut: document.getElementById('dj-statut'),
+    modale: transfertModal,
+    lirePersonnages: () => personnages,
+    relanceCombat,
+  });
+
   // Export : cocher les fiches, puis un seul fichier JSON
   btnExport.addEventListener('click', async () => {
     if (!personnages.length) {
@@ -790,6 +939,7 @@
   try {
     personnages = await getAllPersonnages();
     render();
+    btnDemanderJet.disabled = false;
   } catch (e) {
     grid.innerHTML = `<p class="error-msg">Erreur : ${esc(e.message)}</p>`;
   }

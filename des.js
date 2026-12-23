@@ -18,7 +18,15 @@ export function lancerJet(modificateur, label) {
 
 // Jet d20 avec bonus conditionnel : dé en plus (« 1d4 ») et/ou avantage (1)
 // ou désavantage (-1).
-export function lancerJetConditionnel(modificateur, { bonusDe = null, avantage = 0 } = {}, label) {
+export function lancerJetConditionnel(modificateur, options, label) {
+  const { total, detail, classe } = calculerJetConditionnel(modificateur, options);
+  const mention = classe === 'critique' ? ' — CRITIQUE !' : classe ? ' — Échec critique' : '';
+  afficherToast(label, detail, `${total}${mention}`, classe);
+  return total;
+}
+
+// Le même jet, sans toast ni journal.
+export function calculerJetConditionnel(modificateur, { bonusDe = null, avantage = 0 } = {}) {
   const d1 = lancerDe(20);
   const d2 = avantage ? lancerDe(20) : null;
   const d20 = avantage > 0 ? Math.max(d1, d2) : avantage < 0 ? Math.min(d1, d2) : d1;
@@ -41,11 +49,8 @@ export function lancerJetConditionnel(modificateur, { bonusDe = null, avantage =
     }
   }
 
-  const total = d20 + modificateur + bonus;
   const classe = d20 === 20 ? 'critique' : d20 === 1 ? 'echec-critique' : '';
-  const mention = d20 === 20 ? ' — CRITIQUE !' : d20 === 1 ? ' — Échec critique' : '';
-  afficherToast(label, detail, `${total}${mention}`, classe);
-  return total;
+  return { total: d20 + modificateur + bonus, detail, classe };
 }
 
 // Jet de sauvegarde contre la mort (d20 sans modificateur, mention spéciale)

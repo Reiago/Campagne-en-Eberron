@@ -1,4 +1,6 @@
 import { requireAuth, logout, updatePassword } from './auth.js';
+import { initDemandesJoueur } from './demandes-jets.js';
+import { alerteActive, reglerAlerte, volumeAlerte, reglerVolumeAlerte, alerter } from './alerte.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
 import { getPersonnage, getPersonnageById } from './db.js';
 import {
@@ -7,6 +9,7 @@ import {
 
 const user = await requireAuth('login.html');
 if (!user) throw new Error('Non authentifié');
+initDemandesJoueur(user).catch(() => {});
 
 document.getElementById('param-user-email').textContent = user.email;
 document.getElementById('btn-logout').addEventListener('click', logout);
@@ -60,6 +63,30 @@ THEMES.forEach(({ value, label }) => {
 });
 themeSelect.value = getTheme();
 themeSelect.addEventListener('change', () => setTheme(themeSelect.value));
+
+// ── Alerte des demandes de jet ─────────────────────────────────────────────────
+const caseAlerte = document.getElementById('param-alerte');
+const btnTesterAlerte = document.getElementById('btn-tester-alerte');
+const curseurVolume = document.getElementById('param-volume');
+const valeurVolume = document.getElementById('param-volume-valeur');
+const majAlerte = () => {
+  btnTesterAlerte.disabled = curseurVolume.disabled = !caseAlerte.checked;
+  valeurVolume.textContent = curseurVolume.value === '0' ? 'coupé' : curseurVolume.value + ' %';
+};
+caseAlerte.checked = alerteActive();
+curseurVolume.value = volumeAlerte();
+majAlerte();
+caseAlerte.addEventListener('change', () => {
+  reglerAlerte(caseAlerte.checked);
+  majAlerte();
+});
+curseurVolume.addEventListener('input', () => {
+  reglerVolumeAlerte(Number(curseurVolume.value));
+  majAlerte();
+});
+// Au relâchement du curseur : on entend le volume choisi
+curseurVolume.addEventListener('change', alerter);
+btnTesterAlerte.addEventListener('click', alerter);
 
 // ── Personnage concerné ────────────────────────────────────────────────────────
 let perso = null;

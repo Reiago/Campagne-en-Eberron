@@ -10,6 +10,7 @@
 -- 0. NETTOYAGE (supprime l'ancien schéma de test)
 -- ══════════════════════════════════════════════════════════════
 
+DROP TABLE IF EXISTS demandes_jets       CASCADE;
 DROP TABLE IF EXISTS graphe_instantanes  CASCADE;
 DROP TABLE IF EXISTS graphe_liens        CASCADE;
 DROP TABLE IF EXISTS graphe_personnages  CASCADE;
@@ -546,6 +547,40 @@ CREATE TABLE graphe_instantanes (
 
 
 -- ══════════════════════════════════════════════════════════════
+-- DEMANDES DE JET (MJ → joueurs)
+-- Migrations correspondantes : _MIGRATION_demandes_jets.sql puis _MIGRATION_demandes_jets_2.sql
+-- ══════════════════════════════════════════════════════════════
+
+CREATE TABLE demandes_jets (
+  id              uuid        DEFAULT gen_random_uuid() PRIMARY KEY,
+  -- Une demande à plusieurs joueurs = une ligne par personnage, même groupe_id
+  groupe_id       uuid        NOT NULL,
+  personnage_id   uuid        NOT NULL REFERENCES personnages(id) ON DELETE CASCADE,
+  type_jet        text        NOT NULL
+                  CHECK (type_jet IN ('competence', 'sauvegarde', 'caracteristique', 'initiative', 'libre')),
+  -- cle : compétence sans accent, caractéristique, ou formule de dés (type 'libre')
+  cle             text,
+  libelle         text        NOT NULL,
+  message         text,
+  statut          text        NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente', 'fait', 'annule')),
+  resultat        int,
+  detail          text,
+  saisie_manuelle boolean     NOT NULL DEFAULT false,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  repondu_at      timestamptz,
+  -- DD facultatif ; dd_visible : le joueur voit « Réussite » ou « Échec »
+  dd              int         CHECK (dd BETWEEN 1 AND 99),
+  dd_visible      boolean     NOT NULL DEFAULT false,
+  -- secret : le joueur lance les dés, seul le MJ voit le résultat
+  secret          boolean     NOT NULL DEFAULT false,
+  -- NULL sans DD ou tant que le joueur n'a pas répondu
+  reussite        boolean     GENERATED ALWAYS AS (resultat >= dd) STORED,
+  CHECK (statut <> 'fait' OR resultat IS NOT NULL),
+  CONSTRAINT demandes_jets_secret_sans_verdict CHECK (NOT (secret AND dd_visible))
+);
+
+
+-- ══════════════════════════════════════════════════════════════
 -- INDEX
 -- ══════════════════════════════════════════════════════════════
 
@@ -571,6 +606,8 @@ CREATE INDEX idx_tags_conteneur         ON tags(conteneur_equipement_id);
 CREATE INDEX idx_equipement_tags_tag    ON equipement_tags(tag_id);
 CREATE INDEX idx_graphe_liens_source    ON graphe_liens(source_id);
 CREATE INDEX idx_graphe_liens_cible     ON graphe_liens(cible_id);
+CREATE INDEX idx_demandes_jets_pid  ON demandes_jets(personnage_id, statut);
+CREATE INDEX idx_demandes_jets_date ON demandes_jets(created_at);
 
 
 -- ══════════════════════════════════════════════════════════════
@@ -716,6 +753,7 @@ ALTER TABLE capacites_catalogue ENABLE ROW LEVEL SECURITY;
 ALTER TABLE graphe_personnages  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE graphe_liens        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE graphe_instantanes  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE demandes_jets       ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "dev_all" ON personnages        FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON profils            FOR ALL USING (true) WITH CHECK (true);
@@ -737,6 +775,26 @@ CREATE POLICY "dev_all" ON capacites_catalogue FOR ALL USING (true) WITH CHECK (
 CREATE POLICY "dev_all" ON graphe_personnages  FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON graphe_liens        FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "dev_all" ON graphe_instantanes  FOR ALL USING (true) WITH CHECK (true);
+
+-- demandes_jets : règles définitives dès maintenant (pas de dev_all).
+-- Le MJ gère toutes les demandes ; un joueur voit celles de ses personnages et
+-- ne peut répondre qu'une fois, tant que la demande est en attente.
+CREATE POLICY "demandes_jets_mj" ON demandes_jets
+  FOR ALL TO authenticated
+  USING      (EXISTS (SELECT 1 FROM profils pr WHERE pr.id = auth.uid() AND pr.is_mj))
+  WITH CHECK (EXISTS (SELECT 1 FROM profils pr WHERE pr.id = auth.uid() AND pr.is_mj));
+
+CREATE POLICY "demandes_jets_joueur_lecture" ON demandes_jets
+  FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM personnages p WHERE p.id = personnage_id AND p.user_id = auth.uid()));
+
+CREATE POLICY "demandes_jets_joueur_reponse" ON demandes_jets
+  FOR UPDATE TO authenticated
+  USING (statut = 'en_attente'
+    AND EXISTS (SELECT 1 FROM personnages p WHERE p.id = personnage_id AND p.user_id = auth.uid()))
+  WITH CHECK (statut = 'fait'
+    AND EXISTS (SELECT 1 FROM personnages p WHERE p.id = personnage_id AND p.user_id = auth.uid()));
+GRANT SELECT, INSERT, UPDATE, DELETE ON demandes_jets TO authenticated;
 
 
 -- ══════════════════════════════════════════════════════════════
@@ -917,6 +975,7 @@ CREATE POLICY "prod_profils" ON profils
 -- ══════════════════════════════════════════════════════════════
 
 ALTER PUBLICATION supabase_realtime ADD TABLE personnages;
+ALTER PUBLICATION supabase_realtime ADD TABLE demandes_jets;
 
 
 -- ══════════════════════════════════════════════════════════════

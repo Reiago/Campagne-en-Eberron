@@ -128,6 +128,10 @@ document.addEventListener("DOMContentLoaded", function() {
       userMenu.hidden = false;
       container.querySelector(".nav-sep").hidden = false;
       container.querySelector(".nav-user-logout").addEventListener("click", auth.logout);
+      // Demandes de jet du MJ : modale sur toutes les pages qui portent le menu
+      import("./" + root + "demandes-jets.js")
+        .then(function(m) { return m.initDemandesJoueur(user); })
+        .catch(function() {});
       return auth.isMJ(user).then(function(userIsMJ) {
         const link = document.createElement("a");
         link.href = root + (userIsMJ ? "mj.html" : "fiche.html");
