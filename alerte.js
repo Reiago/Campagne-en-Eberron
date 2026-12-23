@@ -5,6 +5,8 @@
 // permettent pas la vibration aux sites web.
 
 const CLE = 'eberron-alerte-jets';
+const CLE_VOLUME = 'eberron-alerte-volume';
+const VOLUME_DEFAUT = 70;
 let audio = null;
 
 export function alerteActive() {
@@ -13,6 +15,18 @@ export function alerteActive() {
 
 export function reglerAlerte(active) {
   try { localStorage.setItem(CLE, active ? 'oui' : 'non'); } catch { /* stockage bloqué */ }
+}
+
+// Volume du son, de 0 (vibration seule) à 100.
+export function volumeAlerte() {
+  let brut = null;
+  try { brut = localStorage.getItem(CLE_VOLUME); } catch { /* stockage bloqué */ }
+  const v = Number(brut);
+  return brut !== null && v >= 0 && v <= 100 ? v : VOLUME_DEFAUT;
+}
+
+export function reglerVolumeAlerte(volume) {
+  try { localStorage.setItem(CLE_VOLUME, String(volume)); } catch { /* stockage bloqué */ }
 }
 
 // Ouvre la sortie audio ; renvoie false si le navigateur la refuse encore.
@@ -35,20 +49,25 @@ export function preparerAlerte() {
   }, { passive: true }));
 }
 
-// Deux notes de cloche, synthétisées : aucun fichier à charger.
-function jouerCloche() {
-  [[659.25, 0], [987.77, 0.16]].forEach(([frequence, retard]) => {
+// Trois gouttes d'eau, synthétisées (aucun fichier à charger) : la hauteur d'une
+// goutte grimpe très vite pendant que le son s'éteint.
+function jouerGouttes() {
+  // Au carré : l'oreille perçoit alors une progression régulière du curseur
+  const force = (volumeAlerte() / 100) ** 2;
+  if (!force) return;
+  [[520, 0, 1], [700, 0.17, 0.7], [450, 0.42, 0.85]].forEach(([frequence, retard, intensite]) => {
     const debut = audio.currentTime + 0.02 + retard;
-    const note = audio.createOscillator();
+    const goutte = audio.createOscillator();
     const volume = audio.createGain();
-    note.type = 'triangle';
-    note.frequency.value = frequence;
-    volume.gain.setValueAtTime(0.0001, debut);
-    volume.gain.exponentialRampToValueAtTime(0.25, debut + 0.02);
-    volume.gain.exponentialRampToValueAtTime(0.0001, debut + 0.9);
-    note.connect(volume).connect(audio.destination);
-    note.start(debut);
-    note.stop(debut + 1);
+    goutte.type = 'sine';
+    goutte.frequency.setValueAtTime(frequence, debut);
+    goutte.frequency.exponentialRampToValueAtTime(frequence * 2.6, debut + 0.09);
+    volume.gain.setValueAtTime(0, debut);
+    volume.gain.linearRampToValueAtTime(0.9 * force * intensite, debut + 0.006);
+    volume.gain.exponentialRampToValueAtTime(0.0001, debut + 0.16);
+    goutte.connect(volume).connect(audio.destination);
+    goutte.start(debut);
+    goutte.stop(debut + 0.18);
   });
 }
 
@@ -56,7 +75,7 @@ export async function alerter() {
   if (!alerteActive()) return;
   if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.([200, 100, 200]);
   try {
-    if (await reveillerAudio()) jouerCloche();
+    if (await reveillerAudio()) jouerGouttes();
   } catch (err) {
     console.warn('[alerte] son indisponible', err);
   }
