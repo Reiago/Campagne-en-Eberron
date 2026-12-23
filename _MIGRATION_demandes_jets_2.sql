@@ -7,7 +7,7 @@
 --   2. base de PRODUCTION, avant de mettre le site en ligne.
 --
 -- Suivi :
---   [ ] exécutée en local   [ ] testée   [ ] exécutée en prod
+--   [x] exécutée en local   [x] testée   [x] exécutée en prod (2026-12-23)
 -- ============================================================
 
 ALTER TABLE demandes_jets
