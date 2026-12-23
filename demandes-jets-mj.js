@@ -20,8 +20,9 @@ export const el = (tag, props = {}, ...enfants) => {
 };
 
 // `modale` : fonction transfertModal() de mj.html ; `lirePersonnages` renvoie la
-// liste à jour des personnages de la page.
-export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonnages }) {
+// liste à jour des personnages de la page ; `relanceCombat(ids)` dit si leur
+// demander l'initiative lancerait un nouveau combat (initiative-mj.js).
+export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonnages, relanceCombat }) {
   const setStatut = (texte, erreur = false) => {
     statut.textContent = texte;
     statut.classList.toggle('erreur', erreur);
@@ -41,6 +42,7 @@ export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonna
       const actives = cases.filter(c => !c.disabled);
       const cocher = actives.some(c => !c.checked);
       actives.forEach(c => { c.checked = cocher; });
+      majChamps();
     });
 
     const options = entrees => entrees.map(([value, textContent]) => el('option', { value, textContent }));
@@ -65,14 +67,18 @@ export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonna
     const cFormule = champ('Dés à lancer', formule);
     const cIntitule = champ('Intitulé', intitule);
     const cDd = champ('DD (facultatif)', dd);
+    const avisCombat = el('p', { className: 'dj-mj-avis', textContent:
+      'Un combat est en cours : cette demande en lancera un nouveau et effacera l\'ordre, les monstres et les tours actuels.' });
     const majChamps = () => {
+      avisCombat.hidden = type.value !== 'initiative'
+        || !relanceCombat(cases.filter(c => c.checked).map(c => c.value));
       cDd.hidden = type.value === 'initiative';
       oDdVisible.hidden = cDd.hidden || secret.checked || !dd.value.trim();
       cComp.hidden = type.value !== 'competence';
       cStat.hidden = !['sauvegarde', 'caracteristique'].includes(type.value);
       cFormule.hidden = cIntitule.hidden = type.value !== 'libre';
     };
-    type.addEventListener('change', majChamps);
+    [type, ...cases].forEach(c => c.addEventListener('change', majChamps));
     secret.addEventListener('change', majChamps);
     dd.addEventListener('input', majChamps);
     majChamps();
@@ -81,7 +87,7 @@ export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonna
       titre: 'Demander un jet',
       contenu: el('div', {},
         el('p', { className: 'dj-mj-qui' }, 'À qui ? ', tous), liste,
-        champ('Type de jet', type), cComp, cStat, cFormule, cIntitule,
+        champ('Type de jet', type), cComp, cStat, cFormule, cIntitule, avisCombat,
         cDd, oDdVisible, oSecret,
         champ('Message aux joueurs (facultatif)', message)),
       boutons: [
