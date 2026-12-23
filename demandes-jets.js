@@ -7,8 +7,8 @@ import {
   getPersonnagesDuCompte, getPersonnageById, getCaracteristiques, getCompetences,
   getDemandesEnAttente, repondreDemandeJet, ecouterDemandesJets,
 } from './db.js';
-import { modificateur, bonusMaitrise, bonusCompetence, normaliserNom, COMP_CARAC } from './calculs.js';
-import { lancerDe, analyserFormule, journaliserJet } from './des.js';
+import { modificateur, bonusMaitrise, bonusCompetence, normaliserNom, avantageDeCondition, COMP_CARAC } from './calculs.js';
+import { lancerDe, analyserFormule, calculerJetConditionnel, journaliserJet } from './des.js';
 
 const CLE_REPORTEES = 'demandes-jets-reportees';
 
@@ -36,10 +36,12 @@ function bonusPourDemande(demande, { perso, carac, competences }) {
   }
 }
 
-function lancerD20(bonus) {
-  const d20 = lancerDe(20);
-  const classe = d20 === 20 ? 'critique' : d20 === 1 ? 'echec-critique' : '';
-  return { resultat: d20 + bonus, detail: `1d20 (${d20}) ${signer(bonus)}`, classe };
+// Bonus conditionnel de la fiche pour ce jet : { bonus_de, condition }, ou null.
+function conditionPourDemande(demande, { carac, competences }) {
+  const data = demande.type_jet === 'sauvegarde' ? carac.jds_conditions?.[demande.cle]
+    : demande.type_jet === 'competence' ? competences.find(c => normaliserNom(c.nom) === demande.cle)
+    : null;
+  return data?.bonus_de || data?.condition ? data : null;
 }
 
 function lancerFormule(texte) {
@@ -133,19 +135,24 @@ export async function initDemandesJoueur(user) {
     const btnPlusTard = el('button', { type: 'button', className: 'dj-btn dj-btn-discret', textContent: 'Plus tard' });
     const restantes = enAttente.length - 1;
 
-    box.replaceChildren(...entete(demande), btnLancer, form, erreur,
+    // Bonus conditionnel de la fiche : rempli une fois la fiche lue
+    const zoneCondition = el('div', { className: 'dj-condition', hidden: true });
+    const caseCondition = el('input', { type: 'checkbox', id: 'dj-condition' });
+
+    box.replaceChildren(...entete(demande), zoneCondition, btnLancer, form, erreur,
       el('div', { className: 'dj-pied' },
         el('span', { textContent: restantes > 0 ? `Encore ${restantes} autre${restantes > 1 ? 's' : ''} ensuite` : '' }),
         btnPlusTard));
 
     const montrerErreur = texte => { erreur.textContent = texte; erreur.hidden = !texte; };
     let bonus = 0;
+    let condition = null;
     let jet = null;   // un jet lancé est gardé : renvoyer après une erreur ne relance pas les dés
 
     async function envoyer(reponse, manuelle) {
       if (envoiEnCours) return;
       envoiEnCours = true;
-      [btnLancer, btnSaisie, saisie, btnPlusTard].forEach(b => { b.disabled = true; });
+      [btnLancer, btnSaisie, saisie, btnPlusTard, caseCondition].forEach(b => { b.disabled = true; });
       montrerErreur('');
       try {
         const ok = await repondreDemandeJet(demande.id, {
@@ -163,14 +170,30 @@ export async function initDemandesJoueur(user) {
         btnPlusTard.disabled = false;
         btnLancer.disabled = false;
         if (jet) btnLancer.textContent = `Renvoyer mon jet (${jet.resultat})`;
-        else { btnSaisie.disabled = false; saisie.disabled = false; }
+        else { btnSaisie.disabled = false; saisie.disabled = false; caseCondition.disabled = false; }
       } finally {
         envoiEnCours = false;
       }
     }
 
+    const optionsJet = () => (caseCondition.checked
+      ? { bonusDe: condition.bonus_de || null, avantage: avantageDeCondition(condition.condition) } : {});
+
+    function lancerD20() {
+      const { total, detail, classe } = calculerJetConditionnel(bonus, optionsJet());
+      return { resultat: total, detail, classe };
+    }
+
+    function majBoutonLancer() {
+      const { bonusDe, avantage } = optionsJet();
+      btnLancer.textContent = 'Lancer '
+        + (avantage ? `2d20 (${avantage > 0 ? 'avantage' : 'désavantage'})` : '1d20')
+        + ` ${signer(bonus)}` + (bonusDe ? ` +${bonusDe}` : '');
+    }
+    caseCondition.addEventListener('change', majBoutonLancer);
+
     btnLancer.addEventListener('click', () => {
-      jet ??= libre ? lancerFormule(demande.cle) : lancerD20(bonus);
+      jet ??= libre ? lancerFormule(demande.cle) : lancerD20();
       if (!jet) return montrerErreur('Formule de dés non reconnue : saisissez votre résultat.');
       envoyer(jet, false);
     });
@@ -200,7 +223,18 @@ export async function initDemandesJoueur(user) {
         getCompetences(demande.personnage_id),
       ]);
       bonus = bonusPourDemande(demande, { perso, carac, competences });
-      btnLancer.textContent = `Lancer 1d20 ${signer(bonus)}`;
+      condition = conditionPourDemande(demande, { carac, competences });
+      if (condition) {
+        const texte = [condition.bonus_de ? '+' + condition.bonus_de : null, condition.condition]
+          .filter(Boolean).join(' — ');
+        // Sans dé ni avantage, la condition n'est qu'un rappel : rien à cocher
+        const applicable = condition.bonus_de || avantageDeCondition(condition.condition);
+        zoneCondition.replaceChildren(applicable
+          ? el('label', {}, caseCondition, el('span', { textContent: texte }))
+          : el('span', { textContent: 'À noter : ' + texte }));
+        zoneCondition.hidden = false;
+      }
+      majBoutonLancer();
       if (!envoiEnCours) btnLancer.disabled = false;
     } catch (err) {
       console.error('[demandes de jet]', err);

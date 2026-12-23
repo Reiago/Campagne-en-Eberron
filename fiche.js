@@ -13,7 +13,7 @@ import {
   getCompagnons, addCompagnon, updateCompagnon, deleteCompagnon,
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
-import { modificateur, bonusMaitrise, caCalculee, sommeBonusCA, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme, STATS, STAT_LABELS, COMP_CARAC, normaliserNom } from './calculs.js';
+import { modificateur, bonusMaitrise, caCalculee, sommeBonusCA, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme, STATS, STAT_LABELS, COMP_CARAC, normaliserNom, avantageDeCondition } from './calculs.js';
 import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel, journaliserJet, initJournalJets } from './des.js';
 import { initDemandesJoueur } from './demandes-jets.js';
 
@@ -429,14 +429,6 @@ function bonusCondModal(titre, valeurs) {
 
 function echapperHtml(texte) {
   return String(texte ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-}
-
-// « Désavantage … » → -1, « Avantage … » → 1, sinon 0.
-function avantageDeCondition(condition) {
-  const c = (condition ?? '').trim().toLowerCase();
-  if (/^d[ée]sav/.test(c)) return -1;
-  if (/^av/.test(c)) return 1;
-  return 0;
 }
 
 function aUnBonusCond(data) {

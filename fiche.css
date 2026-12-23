@@ -1581,6 +1581,8 @@ body.mode-jeu #dj-saisie {
   cursor: text !important;
 }
 
+body.mode-jeu #dj-condition { pointer-events: auto !important; cursor: pointer !important; }
+
 /* En mode jeu, les valeurs de carac prennent l'apparence de texte */
 body.mode-jeu .carac-box-val {
   color: var(--gold-light) !important;

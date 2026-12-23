@@ -31,6 +31,14 @@ export function normaliserNom(str) {
   return (str ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
+// « Désavantage … » → -1, « Avantage … » → 1, sinon 0.
+export function avantageDeCondition(condition) {
+  const c = (condition ?? '').trim().toLowerCase();
+  if (/^d[ée]sav/.test(c)) return -1;
+  if (/^av/.test(c)) return 1;
+  return 0;
+}
+
 export function modificateur(valeur) {
   return Math.floor((valeur - 10) / 2);
 }

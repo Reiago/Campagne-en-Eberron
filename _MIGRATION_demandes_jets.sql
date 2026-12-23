@@ -6,7 +6,8 @@
 --   2. base de PRODUCTION, avant de mettre le site en ligne.
 --
 -- Suivi :
---   [x] exécutée en local   [x] testée   [ ] exécutée en prod
+--   [x] exécutée en local   [x] testée   [x] exécutée en prod (2026-12-23)
+--   [x] en prod, chaque joueur a un compte associé à son personnage (2026-12-23)
 -- ============================================================
 
 BEGIN;

@@ -865,6 +865,17 @@ tr:hover {
   overflow-wrap: anywhere;
 }
 .dj-message { margin-bottom: 1rem; font-size: 16px; font-style: italic; overflow-wrap: anywhere; }
+.dj-condition { margin-bottom: 0.75rem; color: var(--text-main); font-size: 16px; overflow-wrap: anywhere; }
+.dj-condition[hidden] { display: none; }
+.dj-condition label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.dj-condition input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--gold); cursor: pointer; }
 .dj-btn {
   min-height: 44px;
   padding: 0.5rem 1rem;
