@@ -1,5 +1,6 @@
 import { requireAuth, logout, updatePassword } from './auth.js';
 import { initDemandesJoueur } from './demandes-jets.js';
+import { alerteActive, reglerAlerte, alerter } from './alerte.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
 import { getPersonnage, getPersonnageById } from './db.js';
 import {
@@ -62,6 +63,17 @@ THEMES.forEach(({ value, label }) => {
 });
 themeSelect.value = getTheme();
 themeSelect.addEventListener('change', () => setTheme(themeSelect.value));
+
+// ── Alerte des demandes de jet ─────────────────────────────────────────────────
+const caseAlerte = document.getElementById('param-alerte');
+const btnTesterAlerte = document.getElementById('btn-tester-alerte');
+caseAlerte.checked = alerteActive();
+btnTesterAlerte.disabled = !caseAlerte.checked;
+caseAlerte.addEventListener('change', () => {
+  reglerAlerte(caseAlerte.checked);
+  btnTesterAlerte.disabled = !caseAlerte.checked;
+});
+btnTesterAlerte.addEventListener('click', alerter);
 
 // ── Personnage concerné ────────────────────────────────────────────────────────
 let perso = null;

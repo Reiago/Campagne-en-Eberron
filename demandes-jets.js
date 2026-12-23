@@ -9,8 +9,10 @@ import {
 } from './db.js';
 import { modificateur, bonusMaitrise, bonusCompetence, normaliserNom, avantageDeCondition, COMP_CARAC } from './calculs.js';
 import { lancerDe, analyserFormule, calculerJetConditionnel, journaliserJet } from './des.js';
+import { alerter, preparerAlerte } from './alerte.js';
 
 const CLE_REPORTEES = 'demandes-jets-reportees';
+const CLE_SIGNALEES = 'demandes-jets-signalees';
 
 const signer = n => (n >= 0 ? '+' : '−') + Math.abs(n);
 
@@ -67,6 +69,12 @@ export async function initDemandesJoueur(user) {
   const persos = await getPersonnagesDuCompte(user.id);
   if (!persos.length) return;
   const persoIds = persos.map(p => p.id);
+  preparerAlerte();
+
+  // Demandes déjà annoncées par un son : retenues dans l'onglet, pour ne pas
+  // sonner de nouveau à chaque changement de page
+  let signalees = new Set();
+  try { signalees = new Set(JSON.parse(sessionStorage.getItem(CLE_SIGNALEES) || '[]')); } catch { /* stockage bloqué */ }
 
   let enAttente = [];
   let courante = null;       // demande affichée dans la modale
@@ -344,6 +352,12 @@ export async function initDemandesJoueur(user) {
     const liste = await getDemandesEnAttente(persoIds);
     if (envoiEnCours) return;
     enAttente = liste;
+    const nouvelles = liste.filter(d => !signalees.has(d.id));
+    if (nouvelles.length) {
+      nouvelles.forEach(d => signalees.add(d.id));
+      try { sessionStorage.setItem(CLE_SIGNALEES, JSON.stringify([...signalees].slice(-50))); } catch { /* idem */ }
+      alerter();
+    }
     if (courante) {
       // Annulée par le MJ, ou déjà traitée dans un autre onglet
       if (!repondue && !liste.some(d => d.id === courante.id)) suivante();
