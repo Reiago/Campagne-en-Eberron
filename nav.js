@@ -48,6 +48,15 @@ document.addEventListener("DOMContentLoaded", function() {
   if (!container) return;
   container.innerHTML = navHTML;
 
+  // Pied de page commun, sur toutes les pages qui portent le menu
+  const footer = document.createElement("footer");
+  footer.className = "site-footer";
+  footer.innerHTML =
+    '<a href="' + root + 'contact.html">Nous écrire</a>' +
+    '<span class="site-footer-sep" aria-hidden="true">◆</span>' +
+    '<a href="' + root + 'a-propos.html">À propos et mentions</a>';
+  (container.closest(".container") || document.body).appendChild(footer);
+
   const userMenu = container.querySelector(".nav-user");
   const userToggle = container.querySelector(".nav-user-toggle");
   const userList = container.querySelector(".nav-user-menu");

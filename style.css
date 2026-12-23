@@ -803,3 +803,27 @@ td {
 tr:hover {
   background: rgba(201,168,108,0.03);
 }
+
+/* ── Pied de page commun (injecté par nav.js) ── */
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-heading);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.site-footer a {
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.site-footer a:hover { color: var(--gold-light); }
+.site-footer-sep { color: var(--gold-dim); font-size: 8px; line-height: 1; }
+@media print { .site-footer { display: none; } }

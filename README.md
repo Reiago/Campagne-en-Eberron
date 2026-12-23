@@ -47,7 +47,21 @@ La page d’accueil est `index.html` à la racine — configuration par défaut 
 | `races/` | Fiches des 12 races (HTML + sources `.txt`) |
 | `nav.html`, `nav.js` | Navigation commune (`nav.js` adapte les liens selon la page) |
 | `style.css` | Styles globaux |
+| `contact.html`, `contact.js` | Formulaire de contact |
+| `a-propos.html` | Mentions : contenu IA, marques, données personnelles |
 | `*.html` (racine) | Maisons, marques, dons, liens & idéaux |
+
+## Formulaire de contact
+
+Le site étant statique, l'envoi passe par un script Google Apps Script installé dans la boîte Gmail qui reçoit les messages. L'adresse ne figure ni dans les pages, ni dans le code.
+
+1. Connecté au compte Gmail de destination, ouvrir <https://script.google.com> → **Nouveau projet**.
+2. Remplacer le contenu par celui de `outils/contact-apps-script.gs`, puis enregistrer.
+3. Choisir la fonction `tester` → **Exécuter** → accepter les autorisations. Un mail de test doit arriver.
+4. **Déployer** → **Nouveau déploiement** → type **Application Web** ; *Exécuter en tant que* : **Moi** ; *Qui a accès* : **Tout le monde**.
+5. Copier l'URL (terminée par `/exec`) dans `CONTACT_URL`, au début de `contact.js`.
+
+Après une modification du script : **Déployer** → **Gérer les déploiements** → modifier → **Nouvelle version** (l'URL ne change pas).
 
 ## Licence
 

@@ -46,7 +46,7 @@ modifier les modèles. Le SMTP perso règle les quatre points.
 
 ### SMTP via Gmail (choix retenu : une poignée de joueurs)
 
-1. **Compte Gmail dédié** (conseillé), par exemple `archives.eberron@gmail.com` :
+1. **Compte Gmail dédié** (conseillé), réservé au site :
    c'est l'adresse que verront les joueurs, et le mot de passe d'application
    donne accès à toute la boîte.
 2. **Validation en deux étapes** : <https://myaccount.google.com/security> →
