@@ -52,18 +52,29 @@ export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonna
     const intitule = el('input', { type: 'text', id: 'dj-intitule', placeholder: 'Dégâts de chute', maxLength: 80 });
     const message = el('input', { type: 'text', id: 'dj-message', maxLength: 300,
       placeholder: 'Un bruit étouffé derrière la porte…' });
+    const dd = el('input', { type: 'number', id: 'dj-dd', min: '1', max: '99', step: '1', inputMode: 'numeric' });
+    const ddVisible = el('input', { type: 'checkbox', id: 'dj-dd-visible' });
+    const secret = el('input', { type: 'checkbox', id: 'dj-secret' });
+    const option = (input, texte) => el('label', { className: 'modal-option' }, input, texte);
+    const oDdVisible = option(ddVisible, 'Montrer aux joueurs s\'ils réussissent ou échouent');
+    const oSecret = option(secret, 'Jet secret : les joueurs lancent, moi seul vois le résultat');
     const champ = (label, input) => el('div', { className: 'dj-champ' },
       el('label', { htmlFor: input.id, textContent: label }), input);
     const cComp = champ('Compétence', comp);
     const cStat = champ('Caractéristique', stat);
     const cFormule = champ('Dés à lancer', formule);
     const cIntitule = champ('Intitulé', intitule);
+    const cDd = champ('DD (facultatif)', dd);
     const majChamps = () => {
+      cDd.hidden = type.value === 'initiative';
+      oDdVisible.hidden = cDd.hidden || secret.checked || !dd.value.trim();
       cComp.hidden = type.value !== 'competence';
       cStat.hidden = !['sauvegarde', 'caracteristique'].includes(type.value);
       cFormule.hidden = cIntitule.hidden = type.value !== 'libre';
     };
     type.addEventListener('change', majChamps);
+    secret.addEventListener('change', majChamps);
+    dd.addEventListener('input', majChamps);
     majChamps();
 
     const ok = await modale({
@@ -71,6 +82,7 @@ export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonna
       contenu: el('div', {},
         el('p', { className: 'dj-mj-qui' }, 'À qui ? ', tous), liste,
         champ('Type de jet', type), cComp, cStat, cFormule, cIntitule,
+        cDd, oDdVisible, oSecret,
         champ('Message aux joueurs (facultatif)', message)),
       boutons: [
         { label: 'Envoyer la demande', classe: 'btn-modal-primary', valeur: true },
@@ -81,6 +93,8 @@ export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonna
         if (type.value === 'libre' && !analyserFormule(formule.value)?.des.length) {
           return 'Formule de dés non reconnue. Exemples : 1d20, 2d6+3.';
         }
+        // validity : un champ numérique mal rempli a une valeur vide
+        if (!cDd.hidden && !dd.validity.valid) return 'Le DD doit être un nombre entier de 1 à 99.';
         return null;
       },
     });
@@ -101,7 +115,12 @@ export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonna
     bouton.disabled = true;
     setStatut('Envoi…');
     try {
-      await addDemandesJets(ids, { type_jet: type.value, ...jet, message: message.value.trim() || null });
+      await addDemandesJets(ids, {
+        type_jet: type.value, ...jet, message: message.value.trim() || null,
+        dd: cDd.hidden || !dd.value ? null : Number(dd.value),
+        dd_visible: !oDdVisible.hidden && ddVisible.checked,
+        secret: secret.checked,
+      });
       setStatut('Demande envoyée.');
       await rafraichir();
     } catch (err) {
@@ -141,12 +160,15 @@ export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonna
       return el('div', { className: 'dj-mj-groupe' },
         el('div', { className: 'dj-mj-entete' },
           el('span', { className: 'dj-mj-titre', textContent: d0.libelle }),
-          el('span', { className: 'dj-mj-heure', textContent: heure })),
+          el('span', { className: 'dj-mj-heure', textContent:
+            [d0.dd ? `DD ${d0.dd}` : null, d0.secret ? 'Secret' : null, heure].filter(Boolean).join(' · ') })),
         d0.message ? el('p', { className: 'dj-mj-message', textContent: d0.message }) : null,
         el('ul', {}, ...lignes.map(d => el('li', {},
-          el('span', { className: 'dj-mj-nom', textContent: d.personnage?.nom || '(sans nom)' }),
-          el('span', { className: 'dj-mj-detail', textContent:
-            d.statut === 'fait' ? d.detail ?? '' : d.statut === 'annule' ? 'Annulé' : 'En attente…' }),
+          el('span', { className: 'dj-mj-nom' }, d.personnage?.nom || '(sans nom)',
+            el('span', { className: 'dj-mj-detail', textContent:
+              d.statut === 'fait' ? d.detail ?? '' : d.statut === 'annule' ? 'Annulé' : 'En attente…' })),
+          el('span', { className: 'dj-mj-verdict ' + (d.reussite ? 'reussite' : 'echec'),
+            textContent: d.reussite == null ? '' : d.reussite ? 'Réussite' : 'Échec' }),
           el('span', { className: 'dj-mj-total', textContent: d.statut === 'fait' ? d.resultat : '' })))),
         btnAnnuler);
     }));

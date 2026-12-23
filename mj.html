@@ -368,7 +368,7 @@
     }
     .dj-mj-entete { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
     .dj-mj-titre { font-family: var(--font-heading); font-weight: 600; color: var(--gold); overflow-wrap: anywhere; }
-    .dj-mj-heure { font-size: 13px; color: var(--text-dim); }
+    .dj-mj-heure { font-size: 13px; color: var(--text-dim); white-space: nowrap; }
     .dj-mj-message { font-style: italic; color: var(--text-muted); font-size: 0.95rem; overflow-wrap: anywhere; }
     .dj-mj-groupe ul { list-style: none; margin: 0.4rem 0; }
     .dj-mj-groupe li {
@@ -379,7 +379,11 @@
       padding: 0.3rem 0;
     }
     .dj-mj-nom { overflow-wrap: anywhere; }
-    .dj-mj-detail { font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; text-align: right; }
+    .dj-mj-detail { display: block; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+    .dj-mj-verdict { font-size: 14px; font-weight: 600; }
+    .dj-mj-verdict.reussite { color: var(--green-accent); }
+    .dj-mj-verdict.echec { color: #D4806A; }
+    .modal-option[hidden] { display: none; }
     .dj-mj-total {
       font-family: var(--font-heading);
       font-size: 1.15rem;

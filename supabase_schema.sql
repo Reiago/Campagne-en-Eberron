@@ -548,7 +548,7 @@ CREATE TABLE graphe_instantanes (
 
 -- ══════════════════════════════════════════════════════════════
 -- DEMANDES DE JET (MJ → joueurs)
--- Migration correspondante : _MIGRATION_demandes_jets.sql
+-- Migrations correspondantes : _MIGRATION_demandes_jets.sql puis _MIGRATION_demandes_jets_2.sql
 -- ══════════════════════════════════════════════════════════════
 
 CREATE TABLE demandes_jets (
@@ -568,7 +568,15 @@ CREATE TABLE demandes_jets (
   saisie_manuelle boolean     NOT NULL DEFAULT false,
   created_at      timestamptz NOT NULL DEFAULT now(),
   repondu_at      timestamptz,
-  CHECK (statut <> 'fait' OR resultat IS NOT NULL)
+  -- DD facultatif ; dd_visible : le joueur voit « Réussite » ou « Échec »
+  dd              int         CHECK (dd BETWEEN 1 AND 99),
+  dd_visible      boolean     NOT NULL DEFAULT false,
+  -- secret : le joueur lance les dés, seul le MJ voit le résultat
+  secret          boolean     NOT NULL DEFAULT false,
+  -- NULL sans DD ou tant que le joueur n'a pas répondu
+  reussite        boolean     GENERATED ALWAYS AS (resultat >= dd) STORED,
+  CHECK (statut <> 'fait' OR resultat IS NOT NULL),
+  CONSTRAINT demandes_jets_secret_sans_verdict CHECK (NOT (secret AND dd_visible))
 );
 
 

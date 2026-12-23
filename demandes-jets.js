@@ -125,11 +125,22 @@ export async function initDemandesJoueur(user) {
 
     const btnLancer = el('button', { type: 'button', className: 'dj-btn dj-btn-lancer', disabled: !libre,
       textContent: libre ? `Lancer ${demande.cle}` : 'Lancer 1d20' });
-    const saisie = el('input', { type: 'number', step: '1', min: '-99', max: '9999', inputMode: 'numeric', id: 'dj-saisie' });
+    // Saisie des dés du joueur : son d20 seul (le site ajoute le bonus), ou le total
+    let saisirTotal = libre;
+    const saisie = el('input', { type: 'number', step: '1', inputMode: 'numeric', id: 'dj-saisie' });
+    const labelSaisie = el('label', { htmlFor: 'dj-saisie' });
+    const saisieBonus = el('input', { type: 'number', step: '1', inputMode: 'numeric', id: 'dj-saisie-bonus' });
+    const labelBonus = el('label', { htmlFor: 'dj-saisie-bonus' });
+    const champBonus = el('div', { className: 'dj-champ-saisie', hidden: true }, labelBonus, saisieBonus);
     const btnSaisie = el('button', { type: 'submit', className: 'dj-btn', textContent: 'Envoyer' });
-    const form = el('form', { className: 'dj-form', noValidate: true },
-      el('label', { htmlFor: 'dj-saisie', textContent: 'Ou saisir le total de vos dés, bonus compris' }),
-      el('div', { className: 'dj-form-ligne' }, saisie, btnSaisie));
+    const btnBascule = el('button', { type: 'button', className: 'dj-bascule', hidden: libre });
+    // Jet secret : pas de saisie, le joueur verrait forcément ses propres dés
+    const form = el('form', { className: 'dj-form', noValidate: true, hidden: demande.secret },
+      el('p', { className: 'dj-form-titre', textContent: 'Ou avec vos propres dés' }),
+      el('div', { className: 'dj-form-ligne' },
+        el('div', { className: 'dj-champ-saisie' }, labelSaisie, saisie), champBonus, btnSaisie),
+      btnBascule);
+    const champsSaisie = [btnSaisie, saisie, saisieBonus, btnBascule];
     const erreur = el('p', { className: 'dj-erreur', hidden: true });
     erreur.setAttribute('role', 'alert');
     const btnPlusTard = el('button', { type: 'button', className: 'dj-btn dj-btn-discret', textContent: 'Plus tard' });
@@ -139,7 +150,10 @@ export async function initDemandesJoueur(user) {
     const zoneCondition = el('div', { className: 'dj-condition', hidden: true });
     const caseCondition = el('input', { type: 'checkbox', id: 'dj-condition' });
 
-    box.replaceChildren(...entete(demande), zoneCondition, btnLancer, form, erreur,
+    const avisSecret = demande.secret
+      ? el('p', { className: 'dj-secret', textContent: 'Jet secret : seul le MJ verra le résultat.' }) : '';
+
+    box.replaceChildren(...entete(demande), avisSecret, zoneCondition, btnLancer, form, erreur,
       el('div', { className: 'dj-pied' },
         el('span', { textContent: restantes > 0 ? `Encore ${restantes} autre${restantes > 1 ? 's' : ''} ensuite` : '' }),
         btnPlusTard));
@@ -152,25 +166,27 @@ export async function initDemandesJoueur(user) {
     async function envoyer(reponse, manuelle) {
       if (envoiEnCours) return;
       envoiEnCours = true;
-      [btnLancer, btnSaisie, saisie, btnPlusTard, caseCondition].forEach(b => { b.disabled = true; });
+      [btnLancer, btnPlusTard, caseCondition, ...champsSaisie].forEach(b => { b.disabled = true; });
       montrerErreur('');
       try {
-        const ok = await repondreDemandeJet(demande.id, {
+        const retour = await repondreDemandeJet(demande.id, {
           resultat: reponse.resultat, detail: reponse.detail, saisie_manuelle: manuelle,
         });
         enAttente = enAttente.filter(d => d.id !== demande.id);
-        if (ok) {
-          journaliserJet({ label: demande.libelle + ' (demande du MJ)', detail: reponse.detail,
-            total: reponse.resultat, classe: reponse.classe });
+        if (retour) {
+          journaliserJet(demande.secret
+            ? { label: demande.libelle + ' (jet secret)', detail: 'Résultat connu du MJ seul', total: '—' }
+            : { label: demande.libelle + ' (demande du MJ)', detail: reponse.detail,
+              total: reponse.resultat, classe: reponse.classe });
         }
-        montrerResultat(demande, reponse, ok);
+        montrerResultat(demande, reponse, retour);
       } catch (err) {
         console.error('[demandes de jet]', err);
         montrerErreur('Envoi impossible : vérifiez votre connexion, puis réessayez.');
         btnPlusTard.disabled = false;
         btnLancer.disabled = false;
-        if (jet) btnLancer.textContent = `Renvoyer mon jet (${jet.resultat})`;
-        else { btnSaisie.disabled = false; saisie.disabled = false; caseCondition.disabled = false; }
+        if (jet) btnLancer.textContent = 'Renvoyer mon jet' + (demande.secret ? '' : ` (${jet.resultat})`);
+        else [caseCondition, ...champsSaisie].forEach(b => { b.disabled = false; });
       } finally {
         envoiEnCours = false;
       }
@@ -190,7 +206,55 @@ export async function initDemandesJoueur(user) {
         + (avantage ? `2d20 (${avantage > 0 ? 'avantage' : 'désavantage'})` : '1d20')
         + ` ${signer(bonus)}` + (bonusDe ? ` +${bonusDe}` : '');
     }
-    caseCondition.addEventListener('change', majBoutonLancer);
+    caseCondition.addEventListener('change', () => { majBoutonLancer(); majSaisie(); });
+
+    // Réponse correspondant aux champs remplis, ou { erreur, champ }
+    function lireSaisie() {
+      const entier = (champ, min, max) => {
+        const n = Number(champ.value);
+        return champ.value.trim() !== '' && Number.isInteger(n) && n >= min && n <= max ? n : null;
+      };
+      if (saisirTotal) {
+        const total = entier(saisie, -99, 9999);
+        if (total === null) return { erreur: 'Entrez un nombre entier.', champ: saisie };
+        return { resultat: total, detail: 'Dés du joueur', classe: '' };
+      }
+      const d20 = entier(saisie, 1, 20);
+      if (d20 === null) return { erreur: 'Entrez le nombre lu sur votre d20, de 1 à 20.', champ: saisie };
+      const { bonusDe, avantage } = optionsJet();
+      let resultat = d20 + bonus;
+      let detail = `1d20${avantage ? (avantage > 0 ? ' av.' : ' désav.') : ''} (${d20}) ${signer(bonus)}`;
+      if (bonusDe) {
+        const de = entier(saisieBonus, -99, 999);
+        if (de === null) return { erreur: `Entrez aussi le résultat de votre ${bonusDe}.`, champ: saisieBonus };
+        resultat += de;
+        detail += ` + ${bonusDe} (${de})`;
+      }
+      return { resultat, detail: detail + ', dés du joueur',
+        classe: d20 === 20 ? 'critique' : d20 === 1 ? 'echec-critique' : '' };
+    }
+
+    function majSaisie() {
+      const { bonusDe, avantage } = optionsJet();
+      labelSaisie.textContent = saisirTotal ? 'Total, bonus compris'
+        : avantage ? `Votre d20 gardé (le plus ${avantage > 0 ? 'haut' : 'bas'})` : 'Votre d20, sans bonus';
+      labelBonus.textContent = `Votre ${bonusDe}`;
+      champBonus.hidden = saisirTotal || !bonusDe;
+      btnBascule.textContent = saisirTotal ? 'Saisir seulement mon d20' : 'Saisir plutôt le total';
+      const lu = lireSaisie();
+      btnSaisie.textContent = saisirTotal || lu.erreur ? 'Envoyer' : `Envoyer ${lu.resultat}`;
+    }
+    [saisie, saisieBonus].forEach(c => c.addEventListener('input', () => { montrerErreur(''); majSaisie(); }));
+    btnBascule.addEventListener('click', () => {
+      saisirTotal = !saisirTotal;
+      saisie.value = '';
+      montrerErreur('');
+      majSaisie();
+      saisie.focus();
+    });
+    majSaisie();
+    // Le d20 seul n'a de sens qu'une fois le bonus lu sur la fiche
+    champsSaisie.forEach(c => { c.disabled = !libre; });
 
     btnLancer.addEventListener('click', () => {
       jet ??= libre ? lancerFormule(demande.cle) : lancerD20();
@@ -199,13 +263,13 @@ export async function initDemandesJoueur(user) {
     });
     form.addEventListener('submit', e => {
       e.preventDefault();
-      const total = Number(saisie.value);
-      if (saisie.value.trim() === '' || !Number.isInteger(total) || total < -99 || total > 9999) {
-        montrerErreur('Entrez un nombre entier.');
-        saisie.focus();
+      const lu = lireSaisie();
+      if (lu.erreur) {
+        montrerErreur(lu.erreur);
+        lu.champ.focus();
         return;
       }
-      envoyer({ resultat: total, detail: 'Dés du joueur', classe: '' }, true);
+      envoyer(lu, true);
     });
     btnPlusTard.addEventListener('click', plusTard);
 
@@ -235,21 +299,36 @@ export async function initDemandesJoueur(user) {
         zoneCondition.hidden = false;
       }
       majBoutonLancer();
-      if (!envoiEnCours) btnLancer.disabled = false;
+      majSaisie();
+      [btnLancer, ...champsSaisie].forEach(b => { b.disabled = false; });
     } catch (err) {
       console.error('[demandes de jet]', err);
-      montrerErreur('Bonus introuvable : saisissez votre résultat.');
+      if (demande.secret) {
+        montrerErreur('Bonus introuvable : rechargez la page pour réessayer.');
+        return;
+      }
+      saisirTotal = true;
+      majSaisie();
+      champsSaisie.forEach(c => { c.disabled = false; });
+      btnBascule.hidden = true;
+      montrerErreur('Bonus introuvable : saisissez votre total.');
     }
   }
 
-  function montrerResultat(demande, reponse, ok) {
+  // `retour` : { reussite }, ou null si la demande n'attendait plus de réponse
+  function montrerResultat(demande, reponse, retour) {
     repondue = true;
     const btn = el('button', { type: 'button', className: 'dj-btn',
       textContent: enAttente.some(d => !reportees.has(d.id)) ? 'Jet suivant' : 'Fermer' });
     btn.addEventListener('click', suivante);
-    const corps = ok
-      ? [
+    const verdict = retour && demande.dd_visible && retour.reussite != null
+      ? el('p', { className: 'dj-verdict ' + (retour.reussite ? 'reussite' : 'echec'),
+        textContent: retour.reussite ? 'Réussite' : 'Échec' }) : '';
+    const corps = retour && demande.secret
+      ? [el('p', { className: 'dj-message', textContent: 'Les dés sont lancés. Seul le MJ connaît le résultat.' })]
+      : retour ? [
         el('p', { className: 'dj-total ' + reponse.classe, textContent: reponse.resultat }),
+        verdict,
         el('p', { className: 'dj-detail', textContent: reponse.detail }),
         el('p', { className: 'dj-detail', textContent: 'Résultat envoyé au MJ.' }),
       ]

@@ -1573,7 +1573,8 @@ body.mode-jeu textarea {
 }
 
 /* Modale des demandes de jet du MJ : la saisie reste active en Mode Jeu */
-body.mode-jeu #dj-saisie {
+body.mode-jeu #dj-saisie,
+body.mode-jeu #dj-saisie-bonus {
   pointer-events: auto !important;
   background: var(--stone) !important;
   border-color: var(--border-strong) !important;

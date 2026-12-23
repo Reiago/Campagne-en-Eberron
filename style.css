@@ -894,11 +894,14 @@ tr:hover {
 .dj-btn-lancer:hover:not(:disabled) { background: var(--gold-light); }
 .dj-btn-discret { border-color: transparent; color: var(--text-muted); }
 .dj-form { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-.dj-form label { display: block; margin-bottom: 0.4rem; color: var(--text-muted); font-size: 15px; }
-.dj-form-ligne { display: flex; gap: 0.6rem; }
+.dj-form[hidden], .dj-champ-saisie[hidden], .dj-bascule[hidden] { display: none; }
+.dj-form-titre { margin-bottom: 0.5rem; font-size: 16px; }
+.dj-form label { display: block; margin-bottom: 0.3rem; color: var(--text-muted); font-size: 15px; }
+.dj-form-ligne { display: flex; align-items: flex-end; gap: 0.6rem; }
+.dj-champ-saisie { flex: 1; min-width: 0; }
 .dj-form-ligne input {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
+  min-height: 44px;
   padding: 0.4rem 0.6rem;
   background: var(--stone);
   border: 1px solid var(--border-strong);
@@ -909,6 +912,21 @@ tr:hover {
   text-align: center;
 }
 .dj-erreur { margin-top: 0.75rem; color: #D4806A; font-size: 15px; }
+.dj-bascule {
+  min-height: 44px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+}
+.dj-bascule:hover { color: var(--gold); }
+.dj-secret { margin-bottom: 0.75rem; color: var(--text-muted); font-size: 15px; }
+.dj-verdict { font-family: var(--font-heading); font-size: 1.3rem; font-weight: 600; }
+.dj-verdict.reussite { color: var(--green-accent); }
+.dj-verdict.echec { color: #D87060; }
 .dj-pied {
   display: flex;
   align-items: center;

@@ -550,6 +550,8 @@ export async function getPersonnagesDuCompte(userId) {
   return data;
 }
 
+// Le DD n'est jamais lu côté joueur : la base calcule `reussite`, affichée
+// seulement si le MJ l'a voulu (dd_visible).
 // Une ligne par personnage, reliées par un même groupe_id.
 export async function addDemandesJets(personnageIds, demande) {
   // Pas de crypto.randomUUID() : absent hors https (site local ouvert par son IP)
@@ -585,7 +587,7 @@ export async function getDemandesRecentes() {
 export async function getDemandesEnAttente(personnageIds) {
   const { data, error } = await supabase
     .from('demandes_jets')
-    .select('id, personnage_id, type_jet, cle, libelle, message')
+    .select('id, personnage_id, type_jet, cle, libelle, message, dd_visible, secret')
     .in('personnage_id', personnageIds)
     .eq('statut', 'en_attente')
     .gte('created_at', debutDemandes())
@@ -594,15 +596,16 @@ export async function getDemandesEnAttente(personnageIds) {
   return data;
 }
 
-// Renvoie false si la demande n'attend plus de réponse (annulée ou déjà faite).
+// Renvoie { reussite } (null sans DD), ou null si la demande n'attend plus de
+// réponse (annulée ou déjà faite).
 export async function repondreDemandeJet(id, reponse) {
   const { data, error } = await supabase.from('demandes_jets')
     .update({ ...reponse, statut: 'fait', repondu_at: new Date().toISOString() })
     .eq('id', id)
     .eq('statut', 'en_attente')
-    .select('id');
+    .select('reussite');
   if (error) throw error;
-  return data.length > 0;
+  return data[0] ?? null;
 }
 
 // Appelle `rafraichir` tout de suite, puis à chaque changement. Le temps réel est
