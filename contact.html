@@ -1,0 +1,118 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    try {
+      var t = localStorage.getItem('eberron-theme');
+      if (t && t !== 'eberron-gold') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
+  <title>Nous écrire — Eberron</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script type="module" src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Macondo&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .contact-form { max-width: 600px; margin: 0 auto; }
+    .contact-champ { margin-bottom: 1.25rem; }
+    .contact-champ label {
+      display: block;
+      font-family: var(--font-heading);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+    }
+    .contact-champ input,
+    .contact-champ textarea {
+      width: 100%;
+      background: var(--stone-light);
+      border: 1px solid var(--border-strong);
+      border-radius: 2px;
+      color: var(--text-main);
+      font-family: var(--font-body);
+      font-size: 1rem;
+      line-height: 1.5;
+      padding: 0.6rem 0.8rem;
+    }
+    .contact-champ textarea { resize: vertical; }
+    .contact-champ input:focus-visible,
+    .contact-champ textarea:focus-visible { outline: 1px solid var(--gold); border-color: var(--gold); }
+    /* Remplissage automatique : le navigateur impose son fond clair, qu'on ne peut
+       que recouvrir par une ombre intérieure */
+    .contact-champ input:autofill,
+    .contact-champ textarea:autofill {
+      box-shadow: 0 0 0 100px var(--stone-light) inset;
+      -webkit-text-fill-color: var(--text-main);
+      caret-color: var(--text-main);
+    }
+    .contact-piege { position: absolute; left: -9999px; }
+    .contact-envoi {
+      width: 100%;
+      background: transparent;
+      border: 1px solid var(--gold-dim);
+      border-radius: 2px;
+      color: var(--gold-light);
+      cursor: pointer;
+      font-family: var(--font-heading);
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      padding: 0.75rem;
+      transition: background 0.2s, color 0.2s;
+    }
+    .contact-envoi:hover:not(:disabled) { background: var(--gold-dim); color: var(--stone); }
+    .contact-envoi:disabled { opacity: 0.5; cursor: not-allowed; }
+    .contact-statut { margin-top: 1rem; text-align: center; }
+    .contact-statut:empty { display: none; }
+    .contact-statut.ok,
+    .contact-statut.erreur { border: 1px solid var(--border-strong); border-radius: 2px; padding: 0.6rem 0.8rem; }
+    .contact-statut.erreur { border-color: var(--red-accent); }
+    .contact-note { margin-top: 1rem; font-size: 14px; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div id="nav-container"></div>
+
+  <header class="header-accueil">
+    <div class="eyebrow">Archives du Khorvaire</div>
+    <h1>Nous écrire</h1>
+    <p class="subtitle">Une question, une erreur à signaler, une demande de retrait ?</p>
+  </header>
+
+  <form class="contact-form" id="contact-form">
+    <div class="contact-champ">
+      <label for="contact-nom">Nom</label>
+      <input type="text" id="contact-nom" name="nom" maxlength="100" required autocomplete="name" />
+    </div>
+    <div class="contact-champ">
+      <label for="contact-email">Votre e-mail (pour vous répondre)</label>
+      <input type="email" id="contact-email" name="email" maxlength="200" required autocomplete="email" />
+    </div>
+    <div class="contact-champ">
+      <label for="contact-sujet">Sujet</label>
+      <input type="text" id="contact-sujet" name="sujet" maxlength="150" required autocomplete="off" />
+    </div>
+    <div class="contact-champ">
+      <label for="contact-message">Message</label>
+      <textarea id="contact-message" name="message" rows="8" maxlength="5000" required></textarea>
+    </div>
+    <!-- Piège à robots : invisible pour un humain, doit rester vide -->
+    <div class="contact-piege" aria-hidden="true">
+      <label for="contact-site">Ne pas remplir</label>
+      <input type="text" id="contact-site" name="site" tabindex="-1" autocomplete="off" />
+    </div>
+    <button type="submit" class="contact-envoi" id="contact-envoi">Envoyer le message</button>
+    <p class="contact-statut" id="contact-statut" role="status"></p>
+    <p class="contact-note">Votre nom, votre e-mail et votre message servent uniquement à vous répondre. Ils sont transmis par les services de Google (Apps Script et Gmail).</p>
+  </form>
+</div>
+<script src="nav.js"></script>
+<script src="contact.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    try {
+      var t = localStorage.getItem('eberron-theme');
+      if (t && t !== 'eberron-gold') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
+  <title>À propos et mentions — Eberron</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script type="module" src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Macondo&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>.lore-block a { color: var(--gold-light); }</style>
+</head>
+<body>
+<div class="container">
+  <div id="nav-container"></div>
+
+  <header class="header-accueil">
+    <div class="eyebrow">Archives du Khorvaire</div>
+    <h1>À propos</h1>
+    <p class="subtitle">Ce qu'est ce site, et ce qu'il n'est pas</p>
+  </header>
+
+  <div class="section-label">Un site de table</div>
+  <div class="lore-block">
+    <p>Ce site accompagne la campagne de jeu de rôle d'un groupe d'amis. Il sert à garder la trace de nos parties, à gérer nos personnages et à prolonger le plaisir du jeu. C'est un <strong>projet récréatif, gratuit et sans but lucratif</strong> : il ne comporte ni vente, ni publicité.</p>
+  </div>
+
+  <div class="section-label">Contenu généré par IA</div>
+  <div class="lore-block">
+    <p>Le site et son contenu sont <strong>principalement générés à l'aide d'intelligences artificielles</strong> : code, textes, illustrations, bande dessinée, podcasts et musique. Ils s'appuient sur ce qui se passe à notre table.</p>
+    <p>Ce contenu peut donc comporter des erreurs, des incohérences ou des écarts avec l'univers officiel. Il ne remplace pas les livres de règles et de contexte, qui font seuls référence.</p>
+  </div>
+
+  <div class="section-label">Eberron et Dungeons &amp; Dragons</div>
+  <div class="lore-block">
+    <p>Eberron est un univers créé par Keith Baker et publié pour Dungeons &amp; Dragons. <strong>Eberron, Dungeons &amp; Dragons et D&amp;D sont des marques de Wizards of the Coast LLC</strong>, filiale de Hasbro. Les éléments issus de ces univers restent la propriété de leurs ayants droit.</p>
+    <p>Ce site est une création de fans <strong>non officielle</strong>, réalisée dans l'esprit de la <a href="https://company.wizards.com/en/legal/fancontentpolicy" target="_blank" rel="noopener">politique de Wizards of the Coast sur les contenus de fans</a> (en anglais). Il n'est ni affilié à Wizards of the Coast, ni approuvé, ni soutenu par elle.</p>
+    <p>Pour découvrir l'univers, procurez-vous les ouvrages officiels : ce sont eux qui font vivre Eberron.</p>
+  </div>
+
+  <div class="section-label">Personnages et récits</div>
+  <div class="lore-block">
+    <p>Les histoires racontées ici sont des fictions. Toute ressemblance avec des personnes réelles serait fortuite. L'univers est sombre par moments : certains récits et certaines images évoquent la violence ou l'horreur.</p>
+  </div>
+
+  <div class="section-label">Données personnelles</div>
+  <div class="lore-block">
+    <p>Les comptes sont réservés aux participants de la campagne. L'adresse e-mail et les fiches de personnage sont conservées chez Supabase et ne servent qu'au fonctionnement du site. Le navigateur garde en mémoire la connexion et quelques préférences, comme le thème choisi. Le site n'utilise pas d'outil de mesure d'audience.</p>
+    <p>Le site est hébergé par GitHub Pages et charge ses polices depuis Google Fonts : ces services reçoivent, comme tout serveur web, l'adresse IP des visiteurs.</p>
+  </div>
+
+  <div class="section-label">Signaler un problème</div>
+  <div class="lore-block">
+    <p>Vous êtes ayant droit et souhaitez le retrait d'un contenu, vous voulez faire supprimer vos données ou vous avez repéré une erreur ? <a href="contact.html">Écrivez-nous</a>, nous ferons le nécessaire.</p>
+  </div>
+
+  <div class="ornament">— ⬥ —</div>
+</div>
+<script src="nav.js"></script>
+</body>
+</html>
