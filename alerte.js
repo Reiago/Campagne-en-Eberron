@@ -49,33 +49,31 @@ export function preparerAlerte() {
   }, { passive: true }));
 }
 
-// Trois gouttes d'eau, synthétisées (aucun fichier à charger) : la hauteur d'une
-// goutte grimpe très vite pendant que le son s'éteint.
-function jouerGouttes() {
+// Une goutte d'eau, synthétisée (aucun fichier à charger) : la hauteur grimpe très
+// vite pendant que le son s'éteint.
+function jouerGoutte() {
   // Au carré : l'oreille perçoit alors une progression régulière du curseur
   const force = (volumeAlerte() / 100) ** 2;
   if (!force) return;
-  [[520, 0, 1], [700, 0.17, 0.7], [450, 0.42, 0.85]].forEach(([frequence, retard, intensite]) => {
-    const debut = audio.currentTime + 0.02 + retard;
-    const goutte = audio.createOscillator();
-    const volume = audio.createGain();
-    goutte.type = 'sine';
-    goutte.frequency.setValueAtTime(frequence, debut);
-    goutte.frequency.exponentialRampToValueAtTime(frequence * 2.6, debut + 0.09);
-    volume.gain.setValueAtTime(0, debut);
-    volume.gain.linearRampToValueAtTime(0.9 * force * intensite, debut + 0.006);
-    volume.gain.exponentialRampToValueAtTime(0.0001, debut + 0.16);
-    goutte.connect(volume).connect(audio.destination);
-    goutte.start(debut);
-    goutte.stop(debut + 0.18);
-  });
+  const debut = audio.currentTime + 0.02;
+  const goutte = audio.createOscillator();
+  const volume = audio.createGain();
+  goutte.type = 'sine';
+  goutte.frequency.setValueAtTime(450, debut);
+  goutte.frequency.exponentialRampToValueAtTime(1170, debut + 0.09);
+  volume.gain.setValueAtTime(0, debut);
+  volume.gain.linearRampToValueAtTime(0.765 * force, debut + 0.006);
+  volume.gain.exponentialRampToValueAtTime(0.0001, debut + 0.16);
+  goutte.connect(volume).connect(audio.destination);
+  goutte.start(debut);
+  goutte.stop(debut + 0.18);
 }
 
 export async function alerter() {
   if (!alerteActive()) return;
   if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.([200, 100, 200]);
   try {
-    if (await reveillerAudio()) jouerGouttes();
+    if (await reveillerAudio()) jouerGoutte();
   } catch (err) {
     console.warn('[alerte] son indisponible', err);
   }
