@@ -584,6 +584,20 @@ export async function getDemandesRecentes() {
   return data;
 }
 
+// Requête à part : getDemandesRecentes est plafonnée, un combat suivi de nombreux
+// jets y perdrait son initiative. Les demandes annulées sont ignorées.
+export async function getInitiativesRecentes() {
+  const { data, error } = await supabase
+    .from('demandes_jets')
+    .select('personnage_id, statut, resultat, detail, created_at, personnage:personnages(nom)')
+    .eq('type_jet', 'initiative')
+    .neq('statut', 'annule')
+    .gte('created_at', debutDemandes())
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
 export async function getDemandesEnAttente(personnageIds) {
   const { data, error } = await supabase
     .from('demandes_jets')

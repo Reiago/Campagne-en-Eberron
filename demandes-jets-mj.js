@@ -13,7 +13,7 @@ const TYPES = {
   libre: 'Autre jet (formule de dés)',
 };
 
-const el = (tag, props = {}, ...enfants) => {
+export const el = (tag, props = {}, ...enfants) => {
   const n = Object.assign(document.createElement(tag), props);
   n.append(...enfants.filter(e => e != null));
   return n;
