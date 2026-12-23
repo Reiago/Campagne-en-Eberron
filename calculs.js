@@ -1,5 +1,36 @@
 // Moteur de calcul D&D 5e — fonctions pures
 
+export const STATS = ['force', 'dexterite', 'constitution', 'intelligence', 'sagesse', 'charisme'];
+export const STAT_LABELS = {
+  force: 'Force', dexterite: 'Dextérité', constitution: 'Constitution',
+  intelligence: 'Intelligence', sagesse: 'Sagesse', charisme: 'Charisme',
+};
+
+// Clés sans accents ni majuscules pour un matching robuste quelle que soit
+// la casse ou la présence d'accents renvoyée par la base de données.
+export const COMP_CARAC = {
+  'acrobaties': 'dexterite', 'arcanes': 'intelligence', 'athletisme': 'force',
+  'discretion': 'dexterite', 'dressage': 'sagesse', 'escamotage': 'dexterite',
+  'histoire': 'intelligence', 'intimidation': 'charisme', 'investigation': 'intelligence',
+  'medecine': 'sagesse', 'nature': 'intelligence', 'perception': 'sagesse',
+  'perspicacite': 'sagesse', 'persuasion': 'charisme', 'religion': 'intelligence',
+  'representation': 'charisme', 'survie': 'sagesse', 'tromperie': 'charisme',
+};
+// Libellés accentués des compétences (les noms en base sont sans accents).
+export const COMP_LABELS = {
+  acrobaties: 'Acrobaties', arcanes: 'Arcanes', athletisme: 'Athlétisme',
+  discretion: 'Discrétion', dressage: 'Dressage', escamotage: 'Escamotage',
+  histoire: 'Histoire', intimidation: 'Intimidation', investigation: 'Investigation',
+  medecine: 'Médecine', nature: 'Nature', perception: 'Perception',
+  perspicacite: 'Perspicacité', persuasion: 'Persuasion', religion: 'Religion',
+  representation: 'Représentation', survie: 'Survie', tromperie: 'Tromperie',
+};
+
+// Supprime accents + met en minuscules pour la recherche dans COMP_CARAC.
+export function normaliserNom(str) {
+  return (str ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+
 export function modificateur(valeur) {
   return Math.floor((valeur - 10) / 2);
 }

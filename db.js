@@ -534,3 +534,89 @@ export async function bulkInsertGraphe(personnages, liens) {
     if (error) throw error;
   }
 }
+
+// ── Demandes de jet (MJ → joueurs) ───────────────────────────────────────────
+
+// Au-delà, une demande restée sans réponse n'est plus montrée à personne.
+const DEMANDES_DUREE_MS = 24 * 3600 * 1000;
+const debutDemandes = () => new Date(Date.now() - DEMANDES_DUREE_MS).toISOString();
+
+export async function getPersonnagesDuCompte(userId) {
+  const { data, error } = await supabase
+    .from('personnages')
+    .select('id, nom')
+    .eq('user_id', userId);
+  if (error) throw error;
+  return data;
+}
+
+// Une ligne par personnage, reliées par un même groupe_id.
+export async function addDemandesJets(personnageIds, demande) {
+  // Pas de crypto.randomUUID() : absent hors https (site local ouvert par son IP)
+  const o = crypto.getRandomValues(new Uint8Array(16));
+  o[6] = (o[6] & 0x0f) | 0x40;
+  o[8] = (o[8] & 0x3f) | 0x80;
+  const groupe_id = Array.from(o, x => x.toString(16).padStart(2, '0')).join('')
+    .replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+  const { error } = await supabase.from('demandes_jets')
+    .insert(personnageIds.map(personnage_id => ({ ...demande, personnage_id, groupe_id })));
+  if (error) throw error;
+}
+
+export async function annulerDemandesJets(groupeId) {
+  const { error } = await supabase.from('demandes_jets')
+    .update({ statut: 'annule' })
+    .eq('groupe_id', groupeId)
+    .eq('statut', 'en_attente');
+  if (error) throw error;
+}
+
+export async function getDemandesRecentes() {
+  const { data, error } = await supabase
+    .from('demandes_jets')
+    .select('*, personnage:personnages(nom)')
+    .gte('created_at', debutDemandes())
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return data;
+}
+
+export async function getDemandesEnAttente(personnageIds) {
+  const { data, error } = await supabase
+    .from('demandes_jets')
+    .select('id, personnage_id, type_jet, cle, libelle, message')
+    .in('personnage_id', personnageIds)
+    .eq('statut', 'en_attente')
+    .gte('created_at', debutDemandes())
+    .order('created_at');
+  if (error) throw error;
+  return data;
+}
+
+// Renvoie false si la demande n'attend plus de réponse (annulée ou déjà faite).
+export async function repondreDemandeJet(id, reponse) {
+  const { data, error } = await supabase.from('demandes_jets')
+    .update({ ...reponse, statut: 'fait', repondu_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('statut', 'en_attente')
+    .select('id');
+  if (error) throw error;
+  return data.length > 0;
+}
+
+// Appelle `rafraichir` tout de suite, puis à chaque changement. Le temps réel est
+// doublé d'une relecture périodique et au retour sur l'onglet : un téléphone en
+// veille coupe la connexion et raterait des demandes.
+export function ecouterDemandesJets(nom, rafraichir) {
+  const relire = async () => {
+    try { await rafraichir(); }
+    catch (err) { console.warn('[demandes de jet]', err.message); }
+  };
+  supabase.channel('demandes-jets-' + nom)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'demandes_jets' }, relire)
+    .subscribe(statut => { if (statut === 'SUBSCRIBED') relire(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) relire(); });
+  setInterval(() => { if (!document.hidden) relire(); }, 30000);
+  relire();
+}

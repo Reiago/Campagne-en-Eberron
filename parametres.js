@@ -1,4 +1,5 @@
 import { requireAuth, logout, updatePassword } from './auth.js';
+import { initDemandesJoueur } from './demandes-jets.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
 import { getPersonnage, getPersonnageById } from './db.js';
 import {
@@ -7,6 +8,7 @@ import {
 
 const user = await requireAuth('login.html');
 if (!user) throw new Error('Non authentifié');
+initDemandesJoueur(user).catch(() => {});
 
 document.getElementById('param-user-email').textContent = user.email;
 document.getElementById('btn-logout').addEventListener('click', logout);

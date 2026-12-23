@@ -1572,6 +1572,15 @@ body.mode-jeu textarea {
   cursor: default !important;
 }
 
+/* Modale des demandes de jet du MJ : la saisie reste active en Mode Jeu */
+body.mode-jeu #dj-saisie {
+  pointer-events: auto !important;
+  background: var(--stone) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text-main) !important;
+  cursor: text !important;
+}
+
 /* En mode jeu, les valeurs de carac prennent l'apparence de texte */
 body.mode-jeu .carac-box-val {
   color: var(--gold-light) !important;

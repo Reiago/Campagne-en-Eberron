@@ -13,15 +13,11 @@ import {
   getCompagnons, addCompagnon, updateCompagnon, deleteCompagnon,
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
-import { modificateur, bonusMaitrise, caCalculee, sommeBonusCA, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme } from './calculs.js';
+import { modificateur, bonusMaitrise, caCalculee, sommeBonusCA, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme, STATS, STAT_LABELS, COMP_CARAC, normaliserNom } from './calculs.js';
 import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel, journaliserJet, initJournalJets } from './des.js';
+import { initDemandesJoueur } from './demandes-jets.js';
 
 // ── Constantes ─────────────────────────────────────────────────────────────────
-const STATS = ['force', 'dexterite', 'constitution', 'intelligence', 'sagesse', 'charisme'];
-const STAT_LABELS = {
-  force: 'Force', dexterite: 'Dextérité', constitution: 'Constitution',
-  intelligence: 'Intelligence', sagesse: 'Sagesse', charisme: 'Charisme',
-};
 // Images des protagonistes, retrouvées par le nom de la fiche (et non par son id)
 // pour fonctionner à l'identique sur les bases locale et de production.
 const PORTRAITS = [
@@ -51,16 +47,6 @@ const TYPES_DEGATS = [
   'Acide', 'Contondant', 'Feu', 'Force', 'Foudre', 'Froid',
   'Nécrotique', 'Perforant', 'Poison', 'Psychique', 'Radiant', 'Tonnerre', 'Tranchant',
 ];
-// Clés sans accents ni majuscules pour un matching robuste quelle que soit
-// la casse ou la présence d'accents renvoyée par la base de données.
-const COMP_CARAC = {
-  'acrobaties': 'dexterite', 'arcanes': 'intelligence', 'athletisme': 'force',
-  'discretion': 'dexterite', 'dressage': 'sagesse', 'escamotage': 'dexterite',
-  'histoire': 'intelligence', 'intimidation': 'charisme', 'investigation': 'intelligence',
-  'medecine': 'sagesse', 'nature': 'intelligence', 'perception': 'sagesse',
-  'perspicacite': 'sagesse', 'persuasion': 'charisme', 'religion': 'intelligence',
-  'representation': 'charisme', 'survie': 'sagesse', 'tromperie': 'charisme',
-};
 const NIVEAUX_SORTS_LABELS = { 0: 'Sorts mineurs' };
 for (let i = 1; i <= 9; i++) NIVEAUX_SORTS_LABELS[i] = 'Niveau ' + i;
 const RECHARGEMENTS = { court: 'Repos court', long: 'Repos long', aube: "À l'aube", jamais: 'Jamais' };
@@ -83,11 +69,6 @@ const COMPARATEURS_EQUIPEMENT = {
   'poids-asc': (a, b) => (a.poids ?? 0) - (b.poids ?? 0),
   'poids-desc': (a, b) => (b.poids ?? 0) - (a.poids ?? 0),
 };
-
-// Supprime accents + met en minuscules pour la recherche dans COMP_CARAC.
-function normaliserNom(str) {
-  return (str ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-}
 
 // Capitalise la première lettre pour l'affichage.
 function capitaliser(str) {
@@ -152,6 +133,7 @@ initJournalJets({
 // ── Auth & chargement ──────────────────────────────────────────────────────────
 const user = await requireAuth('login.html');
 if (!user) throw new Error('Non authentifié');
+initDemandesJoueur(user).catch(err => console.warn('[fiche] demandes de jet indisponibles', err));
 
 const params = new URLSearchParams(window.location.search);
 const ficheId = params.get('id');
