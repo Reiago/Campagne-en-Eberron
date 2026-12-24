@@ -1402,6 +1402,19 @@ function peutRangerDans(itemId, conteneurId) {
   return true;
 }
 
+// Un conteneur rempli est forcément unique : avant d'y ranger un objet, une ligne
+// « 3 sacs » devient « 1 sac » (celui qui reçoit l'objet) et « 2 sacs » restés vides.
+async function isolerConteneur(tagConteneur) {
+  const conteneur = equipement.find(o => o.id === tagConteneur.conteneur_equipement_id);
+  if (!conteneur || !(conteneur.quantite > 1)) return;
+  // Les vides d'abord : un échec en route ne fait perdre aucun sac.
+  const vides = await dupliquerObjetEquipement({ ...conteneur, quantite: conteneur.quantite - 1 });
+  await addTag({ personnage_id: perso.id, nom: vides.nom || 'Conteneur', conteneur_equipement_id: vides.id });
+  await updateEquipement(conteneur.id, { quantite: 1 });
+  // Même objet que celui de la carte : une sauvegarde différée ne rétablit pas l'ancienne quantité.
+  conteneur.quantite = 1;
+}
+
 // destination : id d'un objet conteneur, ou HORS_CONTENEUR.
 async function deplacerObjet(itemId, destination) {
   const cible = destination === HORS_CONTENEUR ? null : tagConteneurDeLObjet(destination);
@@ -1409,7 +1422,10 @@ async function deplacerObjet(itemId, destination) {
   showSave('saving');
   try {
     // Nouveau lien d'abord : un échec en route ne sort pas l'objet de son conteneur.
-    if (cible) await linkTag(itemId, cible.id);
+    if (cible) {
+      await isolerConteneur(cible);
+      await linkTag(itemId, cible.id);
+    }
     for (const t of anciens) await unlinkTag(itemId, t.id);
     showSave('ok');
   } catch (err) { showSave('error'); console.error(err); }
@@ -1834,10 +1850,10 @@ function renderEquipementCard(item) {
       </div>
       <div class="fiche-field equipement-tags-field">
         <label>Tags</label>
-        <div class="equipement-tags-list"></div>
-        <select class="equipement-tag-select">
-          <option value="">+ Ajouter un tag</option>
-        </select>
+        <div class="equipement-tags-ligne">
+          <div class="equipement-tags-list"></div>
+          <select class="equipement-tag-select" title="Ajouter un tag" aria-label="Ajouter un tag"></select>
+        </div>
       </div>
     </div>
     <div class="fiche-field equipement-desc-field">
@@ -1886,6 +1902,8 @@ function renderEquipementCard(item) {
     if (!tagConteneur) return;
     card.dataset.conteneurId = item.id;
     const nb = nbObjetsContenus(tagConteneur);
+    // Conteneur rempli = unique : pas de quantité à saisir (sauf ancienne donnée à corriger).
+    card.classList.toggle('conteneur-unique', nb > 0 && (item.quantite ?? 1) === 1);
     const repere = card.querySelector('.equipement-conteneur-repere');
     repere.innerHTML = `📦<sub>${nb}</sub>`;
     repere.title = `${libelleTag(tagConteneur, suffixesConteneurs())} — ${nb} objet${nb > 1 ? 's' : ''}`;
@@ -1896,7 +1914,9 @@ function renderEquipementCard(item) {
     const attachedIds = new Set(tagsDeObjet(item.id).map(t => t.id));
     const suffixes = suffixesConteneurs();
     const options = tags.filter(t => t.id !== tagConteneurDeLObjet(item.id)?.id && !attachedIds.has(t.id));
-    tagSelect.innerHTML = `<option value="">+ Ajouter un tag</option>` +
+    // Libellé complet sans tag ; un simple « + » à la suite des tags sinon.
+    tagSelect.classList.toggle('compact', attachedIds.size > 0);
+    tagSelect.innerHTML = `<option value="">${attachedIds.size ? '+' : '+ Ajouter un tag'}</option>` +
       options.map(t => `<option value="${t.id}">${libelleTag(t, suffixes)}</option>`).join('') +
       `<option value="__new__">✎ Nouveau tag…</option>`;
   }
@@ -1964,6 +1984,7 @@ function renderEquipementCard(item) {
         tagSelect.value = '';
         showSave('saving');
       }
+      if (tag.conteneur_equipement_id) await isolerConteneur(tag);
       await linkTag(item.id, tag.id);
       showSave('ok');
       if (tag.conteneur_equipement_id) {

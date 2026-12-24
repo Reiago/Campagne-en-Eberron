@@ -2554,7 +2554,11 @@ input.equipement-qty-input { text-align: center; }
 .equipement-poids-row { display: flex; align-items: center; gap: 4px; }
 .equipement-poids-unit { display: none; }
 
-.equipement-tags-list { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.equipement-card.conteneur-unique .equipement-qty-field { display: none; }
+
+/* Tags puis bouton d'ajout, sur la même ligne */
+.equipement-tags-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 33px; }
+.equipement-tags-list { display: contents; }
 .equipement-tag-chip {
   display: inline-flex;
   align-items: center;
@@ -2582,15 +2586,29 @@ input.equipement-qty-input { text-align: center; }
   border-color: #D86060;
   color: #D86060;
 }
-.equipement-tag-select {
-  background: var(--stone-light);
-  border: 1px solid var(--border-strong);
-  border-radius: 3px;
-  color: var(--text-dim);
-  font-size: 11px;
-  padding: 0.2rem 0.3rem;
+.fiche-field select.equipement-tag-select {
+  width: auto;
   max-width: 100%;
+  background: var(--stone-light);
+  border: 1px dashed var(--border-strong);
+  border-radius: 999px;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0.25rem 0.6rem;
 }
+.fiche-field select.equipement-tag-select.compact {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: none;
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  font-size: 16px;
+  text-align: center;
+  text-align-last: center;
+}
+.fiche-field select.equipement-tag-select:hover { color: var(--gold-light); border-color: var(--gold-dim); }
 
 /* Mode Jeu : ajout de tags masqué (lecture seule) */
 body.mode-jeu .equipement-tag-select { display: none !important; }
