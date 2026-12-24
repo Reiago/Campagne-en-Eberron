@@ -2824,6 +2824,7 @@ function appliquerPVTemporaires(valeur) {
   schedulePersoSave({ pv_temporaires: valeur });
   const pvTempEl = document.getElementById('pv-temporaires');
   if (pvTempEl) pvTempEl.value = valeur;
+  recalculerPVTempBar();
 }
 
 // Dépense multiple : le champ n'apparaît que si la capacité a plus d'une utilisation.
@@ -3497,64 +3498,85 @@ function detailArmureCA(typeArmure, bonusArmure, modDex, total) {
 }
 
 // ── Bloc 5 : Points de Vie ─────────────────────────────────────────────────────
+// Une seule quantité pour les deux sens : c'est le bouton (− ou +) qui décide.
+function brancherQuantite(inputId, moinsId, plusId, { retirer, ajouter }) {
+  const PAR_DEFAUT = '1';
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  input.addEventListener('focus', () => { input.value = ''; });
+  input.addEventListener('blur', () => { if (input.value === '') input.value = PAR_DEFAUT; });
+  const brancher = (btnId, appliquer) => {
+    document.getElementById(btnId)?.addEventListener('click', () => {
+      const quantite = Math.max(0, Number(input.value) || 0);
+      input.value = PAR_DEFAUT;
+      if (quantite) appliquer(quantite);
+    });
+  };
+  brancher(moinsId, retirer);
+  brancher(plusId, ajouter);
+}
+
+// Clic sur la n-ième case d'une barre : amène la valeur à n.
+function brancherClicBarre(blocsId, changer) {
+  const blocs = document.getElementById(blocsId);
+  blocs?.addEventListener('click', e => {
+    const bloc = e.target.closest('.pv-bar-bloc');
+    if (bloc) changer([...blocs.children].indexOf(bloc) + 1);
+  });
+}
+
 function remplirPV() {
   if (!perso) return;
 
   const pvActuelEl = document.getElementById('pv-actuel');
   const pvTempEl   = document.getElementById('pv-temporaires');
 
+  const lirePV     = () => Number(pvActuelEl?.value) || 0;
+  const lirePVTemp = () => Number(pvTempEl?.value) || 0;
+  const lirePVMax  = () => Number(document.getElementById('pv-max')?.textContent) || 0;
+
+  const enregistrerPV = nouveauxPV => {
+    const patch = { pv_actuel: nouveauxPV };
+    const tombeAZero = nouveauxPV <= 0 && (perso.pv_actuel ?? 0) > 0;
+    if (tombeAZero) { patch.jds_succes = 0; patch.jds_echecs = 0; }
+    schedulePersoSave(patch);
+    if (tombeAZero) remplirJDSMort();
+    recalculerPVBar();
+  };
+  const changerPV = nouveauxPV => {
+    if (pvActuelEl) pvActuelEl.value = nouveauxPV;
+    enregistrerPV(nouveauxPV);
+  };
+  const enregistrerPVTemp = valeur => {
+    schedulePersoSave({ pv_temporaires: valeur });
+    recalculerPVTempBar();
+  };
+  const changerPVTemp = valeur => {
+    if (pvTempEl) pvTempEl.value = valeur;
+    enregistrerPVTemp(valeur);
+  };
+
   if (pvActuelEl) {
     pvActuelEl.value = perso.pv_actuel ?? 0;
-    pvActuelEl.addEventListener('input', () => {
-      const oldPV = perso.pv_actuel ?? 0;
-      const newPV = Number(pvActuelEl.value) || 0;
-      const patch = { pv_actuel: newPV };
-      if (newPV <= 0 && oldPV > 0) { patch.jds_succes = 0; patch.jds_echecs = 0; }
-      schedulePersoSave(patch);
-      if (newPV <= 0 && oldPV > 0) remplirJDSMort();
-      recalculerPVBar();
-    });
+    pvActuelEl.addEventListener('input', () => enregistrerPV(lirePV()));
   }
   if (pvTempEl) {
     pvTempEl.value = perso.pv_temporaires ?? 0;
-    pvTempEl.addEventListener('input', () => schedulePersoSave({ pv_temporaires: Number(pvTempEl.value) || 0 }));
+    pvTempEl.addEventListener('input', () => enregistrerPVTemp(Math.max(0, lirePVTemp())));
   }
+  recalculerPVTempBar();
 
-  // Soins et dégâts : une seule quantité, le bouton (− ou +) donne le sens.
-  const QUANTITE_PAR_DEFAUT = '1';
-  const quantiteEl = document.getElementById('pv-sd-input');
-  quantiteEl?.addEventListener('focus', () => { quantiteEl.value = ''; });
-  quantiteEl?.addEventListener('blur', () => { if (quantiteEl.value === '') quantiteEl.value = QUANTITE_PAR_DEFAUT; });
-
-  // Renvoie la quantité saisie et remet le champ à sa valeur par défaut.
-  const prendreQuantite = () => {
-    const quantite = Math.max(0, Number(quantiteEl?.value) || 0);
-    if (quantiteEl) quantiteEl.value = QUANTITE_PAR_DEFAUT;
-    return quantite;
-  };
-
-  document.getElementById('btn-pv-soin')?.addEventListener('click', () => {
-    const soin = prendreQuantite();
-    if (!soin) return;
-    const pvMaxVal   = Number(document.getElementById('pv-max')?.textContent) || 0;
-    const nouveauxPV = Math.min(pvMaxVal, (Number(pvActuelEl?.value) || 0) + soin);
-    pvActuelEl.value = nouveauxPV;
-    schedulePersoSave({ pv_actuel: nouveauxPV });
-    recalculerPVBar();
+  brancherQuantite('pv-sd-input', 'btn-pv-degat', 'btn-pv-soin', {
+    retirer: q => changerPV(Math.max(0, lirePV() - q)),
+    ajouter: q => changerPV(Math.min(lirePVMax(), lirePV() + q)),
+  });
+  brancherQuantite('pv-temp-sd-input', 'btn-pv-temp-moins', 'btn-pv-temp-plus', {
+    retirer: q => changerPVTemp(Math.max(0, lirePVTemp() - q)),
+    ajouter: q => changerPVTemp(lirePVTemp() + q),
   });
 
-  document.getElementById('btn-pv-degat')?.addEventListener('click', () => {
-    const degats = prendreQuantite();
-    if (!degats) return;
-    const oldPV      = Number(pvActuelEl?.value) || 0;
-    const nouveauxPV = Math.max(0, oldPV - degats);
-    pvActuelEl.value = nouveauxPV;
-    const patch = { pv_actuel: nouveauxPV };
-    if (nouveauxPV <= 0 && oldPV > 0) { patch.jds_succes = 0; patch.jds_echecs = 0; }
-    schedulePersoSave(patch);
-    if (nouveauxPV <= 0 && oldPV > 0) remplirJDSMort();
-    recalculerPVBar();
-  });
+  brancherClicBarre('pv-bar-blocks', changerPV);
+  brancherClicBarre('pv-temp-blocks', changerPVTemp);
 
   const typeDeSel = document.getElementById('pv-type-de');
   if (typeDeSel) {
@@ -3631,6 +3653,7 @@ function remplirPV() {
     remplirDesDeVie();
     remplirJDSMort();
     recalculerPVBar();
+    recalculerPVTempBar();
     resetCapacitesRepos(['court', 'long', 'aube']);
     resetSortsInnesRepos(['court', 'long', 'aube']);
     desactiverEtats();
@@ -3744,6 +3767,36 @@ function nbBlocsPV(pvMaxVal) {
   return Math.max(1, Math.round(pvMaxVal || 1));
 }
 
+// Une case par point, remplie jusqu'à la valeur.
+function dessinerBarre(blocs, total, valeur) {
+  blocs.style.gridTemplateColumns = `repeat(${Math.min(total, 10)}, 1fr)`;
+  if (blocs.childElementCount !== total) {
+    blocs.innerHTML = '';
+    for (let i = 0; i < total; i++) {
+      const bloc = document.createElement('div');
+      bloc.className = 'pv-bar-bloc';
+      bloc.title = `Passer à ${i + 1} PV`;
+      const fill = document.createElement('div');
+      fill.className = 'pv-bar-bloc-fill';
+      bloc.appendChild(fill);
+      blocs.appendChild(bloc);
+    }
+  }
+  [...blocs.children].forEach((bloc, i) => {
+    bloc.firstElementChild.style.width = (i < valeur ? 100 : 0) + '%';
+  });
+}
+
+// Les PV temporaires n'ont pas de maximum : la barre compte 10 cases, puis
+// s'agrandit par dizaines (100 cases au plus).
+function recalculerPVTempBar() {
+  const blocs = document.getElementById('pv-temp-blocks');
+  if (!blocs) return;
+  const valeur = Number(document.getElementById('pv-temporaires')?.value) || 0;
+  const total  = Math.min(100, Math.max(10, Math.ceil(valeur / 10) * 10));
+  dessinerBarre(blocs, total, valeur);
+}
+
 function recalculerPVBar() {
   const pvActuel = Number(document.getElementById('pv-actuel')?.value) || 0;
   const pvMaxVal = Number(document.getElementById('pv-max')?.textContent) || 1;
@@ -3752,27 +3805,7 @@ function recalculerPVBar() {
   const blocs = document.getElementById('pv-bar-blocks');
   if (!blocs) return;
   blocs.dataset.state = etat;
-
-  const total   = nbBlocsPV(pvMaxVal);
-  const parBloc = pvMaxVal / total;
-  blocs.style.gridTemplateColumns = `repeat(${Math.min(total, 10)}, 1fr)`;
-
-  if (blocs.childElementCount !== total) {
-    blocs.innerHTML = '';
-    for (let i = 0; i < total; i++) {
-      const bloc = document.createElement('div');
-      bloc.className = 'pv-bar-bloc';
-      const fill = document.createElement('div');
-      fill.className = 'pv-bar-bloc-fill';
-      bloc.appendChild(fill);
-      blocs.appendChild(bloc);
-    }
-  }
-
-  [...blocs.children].forEach((bloc, i) => {
-    const rempli = Math.max(0, Math.min(1, (pvActuel - i * parBloc) / parBloc));
-    bloc.firstElementChild.style.width = (rempli * 100) + '%';
-  });
+  dessinerBarre(blocs, nbBlocsPV(pvMaxVal), pvActuel);
 
   document.getElementById('jds-mort-section')?.classList.toggle('visible', pvActuel <= 0);
 }
