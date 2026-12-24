@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Macondo&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
   <style>
     :root {
+      color-scheme: dark;
       --gold:         #C9A86C;
       --gold-light:   #E8D09A;
       --gold-dim:     #A07B42;
@@ -122,6 +123,13 @@
     input[type="email"]::placeholder,
     input[type="password"]::placeholder {
       color: var(--text-dim);
+    }
+
+    /* Remplissage automatique : même règle que dans style.css, non chargé ici */
+    input:autofill {
+      box-shadow: 0 0 0 100px var(--stone-light) inset;
+      -webkit-text-fill-color: var(--text-main);
+      caret-color: var(--text-main);
     }
 
     .btn-login {

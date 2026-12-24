@@ -43,14 +43,6 @@
     .contact-champ textarea { resize: vertical; }
     .contact-champ input:focus-visible,
     .contact-champ textarea:focus-visible { outline: 1px solid var(--gold); border-color: var(--gold); }
-    /* Remplissage automatique : le navigateur impose son fond clair, qu'on ne peut
-       que recouvrir par une ombre intérieure */
-    .contact-champ input:autofill,
-    .contact-champ textarea:autofill {
-      box-shadow: 0 0 0 100px var(--stone-light) inset;
-      -webkit-text-fill-color: var(--text-main);
-      caret-color: var(--text-main);
-    }
     .contact-piege { position: absolute; left: -9999px; }
     .contact-envoi {
       width: 100%;

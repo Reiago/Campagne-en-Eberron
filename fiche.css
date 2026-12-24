@@ -363,6 +363,7 @@ a.btn-retour:hover { color: var(--gold-light); background: rgba(201,168,108,0.14
   color: var(--text-dim);
 }
 
+.fiche-field { --fond-champ: var(--stone-mid); }
 .fiche-field input,
 .fiche-field select,
 .fiche-field textarea {
