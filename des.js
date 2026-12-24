@@ -7,50 +7,68 @@ export function lancerDe(nombreFaces) {
 let toastTimer = null;
 
 export function lancerJet(modificateur, label) {
-  const d20 = lancerDe(20);
-  const total = d20 + modificateur;
-  const signe = modificateur >= 0 ? '+' : '';
-  const classe = d20 === 20 ? 'critique' : d20 === 1 ? 'echec-critique' : '';
-  const mention = d20 === 20 ? ' — CRITIQUE !' : d20 === 1 ? ' — Échec critique' : '';
-  afficherToast(label, `1d20 (${d20}) ${signe}${modificateur}`, `${total}${mention}`, classe);
-  return total;
+  return lancerJetConditionnel(modificateur, {}, label);
 }
 
 // Jet d20 avec bonus conditionnel : dé en plus (« 1d4 ») et/ou avantage (1)
-// ou désavantage (-1).
+// ou désavantage (-1). Sans l'un ni l'autre, le toast propose de lancer le
+// second d20 après coup.
 export function lancerJetConditionnel(modificateur, options, label) {
-  const { total, detail, classe } = calculerJetConditionnel(modificateur, options);
-  const mention = classe === 'critique' ? ' — CRITIQUE !' : classe ? ' — Échec critique' : '';
-  afficherToast(label, detail, `${total}${mention}`, classe);
-  return total;
+  const jet = calculerJetConditionnel(modificateur, options);
+  afficherJetD20(label, jet, nouvelIdJet());
+  return jet.total;
 }
 
 // Le même jet, sans toast ni journal.
 export function calculerJetConditionnel(modificateur, { bonusDe = null, avantage = 0 } = {}) {
-  const d1 = lancerDe(20);
-  const d2 = avantage ? lancerDe(20) : null;
-  const d20 = avantage > 0 ? Math.max(d1, d2) : avantage < 0 ? Math.min(d1, d2) : d1;
-  let detail = avantage
-    ? `2d20 ${avantage > 0 ? 'av.' : 'désav.'} (${d1}, ${d2})`
-    : `1d20 (${d20})`;
-  detail += ` ${modificateur >= 0 ? '+' : ''}${modificateur}`;
+  const des = avantage ? [lancerDe(20), lancerDe(20)] : [lancerDe(20)];
+  return resoudreJetD20({ des, avantage, modificateur, ...lancerBonusDe(bonusDe) });
+}
 
+function lancerBonusDe(bonusDe) {
   let bonus = 0;
+  let detailBonus = '';
   const formule = bonusDe ? analyserFormule(bonusDe) : null;
   if (formule) {
     formule.des.forEach(({ n, f, signe }) => {
       const rouleaux = Array.from({ length: n }, () => lancerDe(f));
       bonus += signe * rouleaux.reduce((s, r) => s + r, 0);
-      detail += ` ${signe < 0 ? '−' : '+'} ${n}d${f} (${rouleaux.join('+')})`;
+      detailBonus += ` ${signe < 0 ? '−' : '+'} ${n}d${f} (${rouleaux.join('+')})`;
     });
     if (formule.constante) {
       bonus += formule.constante;
-      detail += ` ${formule.constante > 0 ? '+' : ''}${formule.constante}`;
+      detailBonus += ` ${formule.constante > 0 ? '+' : ''}${formule.constante}`;
     }
   }
+  return { bonus, detailBonus };
+}
 
+// `totaux` suit l'ordre des lancers ; `garde` est l'indice du dé retenu.
+function resoudreJetD20(lancer) {
+  const { des, avantage, modificateur, bonus, detailBonus } = lancer;
+  const d20 = avantage > 0 ? Math.max(...des) : avantage < 0 ? Math.min(...des) : des[0];
+  const totaux = des.map(d => d + modificateur + bonus);
+  const garde = des.indexOf(d20);
+  const detail = (avantage
+    ? `2d20 ${avantage > 0 ? 'av.' : 'désav.'} (${des.join(', ')})`
+    : `1d20 (${d20})`)
+    + ` ${modificateur >= 0 ? '+' : ''}${modificateur}${detailBonus}`;
   const classe = d20 === 20 ? 'critique' : d20 === 1 ? 'echec-critique' : '';
-  return { total: d20 + modificateur + bonus, detail, classe };
+  return { total: totaux[garde], detail, classe, totaux, garde, lancer };
+}
+
+// Toast et journal d'un jet de d20. Sur un jet simple, les boutons du toast
+// lancent le second dé : le premier est conservé, et la ligne du journal est
+// mise à jour (même `id`).
+function afficherJetD20(label, jet, id) {
+  const { total, detail, classe, totaux, garde, lancer } = jet;
+  const mention = classe === 'critique' ? ' — CRITIQUE !' : classe ? ' — Échec critique' : '';
+  afficherToast(label, detail, `${total}${mention}`, classe, {
+    id,
+    ecarte: totaux.length > 1 ? { total: totaux[1 - garde], avant: garde === 1 } : null,
+    relancer: lancer.avantage ? null : avantage => afficherJetD20(label,
+      resoudreJetD20({ ...lancer, des: [...lancer.des, lancerDe(20)], avantage }), id),
+  });
 }
 
 // Jet de sauvegarde contre la mort (d20 sans modificateur, mention spéciale)
@@ -118,8 +136,10 @@ function echapper(texte) {
   ));
 }
 
-function afficherToast(label, detail, total, classe) {
-  journaliserJet({ label, detail, total, classe });
+// `ecarte` : total non retenu d'un jet à deux d20, affiché avant ou après l'autre.
+// `relancer(±1)` : ajoute les boutons Désavantage / Avantage de part et d'autre.
+function afficherToast(label, detail, total, classe, { id, ecarte = null, relancer = null } = {}) {
+  journaliserJet({ id, label, detail, total, classe });
   let toast = document.getElementById('des-toast');
   if (!toast) {
     toast = document.createElement('div');
@@ -128,10 +148,29 @@ function afficherToast(label, detail, total, classe) {
     toast.addEventListener('click', () => toast.classList.remove('visible'));
     document.body.appendChild(toast);
   }
+  const htmlTotal = `<span class="toast-total">${echapper(total)}</span>`;
+  const htmlEcarte = ecarte
+    ? `<span class="toast-ecarte" title="Résultat non retenu">${echapper(ecarte.total)}</span>` : '';
   toast.innerHTML =
     `<span class="toast-label">${echapper(label)}</span>` +
     `<span class="toast-detail">${echapper(detail)}</span>` +
-    `<span class="toast-total">${echapper(total)}</span>`;
+    `<span class="toast-totaux${ecarte ? ' double' : ''}">${
+      (ecarte?.avant ? [htmlEcarte, htmlTotal] : [htmlTotal, htmlEcarte])
+        .filter(Boolean).join('<span class="toast-sep" aria-hidden="true"></span>')}</span>`;
+  if (relancer) {
+    const bouton = (texte, nom, avantage) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `toast-relance ${avantage > 0 ? 'av' : 'desav'}`;
+      b.textContent = texte;
+      b.title = `${nom} : lancer un second d20`;
+      b.setAttribute('aria-label', b.title);
+      b.addEventListener('click', e => { e.stopPropagation(); relancer(avantage); });
+      return b;
+    };
+    toast.prepend(bouton('Désav.', 'Désavantage', -1));
+    toast.append(bouton('Av.', 'Avantage', 1));
+  }
   toast.className = 'des-toast visible' + (classe ? ' ' + classe : '');
   clearTimeout(toastTimer);
 }
@@ -162,11 +201,17 @@ function ecrireJournal(liste) {
   document.dispatchEvent(new CustomEvent(JOURNAL_EVENT));
 }
 
-// Ajoute un jet en tête du journal. Exportée pour les jets qui n'affichent pas
+const nouvelIdJet = () => `${Date.now()}-${Math.random()}`;
+
+// Ajoute un jet en tête du journal, ou met à jour la ligne portant déjà cet
+// `id` (second dé d'un avantage / désavantage). Exportée pour les jets qui n'affichent pas
 // de toast (ex. dés de vie du repos court).
-export function journaliserJet({ label, detail = '', total = '', classe = '' }) {
+export function journaliserJet({ id = nouvelIdJet(), label, detail = '', total = '', classe = '' }) {
   const liste = lireJournal();
-  liste.unshift({ t: Date.now(), label: String(label ?? ''), detail: String(detail), total: String(total), classe });
+  const jet = { id, t: Date.now(), label: String(label ?? ''), detail: String(detail), total: String(total), classe };
+  const existant = liste.findIndex(j => j.id === id);
+  if (existant >= 0) liste[existant] = { ...jet, t: liste[existant].t };
+  else liste.unshift(jet);
   ecrireJournal(liste.slice(0, JOURNAL_MAX));
 }
 
