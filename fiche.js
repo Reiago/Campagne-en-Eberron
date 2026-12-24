@@ -925,19 +925,20 @@ function recalculerDeplacements() {
 }
 
 // ── Cartes repliables (armes, équipement, capacités) ──────────────────────────
-// Le chevron bascule toujours ; un clic sur le fond de la carte aussi, limité à
+// Le chevron (la poignée ⠿ pour l'équipement) bascule toujours ; un clic sur le fond de la carte aussi, limité à
 // l'en-tête une fois dépliée pour ne pas la refermer en consultant le détail.
 function initCarteRepliable(card, id, selecteurEntete, surBascule) {
-  const chevron = card.querySelector('.carte-chevron');
+  const selecteurBascule = '.carte-chevron, .equipement-poignee';
+  const bascule = card.querySelector(selecteurBascule);
   const appliquer = () => {
     const depliee = cartesDepliees.has(id);
     card.classList.toggle('expanded', depliee);
-    chevron.setAttribute('aria-expanded', String(depliee));
+    bascule.setAttribute('aria-expanded', String(depliee));
     surBascule?.(depliee);
   };
   card.classList.add('carte-repliable');
   card.addEventListener('click', e => {
-    if (!e.target.closest('.carte-chevron')) {
+    if (!e.target.closest(selecteurBascule)) {
       if (e.target.closest('input, select, textarea, button, summary, .val-clickable')) return;
       if (cartesDepliees.has(id) && !e.target.closest(selecteurEntete)) return;
     }
@@ -1331,6 +1332,12 @@ function tagConteneurDeLObjet(itemId) {
   return tags.find(t => t.conteneur_equipement_id === itemId);
 }
 
+// Nombre d'objets rangés directement dans ce conteneur (lignes, pas quantités).
+function nbObjetsContenus(tagConteneur) {
+  return equipement.filter(o => o.id !== tagConteneur.conteneur_equipement_id
+    && tagsDeObjet(o.id).some(t => t.id === tagConteneur.id)).length;
+}
+
 // Désambiguïsation "#n" des tags-conteneurs homonymes, calculée à l'affichage
 // (jamais stockée en DB) : index dans le groupe trié par ordre/date de création.
 function suffixesConteneurs() {
@@ -1395,6 +1402,19 @@ function peutRangerDans(itemId, conteneurId) {
   return true;
 }
 
+// Un conteneur rempli est forcément unique : avant d'y ranger un objet, une ligne
+// « 3 sacs » devient « 1 sac » (celui qui reçoit l'objet) et « 2 sacs » restés vides.
+async function isolerConteneur(tagConteneur) {
+  const conteneur = equipement.find(o => o.id === tagConteneur.conteneur_equipement_id);
+  if (!conteneur || !(conteneur.quantite > 1)) return;
+  // Les vides d'abord : un échec en route ne fait perdre aucun sac.
+  const vides = await dupliquerObjetEquipement({ ...conteneur, quantite: conteneur.quantite - 1 });
+  await addTag({ personnage_id: perso.id, nom: vides.nom || 'Conteneur', conteneur_equipement_id: vides.id });
+  await updateEquipement(conteneur.id, { quantite: 1 });
+  // Même objet que celui de la carte : une sauvegarde différée ne rétablit pas l'ancienne quantité.
+  conteneur.quantite = 1;
+}
+
 // destination : id d'un objet conteneur, ou HORS_CONTENEUR.
 async function deplacerObjet(itemId, destination) {
   const cible = destination === HORS_CONTENEUR ? null : tagConteneurDeLObjet(destination);
@@ -1402,7 +1422,10 @@ async function deplacerObjet(itemId, destination) {
   showSave('saving');
   try {
     // Nouveau lien d'abord : un échec en route ne sort pas l'objet de son conteneur.
-    if (cible) await linkTag(itemId, cible.id);
+    if (cible) {
+      await isolerConteneur(cible);
+      await linkTag(itemId, cible.id);
+    }
     for (const t of anciens) await unlinkTag(itemId, t.id);
     showSave('ok');
   } catch (err) { showSave('error'); console.error(err); }
@@ -1412,9 +1435,14 @@ async function deplacerObjet(itemId, destination) {
 // Événements pointer plutôt que le glisser-déposer HTML5, qui ignore le tactile.
 function initGlisserEquipement(card, item) {
   const poignee = card.querySelector('.equipement-poignee');
+  // Un appui simple déplie la carte (initCarteRepliable) ; le clic qui suit un
+  // glisser relâché sur la poignée est ignoré. detail = 0 : clic au clavier.
+  let aGlisse = false;
+  poignee.addEventListener('click', e => { if (aGlisse && e.detail) e.stopPropagation(); });
   poignee.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !e.isPrimary) return;
     e.preventDefault();
+    aGlisse = false;
     const depart = { x: e.clientX, y: e.clientY };
     let x = e.clientX, y = e.clientY;
     let fantome = null, cible = null, image = 0;
@@ -1451,6 +1479,7 @@ function initGlisserEquipement(card, item) {
       x = ev.clientX; y = ev.clientY;
       if (!fantome) {
         if (Math.hypot(x - depart.x, y - depart.y) < seuil) return;
+        aGlisse = true;
         fantome = document.createElement('div');
         fantome.className = 'equipement-fantome';
         fantome.textContent = item.nom || 'Objet';
@@ -1467,10 +1496,7 @@ function initGlisserEquipement(card, item) {
       fantome?.remove();
       card.classList.remove('en-deplacement');
       effacerCible();
-      if (!deposer) return;
-      // Appui rapide, sans déplacement : déplier ou replier la carte.
-      if (!fantome) card.querySelector('.carte-chevron').click();
-      else if (cible) deplacerObjet(item.id, cible);
+      if (deposer && cible) deplacerObjet(item.id, cible);
     };
     const ecouteurs = new AbortController();
     const { signal } = ecouteurs;
@@ -1597,7 +1623,6 @@ function remplirEquipement() {
   const container = document.getElementById('equipement-container');
   if (!container) return;
   container.innerHTML = '';
-  container.classList.toggle('avec-conteneurs', tags.some(t => t.conteneur_equipement_id));
 
   initBarreOutilsEquipement(container);
 
@@ -1652,10 +1677,9 @@ async function ajouterObjetVide(container) {
   } catch (err) { showSave('error'); console.error(err); }
 }
 
-// Copie indépendante d'un objet : mêmes valeurs, tags recopiés (sauf ceux
-// exclus par nom). Le statut conteneur n'est jamais hérité, puisqu'il dépend
-// uniquement de l'id de l'objet d'origine (jamais copié).
-async function dupliquerObjetEquipement(item, { excludeBaseId = false, excludeTagsByNom = [] } = {}) {
+// Copie indépendante d'un objet : mêmes valeurs, tags recopiés. Le statut conteneur
+// n'est jamais hérité : il dépend uniquement de l'id de l'objet d'origine.
+async function dupliquerObjetEquipement(item) {
   const newItem = {
     personnage_id: perso.id,
     nom: item.nom,
@@ -1663,11 +1687,10 @@ async function dupliquerObjetEquipement(item, { excludeBaseId = false, excludeTa
     quantite: item.quantite,
     poids: item.poids,
     valeur_pc: item.valeur_pc,
-    base_id: excludeBaseId ? null : (item.base_id ?? null),
+    base_id: item.base_id ?? null,
   };
   const created = await addEquipement(newItem);
-  const tagsACopier = tagsDeObjet(item.id).filter(t => !excludeTagsByNom.includes(t.nom));
-  for (const tag of tagsACopier) await linkTag(created.id, tag.id);
+  for (const tag of tagsDeObjet(item.id)) await linkTag(created.id, tag.id);
   return created;
 }
 
@@ -1793,25 +1816,20 @@ function renderEquipementCard(item) {
 
   card.innerHTML = `
     <div class="equipement-row equipement-row-main">
-      <button type="button" class="equipement-poignee" tabindex="-1" aria-hidden="true" title="Glisser dans un conteneur, ou en dehors — appui rapide : afficher ou masquer le détail">⠿</button>
-      <span class="equipement-conteneur-repere" role="img" aria-label="Conteneur" title="Conteneur">📦</span>
+      <button type="button" class="equipement-poignee" aria-label="Afficher ou masquer le détail" title="Appui rapide : afficher ou masquer le détail — glisser : ranger dans un conteneur, ou en sortir">⠿</button>
+      <span class="equipement-conteneur-repere" role="img"></span>
       <div class="fiche-field equipement-nom-field">
-        <label>Objet <span class="equipement-conteneur-indicateur"></span></label>
-        <input type="text" class="equipement-nom-input" placeholder="Nom de l'objet" />
+        <input type="text" class="equipement-nom-input" placeholder="Nom de l'objet" aria-label="Nom de l'objet" />
       </div>
       <div class="fiche-field equipement-qty-field">
-        <label>Qté</label>
-        <div class="equipement-qty-row">
-          <input type="number" class="equipement-qty-input" min="1" />
-          <span class="equipement-qty-unit" aria-hidden="true">u.</span>
-        </div>
+        <input type="number" class="equipement-qty-input" min="1" title="Quantité" aria-label="Quantité" />
       </div>
-      ${CHEVRON_REPLI}
       <div class="btn-structurel equipement-menu-wrap">
         <button type="button" class="equipement-menu-btn" title="Actions">⋮</button>
         <div class="equipement-menu" hidden>
           <button type="button" class="equipement-menu-item equipement-action-personnaliser">Personnaliser</button>
           <button type="button" class="equipement-menu-item equipement-action-dupliquer">Dupliquer</button>
+          <button type="button" class="equipement-menu-item equipement-action-conteneur"></button>
           <button type="button" class="equipement-menu-item equipement-action-supprimer">Supprimer</button>
         </div>
       </div>
@@ -1830,10 +1848,10 @@ function renderEquipementCard(item) {
       </div>
       <div class="fiche-field equipement-tags-field">
         <label>Tags</label>
-        <div class="equipement-tags-list"></div>
-        <select class="equipement-tag-select">
-          <option value="">+ Ajouter un tag</option>
-        </select>
+        <div class="equipement-tags-ligne">
+          <div class="equipement-tags-list"></div>
+          <select class="equipement-tag-select" title="Ajouter un tag" aria-label="Ajouter un tag"></select>
+        </div>
       </div>
     </div>
     <div class="fiche-field equipement-desc-field">
@@ -1850,46 +1868,53 @@ function renderEquipementCard(item) {
 
   const tagsList = card.querySelector('.equipement-tags-list');
   const tagSelect = card.querySelector('.equipement-tag-select');
-  const conteneurIndicateur = card.querySelector('.equipement-conteneur-indicateur');
 
-  function refreshConteneurIndicateur() {
+  // Bascule le statut conteneur de l'objet (menu ⋮).
+  // Un conteneur doit être vide pour perdre son statut.
+  async function basculerConteneur() {
+    const tagConteneur = tagConteneurDeLObjet(item.id);
+    if (tagConteneur) {
+      const nbContenus = nbObjetsContenus(tagConteneur);
+      if (nbContenus) {
+        await infoModal(`« ${item.nom || 'Cet objet'} » contient encore ${nbContenus} objet${nbContenus > 1 ? 's' : ''}. Videz-le avant de lui retirer le statut de conteneur.`);
+        return;
+      }
+    }
+    try {
+      showSave('saving');
+      if (tagConteneur) await deleteTag(tagConteneur.id);
+      else await addTag({ personnage_id: perso.id, nom: item.nom || 'Conteneur', conteneur_equipement_id: item.id });
+      showSave('ok');
+      // Recharge complète : la numérotation #n des conteneurs homonymes
+      // doit être recalculée sur toutes les cartes déjà affichées, pas
+      // seulement celle-ci.
+      await rafraichirEquipementDepuisDB();
+    } catch (err) { showSave('error'); console.error(err); }
+  }
+
+  function refreshStatutConteneur() {
     const tagConteneur = tagConteneurDeLObjet(item.id);
     card.classList.toggle('est-conteneur', !!tagConteneur);
-    if (tagConteneur) card.dataset.conteneurId = item.id;
-    if (tagConteneur) {
-      const titre = libelleTag(tagConteneur, suffixesConteneurs());
-      conteneurIndicateur.innerHTML = `<span class="equipement-conteneur-icone actif" title="${titre}">📦</span><button type="button" class="equipement-conteneur-retirer" title="Cet objet ne sera plus un conteneur">✕</button>`;
-      conteneurIndicateur.querySelector('.equipement-conteneur-retirer').addEventListener('click', async e => {
-        e.preventDefault();
-        try {
-          showSave('saving');
-          await deleteTag(tagConteneur.id);
-          showSave('ok');
-          await rafraichirEquipementDepuisDB();
-        } catch (err) { showSave('error'); console.error(err); }
-      });
-    } else {
-      conteneurIndicateur.innerHTML = `<button type="button" class="equipement-conteneur-creer" title="Faire de cet objet un conteneur"><span class="equipement-conteneur-icone">📦</span><span class="equipement-conteneur-plus">+</span></button>`;
-      conteneurIndicateur.querySelector('.equipement-conteneur-creer').addEventListener('click', async e => {
-        e.preventDefault();
-        try {
-          showSave('saving');
-          await addTag({ personnage_id: perso.id, nom: item.nom || 'Conteneur', conteneur_equipement_id: item.id });
-          showSave('ok');
-          // Recharge complète : la numérotation #n des conteneurs homonymes
-          // doit être recalculée sur toutes les cartes déjà affichées, pas
-          // seulement celle-ci.
-          await rafraichirEquipementDepuisDB();
-        } catch (err) { showSave('error'); console.error(err); }
-      });
-    }
+    card.querySelector('.equipement-action-conteneur').textContent =
+      tagConteneur ? 'Retirer le statut de conteneur' : 'Transformer en conteneur';
+    if (!tagConteneur) return;
+    card.dataset.conteneurId = item.id;
+    const nb = nbObjetsContenus(tagConteneur);
+    // Conteneur rempli = unique : pas de quantité à saisir (sauf ancienne donnée à corriger).
+    card.classList.toggle('conteneur-unique', nb > 0 && (item.quantite ?? 1) === 1);
+    const repere = card.querySelector('.equipement-conteneur-repere');
+    repere.innerHTML = `📦<sub>${nb}</sub>`;
+    repere.title = `${libelleTag(tagConteneur, suffixesConteneurs())} — ${nb} objet${nb > 1 ? 's' : ''}`;
+    repere.setAttribute('aria-label', `Conteneur, ${nb} objet${nb > 1 ? 's' : ''}`);
   }
 
   function refreshTagSelect() {
     const attachedIds = new Set(tagsDeObjet(item.id).map(t => t.id));
     const suffixes = suffixesConteneurs();
     const options = tags.filter(t => t.id !== tagConteneurDeLObjet(item.id)?.id && !attachedIds.has(t.id));
-    tagSelect.innerHTML = `<option value="">+ Ajouter un tag</option>` +
+    // Libellé complet sans tag ; un simple « + » à la suite des tags sinon.
+    tagSelect.classList.toggle('compact', attachedIds.size > 0);
+    tagSelect.innerHTML = `<option value="">${attachedIds.size ? '+' : '+ Ajouter un tag'}</option>` +
       options.map(t => `<option value="${t.id}">${libelleTag(t, suffixes)}</option>`).join('') +
       `<option value="__new__">✎ Nouveau tag…</option>`;
   }
@@ -1935,7 +1960,7 @@ function renderEquipementCard(item) {
 
   refreshTagChips();
   refreshTagSelect();
-  refreshConteneurIndicateur();
+  refreshStatutConteneur();
 
   // Un tag créé depuis une autre carte doit aussi être proposé ici.
   tagSelect.addEventListener('focus', refreshTagSelect);
@@ -1957,6 +1982,7 @@ function renderEquipementCard(item) {
         tagSelect.value = '';
         showSave('saving');
       }
+      if (tag.conteneur_equipement_id) await isolerConteneur(tag);
       await linkTag(item.id, tag.id);
       showSave('ok');
       if (tag.conteneur_equipement_id) {
@@ -2047,6 +2073,11 @@ function renderEquipementCard(item) {
     } catch (err) { showSave('error'); console.error(err); }
   });
 
+  menu.querySelector('.equipement-action-conteneur').addEventListener('click', () => {
+    menu.hidden = true;
+    basculerConteneur();
+  });
+
   menu.querySelector('.equipement-action-dupliquer').addEventListener('click', async () => {
     menu.hidden = true;
     try {
@@ -2061,8 +2092,12 @@ function renderEquipementCard(item) {
     menu.hidden = true;
     try {
       showSave('saving');
-      await dupliquerObjetEquipement(item, { excludeBaseId: true, excludeTagsByNom: ['Base'] });
-      await deleteEquipement(item.id);
+      // Même objet, détaché de la base : le remplacer par une copie supprimerait,
+      // côté DB, le contenu d'un conteneur.
+      await updateEquipement(item.id, { base_id: null });
+      for (const tag of tagsDeObjet(item.id).filter(t => t.systeme === 'base' || t.nom === 'Base')) {
+        await unlinkTag(item.id, tag.id);
+      }
       showSave('ok');
       await rafraichirEquipementDepuisDB();
     } catch (err) { showSave('error'); console.error(err); }
