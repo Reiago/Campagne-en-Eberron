@@ -1078,7 +1078,8 @@ body.mode-jeu input[type="checkbox"].ca-bonus-cb {
 
 /* ── Bloc 5 : Points de Vie ─────────────────────────────────────────────────── */
 /* PC : barre, modificateur et chiffres sur une ligne.
-   Téléphone : un élément par ligne, centré, dans le même ordre. */
+   Téléphone : barre sur toute la largeur, modificateur et chiffres dessous
+   (règles regroupées après les PV temporaires). */
 .pv-display {
   display: flex;
   align-items: center;
@@ -1091,10 +1092,6 @@ body.mode-jeu input[type="checkbox"].ca-bonus-cb {
   gap: 6px;
   flex-shrink: 0;
   width: 190px; /* même largeur pour les PV et les PV temporaires : colonnes alignées */
-}
-@media (max-width: 760px) {
-  .pv-display { flex-direction: column; }
-  .pv-actuel-wrap { width: auto; }
 }
 .pv-actuel-input {
   background: var(--stone-mid);
@@ -1142,17 +1139,11 @@ body.mode-jeu input[type="checkbox"].ca-bonus-cb {
   flex: 1;
   min-width: 0;
 }
-@media (max-width: 760px) {
-  .pv-bar-wrap { flex: none; width: 100%; box-sizing: border-box; }
-}
 .pv-bar-blocks {
   display: grid;
   grid-auto-rows: 14px;
   grid-template-columns: repeat(10, 1fr);
   gap: 2px;
-}
-@media (max-width: 760px) {
-  .pv-bar-blocks { grid-auto-rows: 22px; } /* cases assez hautes pour le doigt */
 }
 /* Un clic sur une case amène les PV à ce niveau */
 .pv-bar-bloc {
@@ -1242,7 +1233,22 @@ body.mode-jeu .btn-pv-sd {
   margin: 1.25rem 0 0.5rem;
 }
 .pv-bar-temp .pv-bar-bloc-fill { background: #5B8FB0; }
+
+/* PV et PV temporaires sur téléphone : la barre, puis − quantité + et les
+   chiffres côte à côte. Les champs se partagent la place restante. */
 @media (max-width: 760px) {
+  .pv-display { flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+  .pv-bar-wrap { flex: 0 0 100%; box-sizing: border-box; }
+  .pv-bar-blocks { grid-auto-rows: 22px; } /* cases assez hautes pour le doigt */
+  .pv-soin-degat-row,
+  .pv-actuel-wrap { flex: 1 1 0; min-width: 0; max-width: 220px; width: auto; }
+  .pv-soin-degat-row { gap: 6px; }
+  .pv-actuel-wrap { gap: 4px; }
+  .btn-pv-sd { width: 40px; }
+  .pv-sd-input,
+  .pv-actuel-input { flex: 1 1 0; width: 0; min-width: 0; padding: 0 2px; }
+  .pv-actuel-input { font-size: 24px; }
+  .pv-max-precision { display: none; } /* « Max » seul : laisse la place aux PV à trois chiffres */
   .pv-temp-label { text-align: center; }
 }
 
