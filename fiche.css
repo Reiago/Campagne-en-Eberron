@@ -2499,6 +2499,10 @@ body.mode-jeu .arme-maitrise-cb:checked {
 .equipement-card:not(.expanded) .equipement-row-main label,
 .equipement-card:not(.expanded) .equipement-row-detail,
 .equipement-card:not(.expanded) .equipement-desc-field { display: none; }
+
+/* Repère 📦 des conteneurs, quand le libellé « Objet » qui porte l'icône est masqué */
+.equipement-conteneur-repere { display: none; flex: 0 0 auto; align-self: center; font-size: 15px; line-height: 1; }
+.equipement-card.est-conteneur:not(.expanded) .equipement-conteneur-repere { display: inline-block; }
 .equipement-qty-row { display: flex; align-items: center; gap: 4px; }
 .equipement-qty-unit { display: none; }
 .equipement-poids-row { display: flex; align-items: center; gap: 4px; }
@@ -2716,6 +2720,7 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
 @media (max-width: 480px) {
   .equipement-card { padding: 0.5rem 0.6rem; margin-bottom: 0.5rem; }
   .equipement-row { gap: 0.35rem; }
+  .equipement-card.est-conteneur .equipement-conteneur-repere { display: inline-block; }
   .equipement-nom-input {
     overflow: hidden;
     white-space: nowrap;

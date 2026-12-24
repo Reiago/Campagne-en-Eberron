@@ -1683,6 +1683,7 @@ function renderEquipementCard(item) {
 
   card.innerHTML = `
     <div class="equipement-row equipement-row-main">
+      <span class="equipement-conteneur-repere" role="img" aria-label="Conteneur" title="Conteneur">📦</span>
       <div class="fiche-field equipement-nom-field">
         <label>Objet <span class="equipement-conteneur-indicateur"></span></label>
         <input type="text" class="equipement-nom-input" placeholder="Nom de l'objet" />
@@ -1742,6 +1743,7 @@ function renderEquipementCard(item) {
 
   function refreshConteneurIndicateur() {
     const tagConteneur = tagConteneurDeLObjet(item.id);
+    card.classList.toggle('est-conteneur', !!tagConteneur);
     if (tagConteneur) {
       const titre = libelleTag(tagConteneur, suffixesConteneurs());
       conteneurIndicateur.innerHTML = `<span class="equipement-conteneur-icone actif" title="${titre}">📦</span><button type="button" class="equipement-conteneur-retirer" title="Cet objet ne sera plus un conteneur">✕</button>`;
