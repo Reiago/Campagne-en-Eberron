@@ -1844,7 +1844,10 @@ function renderEquipementCard(item) {
       </div>
       <div class="fiche-field equipement-valeur-field">
         <label>Valeur (pc)</label>
-        <input type="number" class="equipement-valeur-input" min="0" step="1" placeholder="0" />
+        <div class="equipement-valeur-row">
+          <input type="number" class="equipement-valeur-input" min="0" step="1" placeholder="0" />
+          <span class="equipement-valeur-unit" title="Pièces de cuivre" aria-hidden="true">pc</span>
+        </div>
       </div>
       <div class="fiche-field equipement-tags-field">
         <label>Tags</label>

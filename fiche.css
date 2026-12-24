@@ -2551,8 +2551,8 @@ input.equipement-qty-input { text-align: center; }
 .equipement-conteneur-repere { display: none; flex: 0 0 auto; font-size: 15px; line-height: 1; white-space: nowrap; }
 .equipement-card.est-conteneur .equipement-conteneur-repere { display: inline-block; }
 .equipement-conteneur-repere sub { margin-left: 1px; font-size: 12px; line-height: 0; color: var(--text-bright); }
-.equipement-poids-row { display: flex; align-items: center; gap: 4px; }
-.equipement-poids-unit { display: none; }
+.equipement-poids-row, .equipement-valeur-row { display: flex; align-items: center; gap: 4px; }
+.equipement-poids-unit, .equipement-valeur-unit { display: none; }
 
 .equipement-card.conteneur-unique .equipement-qty-field { display: none; }
 
@@ -2758,7 +2758,7 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
   .equipement-poids-field { flex: 0 0 auto; order: 2; }
   .equipement-valeur-field { flex: 0 0 auto; order: 3; }
   .equipement-qty-field { flex: 0 0 auto; }
-  .equipement-poids-row { gap: 2px; }
+  .equipement-poids-row, .equipement-valeur-row { gap: 2px; }
   input.equipement-qty-input, input.equipement-poids-input, input.equipement-valeur-input {
     width: 4ch;
     flex: 0 0 auto;
@@ -2767,7 +2767,7 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
     padding-right: 0;
   }
   input.equipement-poids-input, input.equipement-valeur-input { width: 6ch; }
-  .equipement-poids-unit { display: inline; color: var(--text-dim); font-size: 14px; }
+  .equipement-poids-unit, .equipement-valeur-unit { display: inline; color: var(--text-dim); font-size: 14px; }
 }
 
 /* ── Bloc 9 : Sorts ──────────────────────────────────────────────────────────── */
