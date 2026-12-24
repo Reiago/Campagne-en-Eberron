@@ -91,7 +91,11 @@ let reposRolls       = [];  // résultats des lancers auto [{roll, gain}, ...]
 let reposPanelOpen   = false;
 const DEBOUNCE_MS = 500;
 const ARME_MOBILE_BREAKPOINT = 480;
-const EQUIPEMENT_MOBILE_BREAKPOINT = 480;
+// Cartes repliables (armes, équipement, capacités).
+// Repliées par défaut. Les cartes dépliées sont mémorisées par id, le temps de la
+// visite, car les listes sont reconstruites après un tri, un filtre ou un ajout.
+const cartesDepliees = new Set();
+const CHEVRON_REPLI = '<button type="button" class="carte-chevron" aria-label="Afficher ou masquer le détail">▾</button>';
 let persoTimer = null, caracTimer = null;
 let persoPendingPatch = {}, caracPendingPatch = {};
 
@@ -920,6 +924,29 @@ function recalculerDeplacements() {
   recalculerVitesses();
 }
 
+// ── Cartes repliables (armes, équipement, capacités) ──────────────────────────
+// Le chevron bascule toujours ; un clic sur le fond de la carte aussi, limité à
+// l'en-tête une fois dépliée pour ne pas la refermer en consultant le détail.
+function initCarteRepliable(card, id, selecteurEntete, surBascule) {
+  const chevron = card.querySelector('.carte-chevron');
+  const appliquer = () => {
+    const depliee = cartesDepliees.has(id);
+    card.classList.toggle('expanded', depliee);
+    chevron.setAttribute('aria-expanded', String(depliee));
+    surBascule?.(depliee);
+  };
+  card.classList.add('carte-repliable');
+  card.addEventListener('click', e => {
+    if (!e.target.closest('.carte-chevron')) {
+      if (e.target.closest('input, select, textarea, button, summary, .val-clickable')) return;
+      if (cartesDepliees.has(id) && !e.target.closest(selecteurEntete)) return;
+    }
+    if (!cartesDepliees.delete(id)) cartesDepliees.add(id);
+    appliquer();
+  });
+  appliquer();
+}
+
 // ── Bloc 7 : Armes ────────────────────────────────────────────────────────────
 function remplirArmes() {
   const container = document.getElementById('armes-container');
@@ -952,6 +979,7 @@ function remplirArmes() {
       const created = await addArme(newArme);
       showSave('ok');
       armes.push(created);
+      cartesDepliees.add(created.id);
       const emptyEl = container.querySelector('.armes-empty');
       if (emptyEl) emptyEl.remove();
       container.appendChild(renderArmeCard(created));
@@ -986,6 +1014,7 @@ function renderArmeCard(arme) {
         <input type="checkbox" class="case-maitrise arme-maitrise-cb" id="${mId}" />
         <label for="${mId}">Maîtrise</label>
       </div>
+      ${CHEVRON_REPLI}
       <button class="btn-structurel arme-del-btn" title="Supprimer cette arme">✕</button>
     </div>
     <div class="arme-details-grid">
@@ -1181,6 +1210,7 @@ function renderArmeCard(arme) {
 
   recalculerArmeCard(card, arme);
   ajusterArmeCardLayout(card);
+  initCarteRepliable(card, arme.id, '.arme-header');
   return card;
 }
 
@@ -1503,6 +1533,7 @@ async function ajouterObjetVide(container) {
     const created = await addEquipement(newItem);
     showSave('ok');
     equipement.push(created);
+    cartesDepliees.add(created.id);
     tagsByEquipement[created.id] = [];
     container.querySelector('.equipement-empty')?.remove();
     const card = renderEquipementCard(created);
@@ -1663,7 +1694,7 @@ function renderEquipementCard(item) {
           <span class="equipement-qty-unit" aria-hidden="true">u.</span>
         </div>
       </div>
-      <span class="equipement-chevron" aria-hidden="true">▾</span>
+      ${CHEVRON_REPLI}
       <div class="btn-structurel equipement-menu-wrap">
         <button type="button" class="equipement-menu-btn" title="Actions">⋮</button>
         <div class="equipement-menu" hidden>
@@ -1923,12 +1954,7 @@ function renderEquipementCard(item) {
     } catch (err) { showSave('error'); console.error(err); }
   });
 
-  // Replié/déplié en téléphone : un clic sur la ligne principale bascule l'affichage
-  card.querySelector('.equipement-row-main').addEventListener('click', e => {
-    if (window.innerWidth > EQUIPEMENT_MOBILE_BREAKPOINT) return;
-    if (e.target.closest('input, select, textarea, button')) return;
-    card.classList.toggle('expanded');
-  });
+  initCarteRepliable(card, item.id, '.equipement-row-main');
 
   return card;
 }
@@ -2555,6 +2581,7 @@ function remplirCapacites() {
         const created = await addCapacite(newCapacite);
         showSave('ok');
         capacites.push(created);
+        cartesDepliees.add(created.id);
         const cont = document.getElementById('capacites-container');
         const emptyEl = cont?.querySelector('.capacites-empty');
         if (emptyEl) emptyEl.remove();
@@ -2597,6 +2624,7 @@ function renderCapaciteCard(cap) {
           ${ACTIONS_REQUISES.map(a => `<option value="${a}">${a}</option>`).join('')}
         </select>
       </div>
+      ${CHEVRON_REPLI}
       <button class="btn-structurel capacite-del-btn" title="Supprimer cette capacité">✕</button>
     </div>
     <div class="edition-only">
@@ -2772,6 +2800,10 @@ function renderCapaciteCard(cap) {
 
   renderCapaciteCases(card, cap);
   renderCapaciteInfos(card, cap);
+  // Déplier la carte montre d'emblée la description, sans second clic.
+  initCarteRepliable(card, cap.id, '.capacite-header', depliee => {
+    card.querySelector('.capacite-description-wrap').open = depliee && !!cap.description;
+  });
   return card;
 }
 
@@ -2847,6 +2879,7 @@ function renderCapaciteCases(card, cap) {
   if (!container) return;
   container.innerHTML = '';
   const max = cap.max_utilisations ?? 0;
+  card.classList.toggle('sans-utilisation', max <= 0);
   for (let i = 0; i < max; i++) {
     const cb = document.createElement('input');
     cb.type = 'checkbox';
