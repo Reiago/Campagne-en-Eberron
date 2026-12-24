@@ -1374,6 +1374,97 @@ function calculerGroupesEquipement(liste) {
   return { racine, enfantsParConteneur };
 }
 
+// ── Glisser-déposer d'un objet dans un conteneur (Mode Édition) ───────────────
+// Conteneur dans lequel l'objet est rangé, s'il y en a un.
+function conteneurParent(itemId) {
+  return tagsDeObjet(itemId).find(t => t.conteneur_equipement_id && t.conteneur_equipement_id !== itemId)
+    ?.conteneur_equipement_id ?? null;
+}
+
+// Refuse l'objet lui-même, le conteneur où il est déjà, et tout conteneur rangé
+// (même indirectement) dans l'objet : la boucle ferait disparaître les deux.
+function peutRangerDans(itemId, conteneurId) {
+  if (!tagConteneurDeLObjet(conteneurId) || conteneurParent(itemId) === conteneurId) return false;
+  const vus = new Set();
+  for (let id = conteneurId; id && !vus.has(id); id = conteneurParent(id)) {
+    if (id === itemId) return false;
+    vus.add(id);
+  }
+  return true;
+}
+
+async function rangerDansConteneur(itemId, conteneurId) {
+  const cible = tagConteneurDeLObjet(conteneurId);
+  const anciens = tagsDeObjet(itemId).filter(t => t.conteneur_equipement_id && t.id !== cible.id);
+  showSave('saving');
+  try {
+    // Nouveau lien d'abord : un échec en route ne sort pas l'objet de son conteneur.
+    await linkTag(itemId, cible.id);
+    for (const t of anciens) await unlinkTag(itemId, t.id);
+    showSave('ok');
+  } catch (err) { showSave('error'); console.error(err); }
+  try { await rafraichirEquipementDepuisDB(); } catch (err) { console.error(err); }
+}
+
+// Événements pointer plutôt que le glisser-déposer HTML5, qui ignore le tactile.
+function initGlisserEquipement(card, item) {
+  const poignee = card.querySelector('.equipement-poignee');
+  poignee.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    e.preventDefault();
+    const depart = { x: e.clientX, y: e.clientY };
+    let x = e.clientX, y = e.clientY;
+    let fantome = null, cible = null, image = 0;
+
+    const viser = () => {
+      const id = document.elementFromPoint(x, y)?.closest('#equipement-container [data-conteneur-id]')?.dataset.conteneurId;
+      const valide = id && peutRangerDans(item.id, id) ? id : null;
+      if (valide === cible) return;
+      cible = valide;
+      document.querySelectorAll('.equipement-card.cible-depot').forEach(c => c.classList.remove('cible-depot'));
+      if (cible) document.querySelector(`.equipement-card[data-conteneur-id="${cible}"]`)?.classList.add('cible-depot');
+    };
+    // Défilement automatique près des bords, pour atteindre un conteneur hors écran.
+    const defiler = () => {
+      const haut = (document.querySelector('.fiche-topbar')?.getBoundingClientRect().bottom ?? 0) + 40;
+      const bas = window.innerHeight - 60;
+      if (y < haut) window.scrollBy(0, -8);
+      else if (y > bas) window.scrollBy(0, 8);
+      viser();
+      image = requestAnimationFrame(defiler);
+    };
+    const bouger = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      x = ev.clientX; y = ev.clientY;
+      if (!fantome) {
+        if (Math.hypot(x - depart.x, y - depart.y) < 5) return;
+        fantome = document.createElement('div');
+        fantome.className = 'equipement-fantome';
+        fantome.textContent = item.nom || 'Objet';
+        document.body.appendChild(fantome);
+        card.classList.add('en-deplacement');
+        image = requestAnimationFrame(defiler);
+      }
+      fantome.style.transform = `translate(${x + 12}px, ${y + 12}px)`;
+      viser();
+    };
+    const terminer = deposer => {
+      cancelAnimationFrame(image);
+      ecouteurs.abort();
+      fantome?.remove();
+      card.classList.remove('en-deplacement');
+      document.querySelectorAll('.equipement-card.cible-depot').forEach(c => c.classList.remove('cible-depot'));
+      if (deposer && fantome && cible) rangerDansConteneur(item.id, cible);
+    };
+    const ecouteurs = new AbortController();
+    const { signal } = ecouteurs;
+    window.addEventListener('pointermove', bouger, { signal });
+    window.addEventListener('pointerup', ev => { if (ev.pointerId === e.pointerId) terminer(true); }, { signal });
+    window.addEventListener('pointercancel', ev => { if (ev.pointerId === e.pointerId) terminer(false); }, { signal });
+    window.addEventListener('keydown', ev => { if (ev.key === 'Escape') terminer(false); }, { signal });
+  });
+}
+
 function getEquipementAffiche() {
   let liste = equipement.slice();
   if (equipementFilterTagIds.size) {
@@ -1490,6 +1581,7 @@ function remplirEquipement() {
   const container = document.getElementById('equipement-container');
   if (!container) return;
   container.innerHTML = '';
+  container.classList.toggle('avec-conteneurs', tags.some(t => t.conteneur_equipement_id));
 
   initBarreOutilsEquipement(container);
 
@@ -1507,16 +1599,18 @@ function remplirEquipement() {
       container.appendChild(empty);
     } else {
       const { racine, enfantsParConteneur } = calculerGroupesEquipement(listeAffichee);
-      racine.forEach(item => {
-        container.appendChild(renderEquipementCard(item));
+      // Récursif : un conteneur rangé dans un autre garde son propre contenu visible.
+      const afficherObjet = (item, parent) => {
+        parent.appendChild(renderEquipementCard(item));
         const enfants = enfantsParConteneur.get(item.id);
-        if (enfants && enfants.length) {
-          const groupe = document.createElement('div');
-          groupe.className = 'equipement-groupe-conteneur';
-          enfants.forEach(enfant => groupe.appendChild(renderEquipementCard(enfant)));
-          container.appendChild(groupe);
-        }
-      });
+        if (!enfants?.length) return;
+        const groupe = document.createElement('div');
+        groupe.className = 'equipement-groupe-conteneur';
+        groupe.dataset.conteneurId = item.id;
+        enfants.forEach(enfant => afficherObjet(enfant, groupe));
+        parent.appendChild(groupe);
+      };
+      racine.forEach(item => afficherObjet(item, container));
     }
   }
 
@@ -1683,6 +1777,7 @@ function renderEquipementCard(item) {
 
   card.innerHTML = `
     <div class="equipement-row equipement-row-main">
+      <button type="button" class="btn-structurel equipement-poignee" tabindex="-1" aria-hidden="true" title="Glisser vers un conteneur">⠿</button>
       <span class="equipement-conteneur-repere" role="img" aria-label="Conteneur" title="Conteneur">📦</span>
       <div class="fiche-field equipement-nom-field">
         <label>Objet <span class="equipement-conteneur-indicateur"></span></label>
@@ -1744,6 +1839,7 @@ function renderEquipementCard(item) {
   function refreshConteneurIndicateur() {
     const tagConteneur = tagConteneurDeLObjet(item.id);
     card.classList.toggle('est-conteneur', !!tagConteneur);
+    if (tagConteneur) card.dataset.conteneurId = item.id;
     if (tagConteneur) {
       const titre = libelleTag(tagConteneur, suffixesConteneurs());
       conteneurIndicateur.innerHTML = `<span class="equipement-conteneur-icone actif" title="${titre}">📦</span><button type="button" class="equipement-conteneur-retirer" title="Cet objet ne sera plus un conteneur">✕</button>`;
@@ -1956,6 +2052,7 @@ function renderEquipementCard(item) {
     } catch (err) { showSave('error'); console.error(err); }
   });
 
+  initGlisserEquipement(card, item);
   initCarteRepliable(card, item.id, '.equipement-row-main');
 
   return card;

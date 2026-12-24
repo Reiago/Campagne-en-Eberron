@@ -2500,6 +2500,47 @@ body.mode-jeu .arme-maitrise-cb:checked {
 .equipement-card:not(.expanded) .equipement-row-detail,
 .equipement-card:not(.expanded) .equipement-desc-field { display: none; }
 
+/* Glisser-déposer vers un conteneur (Mode Édition, s'il existe un conteneur) */
+.equipement-poignee {
+  display: none;
+  flex: 0 0 auto;
+  align-self: flex-end;
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: grab;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0.5rem 0.3rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.equipement-poignee:hover { color: var(--gold-light); }
+.avec-conteneurs .equipement-poignee { display: block; }
+.equipement-card.en-deplacement { opacity: 0.45; }
+.equipement-card.cible-depot {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold-dim);
+}
+.equipement-fantome {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  max-width: 60vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--stone-light);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  color: var(--gold-light);
+  font-size: 14px;
+  padding: 0.35rem 0.7rem;
+}
+
 /* Repère 📦 des conteneurs, quand le libellé « Objet » qui porte l'icône est masqué */
 .equipement-conteneur-repere { display: none; flex: 0 0 auto; align-self: center; font-size: 15px; line-height: 1; }
 .equipement-card.est-conteneur:not(.expanded) .equipement-conteneur-repere { display: inline-block; }
