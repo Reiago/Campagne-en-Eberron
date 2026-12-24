@@ -2016,6 +2016,30 @@ body.mode-jeu .repos-panel input[type="number"]:focus {
   border-color: var(--gold-dim) !important;
 }
 
+/* ── Cartes repliables (armes, équipement, capacités) ────────────────────────── */
+.carte-chevron {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  flex: 0 0 auto;
+  align-self: center;
+  font-size: 20px;
+  line-height: 1;
+  padding: 0.35rem 0.5rem;
+  transition: transform 0.15s, color 0.15s;
+}
+.carte-chevron:hover { color: var(--gold-light); }
+.carte-repliable.expanded .carte-chevron { transform: rotate(180deg); }
+.carte-repliable:not(.expanded) {
+  cursor: pointer;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Nom trop long pour la ligne repliée : « … » plutôt qu'une coupe nette */
+.carte-repliable:not(.expanded) input[type="text"] { text-overflow: ellipsis; }
+
 /* ── Bloc 7 : Armes ──────────────────────────────────────────────────────────── */
 .armes-empty {
   text-align: center;
@@ -2165,6 +2189,37 @@ body.mode-jeu .arme-degats-cond:hover { background: rgba(201,168,108,0.15); }
   font-style: italic;
   margin-top: 2px;
   min-height: 14px;
+}
+
+/* Arme repliée : nom, attaque et dégâts (toujours lançables) sur une ligne */
+.arme-card.expanded .arme-header { cursor: pointer; }
+.arme-card:not(.expanded) { display: flex; align-items: center; gap: 0.6rem; }
+.arme-card:not(.expanded) .arme-header { display: contents; }
+.arme-card:not(.expanded) .arme-nom-field { order: 1; }
+.arme-card:not(.expanded) .arme-totaux {
+  order: 2;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-top: none;
+  padding-top: 0;
+}
+.arme-card:not(.expanded) .carte-chevron { order: 3; }
+.arme-card:not(.expanded) .arme-del-btn { order: 4; align-self: center; margin-top: 0; }
+.arme-card:not(.expanded) .arme-total-val { font-size: 17px; }
+.arme-card:not(.expanded) .arme-nom-field label,
+.arme-card:not(.expanded) .arme-carac-field,
+.arme-card:not(.expanded) .arme-maitrise-wrap,
+.arme-card:not(.expanded) .arme-details-grid,
+body .arme-card:not(.expanded) .arme-cond-grid,
+.arme-card:not(.expanded) .arme-total-item .fiche-field,
+.arme-card:not(.expanded) .arme-total-label,
+.arme-card:not(.expanded) .arme-total-note { display: none; }
+@media (max-width: 480px) {
+  .arme-card:not(.expanded) { gap: 0.4rem; }
+  .arme-card:not(.expanded) .arme-totaux { gap: 0.6rem; }
+  .arme-card:not(.expanded) .arme-total-val { font-size: 15px; }
+  .arme-card:not(.expanded) .arme-nom-input { padding-inline: 0.2rem; }
 }
 
 .armes-footer { margin-top: 0.25rem; }
@@ -2429,15 +2484,71 @@ body.mode-jeu .arme-maitrise-cb:checked {
   background: rgba(201, 168, 108, 0.04);
 }
 
-.equipement-card { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
-.equipement-row { display: contents; }
+.equipement-row { display: flex; align-items: flex-end; gap: 0.6rem; }
+.equipement-row-main { cursor: pointer; }
+.equipement-row-main .carte-chevron { align-self: flex-end; }
+.equipement-row-detail { margin-top: 0.6rem; }
 
-.equipement-nom-field { flex: 1 1 0; min-width: 0; order: 1; }
-.equipement-qty-field { flex: 0 0 60px; order: 2; }
-.equipement-poids-field { flex: 0 0 84px; order: 3; }
-.equipement-valeur-field { flex: 0 0 84px; order: 4; }
-.equipement-tags-field { flex: 0 1 200px; order: 5; margin-left: auto; min-width: 0; }
-.equipement-chevron { display: none; }
+.equipement-nom-field { flex: 1 1 0; min-width: 0; }
+.equipement-qty-field { flex: 0 0 60px; }
+.equipement-poids-field { flex: 0 0 84px; }
+.equipement-valeur-field { flex: 0 0 84px; }
+.equipement-tags-field { flex: 1 1 200px; min-width: 0; }
+
+/* Objet replié : nom et quantité seulement */
+.equipement-card:not(.expanded) .equipement-row-main label,
+.equipement-card:not(.expanded) .equipement-row-detail,
+.equipement-card:not(.expanded) .equipement-desc-field { display: none; }
+
+/* Glisser-déposer dans ou hors d'un conteneur (s'il en existe un) */
+.equipement-poignee {
+  display: none;
+  flex: 0 0 auto;
+  align-self: flex-end;
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: grab;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0.5rem 0.3rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.equipement-poignee:hover { color: var(--gold-light); }
+.avec-conteneurs .equipement-poignee { display: block; }
+.equipement-card.en-deplacement { opacity: 0.45; }
+.equipement-card.cible-depot {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold-dim);
+}
+#equipement-container.cible-depot {
+  outline: 2px dashed var(--gold-dim);
+  outline-offset: 5px;
+  border-radius: 6px;
+}
+.equipement-fantome {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  max-width: 60vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--stone-light);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  color: var(--gold-light);
+  font-size: 14px;
+  padding: 0.35rem 0.7rem;
+}
+
+/* Repère 📦 des conteneurs, quand le libellé « Objet » qui porte l'icône est masqué */
+.equipement-conteneur-repere { display: none; flex: 0 0 auto; align-self: center; font-size: 15px; line-height: 1; }
+.equipement-card.est-conteneur:not(.expanded) .equipement-conteneur-repere { display: inline-block; }
 .equipement-qty-row { display: flex; align-items: center; gap: 4px; }
 .equipement-qty-unit { display: none; }
 .equipement-poids-row { display: flex; align-items: center; gap: 4px; }
@@ -2535,9 +2646,8 @@ body.mode-jeu .equipement-conteneur-retirer { display: none !important; }
 .equipement-menu-wrap {
   position: relative;
   flex-shrink: 0;
-  align-self: flex-start;
-  margin-top: 4px;
-  order: 5;
+  align-self: flex-end;
+  margin-bottom: 4px;
 }
 .equipement-menu-btn {
   background: transparent;
@@ -2579,7 +2689,7 @@ body.mode-jeu .equipement-conteneur-retirer { display: none !important; }
 .equipement-menu-item:hover { background: rgba(201,168,108,0.08); }
 .equipement-action-supprimer:hover { color: #D87060; }
 
-.equipement-desc-field { flex: 1 1 100%; order: 6; margin-top: 0.25rem; }
+.equipement-desc-field { margin-top: 0.6rem; }
 .equipement-desc-input { resize: vertical; min-height: 48px; }
 
 /* Hide description textarea in mode jeu when empty */
@@ -2654,10 +2764,9 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
 .equipement-ajout-perso:hover { color: var(--gold-light); border-color: var(--gold-dim); }
 
 @media (max-width: 480px) {
-  .equipement-card { display: block; cursor: pointer; padding: 0.5rem 0.6rem; }
-  .equipement-card { margin-bottom: 0.5rem; }
-  .equipement-row { display: flex; align-items: flex-end; gap: 0.35rem; }
-  .equipement-row-main { cursor: pointer; }
+  .equipement-card { padding: 0.5rem 0.6rem; margin-bottom: 0.5rem; }
+  .equipement-row { gap: 0.35rem; }
+  .equipement-card.est-conteneur .equipement-conteneur-repere { display: inline-block; }
   .equipement-nom-input {
     overflow: hidden;
     white-space: nowrap;
@@ -2665,7 +2774,7 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
   }
   .equipement-row-main .equipement-nom-field label,
   .equipement-row-main .equipement-qty-field label { display: none; }
-  .equipement-row-detail { margin-top: 0.6rem; flex-wrap: wrap; }
+  .equipement-row-detail { flex-wrap: wrap; }
   .equipement-row-detail .equipement-poids-field label,
   .equipement-row-detail .equipement-valeur-field label,
   .equipement-row-detail .equipement-tags-field label { display: none; }
@@ -2682,19 +2791,6 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
     padding-right: 0;
   }
   .equipement-qty-unit, .equipement-poids-unit { display: inline; color: var(--text-dim); font-size: 14px; }
-  .equipement-chevron {
-    display: inline-block;
-    align-self: center;
-    color: var(--text-dim);
-    font-size: 12px;
-    transition: transform 0.15s;
-    flex-shrink: 0;
-  }
-  .equipement-row-detail,
-  .equipement-desc-field { display: none; }
-  .equipement-card.expanded .equipement-row-detail { display: flex; }
-  .equipement-card.expanded .equipement-desc-field { display: block; }
-  .equipement-card.expanded .equipement-chevron { transform: rotate(180deg); }
 }
 
 /* ── Bloc 9 : Sorts ──────────────────────────────────────────────────────────── */
@@ -3238,6 +3334,28 @@ body.mode-jeu input.capacite-depense-input {
 }
 
 .capacite-description-input { resize: vertical; min-height: 48px; width: 100%; margin-top: 0.4rem; }
+
+/* Capacité repliée : nom, cases d'utilisation et bouton « Utiliser » */
+.capacite-card.expanded .capacite-header { cursor: pointer; }
+.capacite-card:not(.expanded) { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.6rem; }
+.capacite-card:not(.expanded) .capacite-header { display: contents; }
+.capacite-card:not(.expanded) .capacite-nom-field { order: 1; flex: 1 1 0; }
+.capacite-card:not(.expanded) .capacite-usage-row { order: 2; margin-bottom: 0; gap: 0.5rem; }
+.capacite-card:not(.expanded) .carte-chevron { order: 3; }
+.capacite-card:not(.expanded) .capacite-del-btn { order: 4; align-self: center; margin-top: 0; }
+.capacite-card:not(.expanded) .capacite-nom-field label,
+.capacite-card:not(.expanded) .capacite-max-field,
+.capacite-card:not(.expanded) .capacite-rechargement-field,
+.capacite-card:not(.expanded) .capacite-action-field,
+.capacite-card:not(.expanded) .capacite-usage-label,
+.capacite-card:not(.expanded) .capacite-description-wrap,
+.capacite-card.sans-utilisation:not(.expanded) .capacite-usage-row { display: none; }
+body .capacite-card:not(.expanded) > .edition-only,
+body .capacite-card:not(.expanded) .capacite-infos.jeu-only { display: none !important; }
+@media (max-width: 480px) {
+  /* Cases et bouton passent sous le nom, qui reste lisible en entier */
+  .capacite-card:not(.expanded) .capacite-usage-row { order: 5; flex: 1 1 100%; }
+}
 
 .capacites-footer { margin-top: 0.25rem; }
 

@@ -91,7 +91,11 @@ let reposRolls       = [];  // résultats des lancers auto [{roll, gain}, ...]
 let reposPanelOpen   = false;
 const DEBOUNCE_MS = 500;
 const ARME_MOBILE_BREAKPOINT = 480;
-const EQUIPEMENT_MOBILE_BREAKPOINT = 480;
+// Cartes repliables (armes, équipement, capacités).
+// Repliées par défaut. Les cartes dépliées sont mémorisées par id, le temps de la
+// visite, car les listes sont reconstruites après un tri, un filtre ou un ajout.
+const cartesDepliees = new Set();
+const CHEVRON_REPLI = '<button type="button" class="carte-chevron" aria-label="Afficher ou masquer le détail">▾</button>';
 let persoTimer = null, caracTimer = null;
 let persoPendingPatch = {}, caracPendingPatch = {};
 
@@ -920,6 +924,29 @@ function recalculerDeplacements() {
   recalculerVitesses();
 }
 
+// ── Cartes repliables (armes, équipement, capacités) ──────────────────────────
+// Le chevron bascule toujours ; un clic sur le fond de la carte aussi, limité à
+// l'en-tête une fois dépliée pour ne pas la refermer en consultant le détail.
+function initCarteRepliable(card, id, selecteurEntete, surBascule) {
+  const chevron = card.querySelector('.carte-chevron');
+  const appliquer = () => {
+    const depliee = cartesDepliees.has(id);
+    card.classList.toggle('expanded', depliee);
+    chevron.setAttribute('aria-expanded', String(depliee));
+    surBascule?.(depliee);
+  };
+  card.classList.add('carte-repliable');
+  card.addEventListener('click', e => {
+    if (!e.target.closest('.carte-chevron')) {
+      if (e.target.closest('input, select, textarea, button, summary, .val-clickable')) return;
+      if (cartesDepliees.has(id) && !e.target.closest(selecteurEntete)) return;
+    }
+    if (!cartesDepliees.delete(id)) cartesDepliees.add(id);
+    appliquer();
+  });
+  appliquer();
+}
+
 // ── Bloc 7 : Armes ────────────────────────────────────────────────────────────
 function remplirArmes() {
   const container = document.getElementById('armes-container');
@@ -952,6 +979,7 @@ function remplirArmes() {
       const created = await addArme(newArme);
       showSave('ok');
       armes.push(created);
+      cartesDepliees.add(created.id);
       const emptyEl = container.querySelector('.armes-empty');
       if (emptyEl) emptyEl.remove();
       container.appendChild(renderArmeCard(created));
@@ -986,6 +1014,7 @@ function renderArmeCard(arme) {
         <input type="checkbox" class="case-maitrise arme-maitrise-cb" id="${mId}" />
         <label for="${mId}">Maîtrise</label>
       </div>
+      ${CHEVRON_REPLI}
       <button class="btn-structurel arme-del-btn" title="Supprimer cette arme">✕</button>
     </div>
     <div class="arme-details-grid">
@@ -1181,6 +1210,7 @@ function renderArmeCard(arme) {
 
   recalculerArmeCard(card, arme);
   ajusterArmeCardLayout(card);
+  initCarteRepliable(card, arme.id, '.arme-header');
   return card;
 }
 
@@ -1344,6 +1374,108 @@ function calculerGroupesEquipement(liste) {
   return { racine, enfantsParConteneur };
 }
 
+// ── Glisser-déposer d'un objet dans un conteneur, ou hors de celui-ci ─────────
+const HORS_CONTENEUR = 'racine';
+
+// Conteneur dans lequel l'objet est rangé, s'il y en a un.
+function conteneurParent(itemId) {
+  return tagsDeObjet(itemId).find(t => t.conteneur_equipement_id && t.conteneur_equipement_id !== itemId)
+    ?.conteneur_equipement_id ?? null;
+}
+
+// Refuse l'objet lui-même, le conteneur où il est déjà, et tout conteneur rangé
+// (même indirectement) dans l'objet : la boucle ferait disparaître les deux.
+function peutRangerDans(itemId, conteneurId) {
+  if (!tagConteneurDeLObjet(conteneurId) || conteneurParent(itemId) === conteneurId) return false;
+  const vus = new Set();
+  for (let id = conteneurId; id && !vus.has(id); id = conteneurParent(id)) {
+    if (id === itemId) return false;
+    vus.add(id);
+  }
+  return true;
+}
+
+// destination : id d'un objet conteneur, ou HORS_CONTENEUR.
+async function deplacerObjet(itemId, destination) {
+  const cible = destination === HORS_CONTENEUR ? null : tagConteneurDeLObjet(destination);
+  const anciens = tagsDeObjet(itemId).filter(t => t.conteneur_equipement_id && t.id !== cible?.id);
+  showSave('saving');
+  try {
+    // Nouveau lien d'abord : un échec en route ne sort pas l'objet de son conteneur.
+    if (cible) await linkTag(itemId, cible.id);
+    for (const t of anciens) await unlinkTag(itemId, t.id);
+    showSave('ok');
+  } catch (err) { showSave('error'); console.error(err); }
+  try { await rafraichirEquipementDepuisDB(); } catch (err) { console.error(err); }
+}
+
+// Événements pointer plutôt que le glisser-déposer HTML5, qui ignore le tactile.
+function initGlisserEquipement(card, item) {
+  const poignee = card.querySelector('.equipement-poignee');
+  poignee.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    e.preventDefault();
+    const depart = { x: e.clientX, y: e.clientY };
+    let x = e.clientX, y = e.clientY;
+    let fantome = null, cible = null, image = 0;
+
+    const effacerCible = () => document.querySelectorAll('.cible-depot').forEach(c => c.classList.remove('cible-depot'));
+    // Sur un conteneur (ou son contenu) : y ranger l'objet. Ailleurs dans
+    // l'inventaire : le sortir du conteneur où il se trouve.
+    const viser = () => {
+      const dessous = document.elementFromPoint(x, y);
+      const id = dessous?.closest('#equipement-container [data-conteneur-id]')?.dataset.conteneurId;
+      let valide = null;
+      if (id) valide = peutRangerDans(item.id, id) ? id : null;
+      else if (conteneurParent(item.id) && dessous?.closest('.equipement-inventaire-section')) valide = HORS_CONTENEUR;
+      if (valide === cible) return;
+      cible = valide;
+      effacerCible();
+      fantome.textContent = (cible === HORS_CONTENEUR ? 'Sortir : ' : '') + (item.nom || 'Objet');
+      if (cible === HORS_CONTENEUR) document.getElementById('equipement-container').classList.add('cible-depot');
+      else if (cible) document.querySelector(`.equipement-card[data-conteneur-id="${cible}"]`)?.classList.add('cible-depot');
+    };
+    // Défilement automatique près des bords, pour atteindre un conteneur hors écran.
+    const defiler = () => {
+      const haut = (document.querySelector('.fiche-topbar')?.getBoundingClientRect().bottom ?? 0) + 40;
+      const bas = window.innerHeight - 60;
+      if (y < haut) window.scrollBy(0, -8);
+      else if (y > bas) window.scrollBy(0, 8);
+      viser();
+      image = requestAnimationFrame(defiler);
+    };
+    const bouger = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      x = ev.clientX; y = ev.clientY;
+      if (!fantome) {
+        if (Math.hypot(x - depart.x, y - depart.y) < 5) return;
+        fantome = document.createElement('div');
+        fantome.className = 'equipement-fantome';
+        fantome.textContent = item.nom || 'Objet';
+        document.body.appendChild(fantome);
+        card.classList.add('en-deplacement');
+        image = requestAnimationFrame(defiler);
+      }
+      fantome.style.transform = `translate(${x + 12}px, ${y + 12}px)`;
+      viser();
+    };
+    const terminer = deposer => {
+      cancelAnimationFrame(image);
+      ecouteurs.abort();
+      fantome?.remove();
+      card.classList.remove('en-deplacement');
+      effacerCible();
+      if (deposer && fantome && cible) deplacerObjet(item.id, cible);
+    };
+    const ecouteurs = new AbortController();
+    const { signal } = ecouteurs;
+    window.addEventListener('pointermove', bouger, { signal });
+    window.addEventListener('pointerup', ev => { if (ev.pointerId === e.pointerId) terminer(true); }, { signal });
+    window.addEventListener('pointercancel', ev => { if (ev.pointerId === e.pointerId) terminer(false); }, { signal });
+    window.addEventListener('keydown', ev => { if (ev.key === 'Escape') terminer(false); }, { signal });
+  });
+}
+
 function getEquipementAffiche() {
   let liste = equipement.slice();
   if (equipementFilterTagIds.size) {
@@ -1460,6 +1592,7 @@ function remplirEquipement() {
   const container = document.getElementById('equipement-container');
   if (!container) return;
   container.innerHTML = '';
+  container.classList.toggle('avec-conteneurs', tags.some(t => t.conteneur_equipement_id));
 
   initBarreOutilsEquipement(container);
 
@@ -1477,16 +1610,18 @@ function remplirEquipement() {
       container.appendChild(empty);
     } else {
       const { racine, enfantsParConteneur } = calculerGroupesEquipement(listeAffichee);
-      racine.forEach(item => {
-        container.appendChild(renderEquipementCard(item));
+      // Récursif : un conteneur rangé dans un autre garde son propre contenu visible.
+      const afficherObjet = (item, parent) => {
+        parent.appendChild(renderEquipementCard(item));
         const enfants = enfantsParConteneur.get(item.id);
-        if (enfants && enfants.length) {
-          const groupe = document.createElement('div');
-          groupe.className = 'equipement-groupe-conteneur';
-          enfants.forEach(enfant => groupe.appendChild(renderEquipementCard(enfant)));
-          container.appendChild(groupe);
-        }
-      });
+        if (!enfants?.length) return;
+        const groupe = document.createElement('div');
+        groupe.className = 'equipement-groupe-conteneur';
+        groupe.dataset.conteneurId = item.id;
+        enfants.forEach(enfant => afficherObjet(enfant, groupe));
+        parent.appendChild(groupe);
+      };
+      racine.forEach(item => afficherObjet(item, container));
     }
   }
 
@@ -1503,6 +1638,7 @@ async function ajouterObjetVide(container) {
     const created = await addEquipement(newItem);
     showSave('ok');
     equipement.push(created);
+    cartesDepliees.add(created.id);
     tagsByEquipement[created.id] = [];
     container.querySelector('.equipement-empty')?.remove();
     const card = renderEquipementCard(created);
@@ -1652,6 +1788,8 @@ function renderEquipementCard(item) {
 
   card.innerHTML = `
     <div class="equipement-row equipement-row-main">
+      <button type="button" class="equipement-poignee" tabindex="-1" aria-hidden="true" title="Glisser dans un conteneur, ou en dehors">⠿</button>
+      <span class="equipement-conteneur-repere" role="img" aria-label="Conteneur" title="Conteneur">📦</span>
       <div class="fiche-field equipement-nom-field">
         <label>Objet <span class="equipement-conteneur-indicateur"></span></label>
         <input type="text" class="equipement-nom-input" placeholder="Nom de l'objet" />
@@ -1663,7 +1801,7 @@ function renderEquipementCard(item) {
           <span class="equipement-qty-unit" aria-hidden="true">u.</span>
         </div>
       </div>
-      <span class="equipement-chevron" aria-hidden="true">▾</span>
+      ${CHEVRON_REPLI}
       <div class="btn-structurel equipement-menu-wrap">
         <button type="button" class="equipement-menu-btn" title="Actions">⋮</button>
         <div class="equipement-menu" hidden>
@@ -1711,6 +1849,8 @@ function renderEquipementCard(item) {
 
   function refreshConteneurIndicateur() {
     const tagConteneur = tagConteneurDeLObjet(item.id);
+    card.classList.toggle('est-conteneur', !!tagConteneur);
+    if (tagConteneur) card.dataset.conteneurId = item.id;
     if (tagConteneur) {
       const titre = libelleTag(tagConteneur, suffixesConteneurs());
       conteneurIndicateur.innerHTML = `<span class="equipement-conteneur-icone actif" title="${titre}">📦</span><button type="button" class="equipement-conteneur-retirer" title="Cet objet ne sera plus un conteneur">✕</button>`;
@@ -1923,12 +2063,8 @@ function renderEquipementCard(item) {
     } catch (err) { showSave('error'); console.error(err); }
   });
 
-  // Replié/déplié en téléphone : un clic sur la ligne principale bascule l'affichage
-  card.querySelector('.equipement-row-main').addEventListener('click', e => {
-    if (window.innerWidth > EQUIPEMENT_MOBILE_BREAKPOINT) return;
-    if (e.target.closest('input, select, textarea, button')) return;
-    card.classList.toggle('expanded');
-  });
+  initGlisserEquipement(card, item);
+  initCarteRepliable(card, item.id, '.equipement-row-main');
 
   return card;
 }
@@ -2555,6 +2691,7 @@ function remplirCapacites() {
         const created = await addCapacite(newCapacite);
         showSave('ok');
         capacites.push(created);
+        cartesDepliees.add(created.id);
         const cont = document.getElementById('capacites-container');
         const emptyEl = cont?.querySelector('.capacites-empty');
         if (emptyEl) emptyEl.remove();
@@ -2597,6 +2734,7 @@ function renderCapaciteCard(cap) {
           ${ACTIONS_REQUISES.map(a => `<option value="${a}">${a}</option>`).join('')}
         </select>
       </div>
+      ${CHEVRON_REPLI}
       <button class="btn-structurel capacite-del-btn" title="Supprimer cette capacité">✕</button>
     </div>
     <div class="edition-only">
@@ -2772,6 +2910,10 @@ function renderCapaciteCard(cap) {
 
   renderCapaciteCases(card, cap);
   renderCapaciteInfos(card, cap);
+  // Déplier la carte montre d'emblée la description, sans second clic.
+  initCarteRepliable(card, cap.id, '.capacite-header', depliee => {
+    card.querySelector('.capacite-description-wrap').open = depliee && !!cap.description;
+  });
   return card;
 }
 
@@ -2847,6 +2989,7 @@ function renderCapaciteCases(card, cap) {
   if (!container) return;
   container.innerHTML = '';
   const max = cap.max_utilisations ?? 0;
+  card.classList.toggle('sans-utilisation', max <= 0);
   for (let i = 0; i < max; i++) {
     const cb = document.createElement('input');
     cb.type = 'checkbox';
