@@ -1677,10 +1677,9 @@ async function ajouterObjetVide(container) {
   } catch (err) { showSave('error'); console.error(err); }
 }
 
-// Copie indépendante d'un objet : mêmes valeurs, tags recopiés (sauf ceux
-// exclus par nom). Le statut conteneur n'est jamais hérité, puisqu'il dépend
-// uniquement de l'id de l'objet d'origine (jamais copié).
-async function dupliquerObjetEquipement(item, { excludeBaseId = false, excludeTagsByNom = [] } = {}) {
+// Copie indépendante d'un objet : mêmes valeurs, tags recopiés. Le statut conteneur
+// n'est jamais hérité : il dépend uniquement de l'id de l'objet d'origine.
+async function dupliquerObjetEquipement(item) {
   const newItem = {
     personnage_id: perso.id,
     nom: item.nom,
@@ -1688,11 +1687,10 @@ async function dupliquerObjetEquipement(item, { excludeBaseId = false, excludeTa
     quantite: item.quantite,
     poids: item.poids,
     valeur_pc: item.valeur_pc,
-    base_id: excludeBaseId ? null : (item.base_id ?? null),
+    base_id: item.base_id ?? null,
   };
   const created = await addEquipement(newItem);
-  const tagsACopier = tagsDeObjet(item.id).filter(t => !excludeTagsByNom.includes(t.nom));
-  for (const tag of tagsACopier) await linkTag(created.id, tag.id);
+  for (const tag of tagsDeObjet(item.id)) await linkTag(created.id, tag.id);
   return created;
 }
 
@@ -2094,8 +2092,12 @@ function renderEquipementCard(item) {
     menu.hidden = true;
     try {
       showSave('saving');
-      await dupliquerObjetEquipement(item, { excludeBaseId: true, excludeTagsByNom: ['Base'] });
-      await deleteEquipement(item.id);
+      // Même objet, détaché de la base : le remplacer par une copie supprimerait,
+      // côté DB, le contenu d'un conteneur.
+      await updateEquipement(item.id, { base_id: null });
+      for (const tag of tagsDeObjet(item.id).filter(t => t.systeme === 'base' || t.nom === 'Base')) {
+        await unlinkTag(item.id, tag.id);
+      }
       showSave('ok');
       await rafraichirEquipementDepuisDB();
     } catch (err) { showSave('error'); console.error(err); }
