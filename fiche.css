@@ -1077,18 +1077,22 @@ body.mode-jeu input[type="checkbox"].ca-bonus-cb {
 .armure-field select:focus { outline: none; }
 
 /* ── Bloc 5 : Points de Vie ─────────────────────────────────────────────────── */
+/* PC : barre, modificateur et chiffres sur une ligne.
+   Téléphone : un élément par ligne, centré, dans le même ordre. */
 .pv-display {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 1rem 2rem;
   margin-bottom: 1rem;
 }
 .pv-actuel-wrap {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 1;
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .pv-display { flex-direction: column; }
 }
 .pv-actuel-input {
   background: var(--stone-mid);
@@ -1131,9 +1135,13 @@ body.mode-jeu input[type="checkbox"].ca-bonus-cb {
   min-height: 18px;
   background: var(--stone-light);
   border-radius: 5px;
-  margin-bottom: 1rem;
   border: 1px solid var(--border-strong);
   padding: 2px;
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .pv-bar-wrap { flex: none; width: 100%; box-sizing: border-box; }
 }
 .pv-bar-blocks {
   display: grid;
@@ -1154,17 +1162,14 @@ body.mode-jeu input[type="checkbox"].ca-bonus-cb {
 .pv-bar-blocks[data-state="moyen"]    .pv-bar-bloc-fill { background: var(--gold-dim); }
 .pv-bar-blocks[data-state="critique"] .pv-bar-bloc-fill { background: var(--red-accent); }
 
-/* Soins / Dégâts externes — déplacés au-dessus de la barre de PV */
+/* Soins / Dégâts : − quantité +, entre la barre de PV et les chiffres */
 .pv-soin-degat-row {
   display: flex;
+  align-items: center;
+  flex-shrink: 0;
   gap: 0.6rem;
 }
 body.mode-jeu .pv-soin-degat-row.jeu-only { display: flex !important; }
-.pv-sd-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .pv-sd-input {
   background: var(--stone-mid);
   border: 1px solid var(--border);
