@@ -2488,8 +2488,7 @@ body.mode-jeu .arme-maitrise-cb:checked {
 }
 
 .equipement-row { display: flex; align-items: flex-end; gap: 0.6rem; }
-.equipement-row-main { cursor: pointer; }
-.equipement-row-main .carte-chevron { align-self: flex-end; }
+.equipement-row-main { align-items: center; cursor: pointer; }
 .equipement-row-detail { margin-top: 0.6rem; }
 
 .equipement-nom-field { flex: 1 1 0; min-width: 0; }
@@ -2498,16 +2497,16 @@ body.mode-jeu .arme-maitrise-cb:checked {
 .equipement-valeur-field { flex: 0 0 84px; }
 .equipement-tags-field { flex: 1 1 200px; min-width: 0; }
 
-/* Objet replié : nom et quantité seulement */
-.equipement-card:not(.expanded) .equipement-row-main label,
+input.equipement-qty-input { text-align: center; }
+
+/* Objet replié : nom et quantité seulement, sans le contenu s'il est conteneur */
+.equipement-card:not(.expanded) + .equipement-groupe-conteneur,
 .equipement-card:not(.expanded) .equipement-row-detail,
 .equipement-card:not(.expanded) .equipement-desc-field { display: none; }
 
-/* Glisser-déposer dans ou hors d'un conteneur (s'il en existe un) */
+/* Poignée : appui = déplier ou replier, glisser = ranger dans un conteneur ou en sortir */
 .equipement-poignee {
-  display: none;
   flex: 0 0 auto;
-  align-self: flex-end;
   background: transparent;
   border: none;
   color: var(--text-dim);
@@ -2520,7 +2519,6 @@ body.mode-jeu .arme-maitrise-cb:checked {
   -webkit-user-select: none;
 }
 .equipement-poignee:hover { color: var(--gold-light); }
-.avec-conteneurs .equipement-poignee { display: block; }
 .equipement-card.en-deplacement { opacity: 0.45; }
 .equipement-card.cible-depot {
   border-color: var(--gold);
@@ -2549,11 +2547,10 @@ body.mode-jeu .arme-maitrise-cb:checked {
   padding: 0.35rem 0.7rem;
 }
 
-/* Repère 📦 des conteneurs, quand le libellé « Objet » qui porte l'icône est masqué */
-.equipement-conteneur-repere { display: none; flex: 0 0 auto; align-self: center; font-size: 15px; line-height: 1; }
-.equipement-card.est-conteneur:not(.expanded) .equipement-conteneur-repere { display: inline-block; }
-.equipement-qty-row { display: flex; align-items: center; gap: 4px; }
-.equipement-qty-unit { display: none; }
+/* Repère 📦 des conteneurs, avec le nombre d'objets contenus en indice */
+.equipement-conteneur-repere { display: none; flex: 0 0 auto; font-size: 15px; line-height: 1; white-space: nowrap; }
+.equipement-card.est-conteneur .equipement-conteneur-repere { display: inline-block; }
+.equipement-conteneur-repere sub { margin-left: 1px; font-size: 12px; line-height: 0; color: var(--text-bright); }
 .equipement-poids-row { display: flex; align-items: center; gap: 4px; }
 .equipement-poids-unit { display: none; }
 
@@ -2595,45 +2592,8 @@ body.mode-jeu .arme-maitrise-cb:checked {
   max-width: 100%;
 }
 
-.equipement-nom-field label { display: flex; align-items: center; gap: 4px; }
-.equipement-conteneur-indicateur { display: inline-flex; align-items: center; gap: 2px; }
-.equipement-conteneur-icone {
-  font-size: 11px;
-  filter: grayscale(1);
-  opacity: 0.4;
-}
-.equipement-conteneur-icone.actif { filter: none; opacity: 1; }
-.equipement-conteneur-retirer {
-  background: transparent;
-  border: none;
-  color: var(--text-dim);
-  cursor: pointer;
-  font-size: 11px;
-  line-height: 1;
-  padding: 0 2px;
-}
-.equipement-conteneur-retirer:hover { color: #D87060; }
-.equipement-conteneur-creer {
-  background: transparent;
-  border: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  cursor: pointer;
-  padding: 0;
-}
-.equipement-conteneur-creer .equipement-conteneur-plus {
-  color: var(--text-dim);
-  font-size: 10px;
-  line-height: 1;
-}
-.equipement-conteneur-creer:hover .equipement-conteneur-icone,
-.equipement-conteneur-creer:hover .equipement-conteneur-plus { opacity: 0.75; color: var(--gold-light); }
-
-/* Mode Jeu : actions d'édition des tags/conteneurs masquées (lecture seule) */
-body.mode-jeu .equipement-tag-select,
-body.mode-jeu .equipement-conteneur-creer,
-body.mode-jeu .equipement-conteneur-retirer { display: none !important; }
+/* Mode Jeu : ajout de tags masqué (lecture seule) */
+body.mode-jeu .equipement-tag-select { display: none !important; }
 
 /* Regroupement visuel des objets contenus sous leur conteneur */
 .equipement-groupe-conteneur {
@@ -2649,8 +2609,6 @@ body.mode-jeu .equipement-conteneur-retirer { display: none !important; }
 .equipement-menu-wrap {
   position: relative;
   flex-shrink: 0;
-  align-self: flex-end;
-  margin-bottom: 4px;
 }
 .equipement-menu-btn {
   background: transparent;
@@ -2769,14 +2727,11 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
 @media (max-width: 480px) {
   .equipement-card { padding: 0.5rem 0.6rem; margin-bottom: 0.5rem; }
   .equipement-row { gap: 0.35rem; }
-  .equipement-card.est-conteneur .equipement-conteneur-repere { display: inline-block; }
   .equipement-nom-input {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .equipement-row-main .equipement-nom-field label,
-  .equipement-row-main .equipement-qty-field label { display: none; }
   .equipement-row-detail { flex-wrap: wrap; }
   .equipement-row-detail .equipement-poids-field label,
   .equipement-row-detail .equipement-valeur-field label,
@@ -2785,7 +2740,7 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
   .equipement-poids-field { flex: 0 0 auto; order: 2; }
   .equipement-valeur-field { flex: 0 0 auto; order: 3; }
   .equipement-qty-field { flex: 0 0 auto; }
-  .equipement-qty-row, .equipement-poids-row { gap: 2px; }
+  .equipement-poids-row { gap: 2px; }
   input.equipement-qty-input, input.equipement-poids-input, input.equipement-valeur-input {
     width: 4ch;
     flex: 0 0 auto;
@@ -2794,7 +2749,7 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
     padding-right: 0;
   }
   input.equipement-poids-input, input.equipement-valeur-input { width: 6ch; }
-  .equipement-qty-unit, .equipement-poids-unit { display: inline; color: var(--text-dim); font-size: 14px; }
+  .equipement-poids-unit { display: inline; color: var(--text-dim); font-size: 14px; }
 }
 
 /* ── Bloc 9 : Sorts ──────────────────────────────────────────────────────────── */
