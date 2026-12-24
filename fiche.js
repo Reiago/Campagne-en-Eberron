@@ -1374,7 +1374,9 @@ function calculerGroupesEquipement(liste) {
   return { racine, enfantsParConteneur };
 }
 
-// ── Glisser-déposer d'un objet dans un conteneur (Mode Édition) ───────────────
+// ── Glisser-déposer d'un objet dans un conteneur, ou hors de celui-ci ─────────
+const HORS_CONTENEUR = 'racine';
+
 // Conteneur dans lequel l'objet est rangé, s'il y en a un.
 function conteneurParent(itemId) {
   return tagsDeObjet(itemId).find(t => t.conteneur_equipement_id && t.conteneur_equipement_id !== itemId)
@@ -1393,13 +1395,14 @@ function peutRangerDans(itemId, conteneurId) {
   return true;
 }
 
-async function rangerDansConteneur(itemId, conteneurId) {
-  const cible = tagConteneurDeLObjet(conteneurId);
-  const anciens = tagsDeObjet(itemId).filter(t => t.conteneur_equipement_id && t.id !== cible.id);
+// destination : id d'un objet conteneur, ou HORS_CONTENEUR.
+async function deplacerObjet(itemId, destination) {
+  const cible = destination === HORS_CONTENEUR ? null : tagConteneurDeLObjet(destination);
+  const anciens = tagsDeObjet(itemId).filter(t => t.conteneur_equipement_id && t.id !== cible?.id);
   showSave('saving');
   try {
     // Nouveau lien d'abord : un échec en route ne sort pas l'objet de son conteneur.
-    await linkTag(itemId, cible.id);
+    if (cible) await linkTag(itemId, cible.id);
     for (const t of anciens) await unlinkTag(itemId, t.id);
     showSave('ok');
   } catch (err) { showSave('error'); console.error(err); }
@@ -1416,13 +1419,21 @@ function initGlisserEquipement(card, item) {
     let x = e.clientX, y = e.clientY;
     let fantome = null, cible = null, image = 0;
 
+    const effacerCible = () => document.querySelectorAll('.cible-depot').forEach(c => c.classList.remove('cible-depot'));
+    // Sur un conteneur (ou son contenu) : y ranger l'objet. Ailleurs dans
+    // l'inventaire : le sortir du conteneur où il se trouve.
     const viser = () => {
-      const id = document.elementFromPoint(x, y)?.closest('#equipement-container [data-conteneur-id]')?.dataset.conteneurId;
-      const valide = id && peutRangerDans(item.id, id) ? id : null;
+      const dessous = document.elementFromPoint(x, y);
+      const id = dessous?.closest('#equipement-container [data-conteneur-id]')?.dataset.conteneurId;
+      let valide = null;
+      if (id) valide = peutRangerDans(item.id, id) ? id : null;
+      else if (conteneurParent(item.id) && dessous?.closest('.equipement-inventaire-section')) valide = HORS_CONTENEUR;
       if (valide === cible) return;
       cible = valide;
-      document.querySelectorAll('.equipement-card.cible-depot').forEach(c => c.classList.remove('cible-depot'));
-      if (cible) document.querySelector(`.equipement-card[data-conteneur-id="${cible}"]`)?.classList.add('cible-depot');
+      effacerCible();
+      fantome.textContent = (cible === HORS_CONTENEUR ? 'Sortir : ' : '') + (item.nom || 'Objet');
+      if (cible === HORS_CONTENEUR) document.getElementById('equipement-container').classList.add('cible-depot');
+      else if (cible) document.querySelector(`.equipement-card[data-conteneur-id="${cible}"]`)?.classList.add('cible-depot');
     };
     // Défilement automatique près des bords, pour atteindre un conteneur hors écran.
     const defiler = () => {
@@ -1453,8 +1464,8 @@ function initGlisserEquipement(card, item) {
       ecouteurs.abort();
       fantome?.remove();
       card.classList.remove('en-deplacement');
-      document.querySelectorAll('.equipement-card.cible-depot').forEach(c => c.classList.remove('cible-depot'));
-      if (deposer && fantome && cible) rangerDansConteneur(item.id, cible);
+      effacerCible();
+      if (deposer && fantome && cible) deplacerObjet(item.id, cible);
     };
     const ecouteurs = new AbortController();
     const { signal } = ecouteurs;
@@ -1777,7 +1788,7 @@ function renderEquipementCard(item) {
 
   card.innerHTML = `
     <div class="equipement-row equipement-row-main">
-      <button type="button" class="btn-structurel equipement-poignee" tabindex="-1" aria-hidden="true" title="Glisser vers un conteneur">⠿</button>
+      <button type="button" class="equipement-poignee" tabindex="-1" aria-hidden="true" title="Glisser dans un conteneur, ou en dehors">⠿</button>
       <span class="equipement-conteneur-repere" role="img" aria-label="Conteneur" title="Conteneur">📦</span>
       <div class="fiche-field equipement-nom-field">
         <label>Objet <span class="equipement-conteneur-indicateur"></span></label>

@@ -2500,7 +2500,7 @@ body.mode-jeu .arme-maitrise-cb:checked {
 .equipement-card:not(.expanded) .equipement-row-detail,
 .equipement-card:not(.expanded) .equipement-desc-field { display: none; }
 
-/* Glisser-déposer vers un conteneur (Mode Édition, s'il existe un conteneur) */
+/* Glisser-déposer dans ou hors d'un conteneur (s'il en existe un) */
 .equipement-poignee {
   display: none;
   flex: 0 0 auto;
@@ -2522,6 +2522,11 @@ body.mode-jeu .arme-maitrise-cb:checked {
 .equipement-card.cible-depot {
   border-color: var(--gold);
   box-shadow: 0 0 0 2px var(--gold-dim);
+}
+#equipement-container.cible-depot {
+  outline: 2px dashed var(--gold-dim);
+  outline-offset: 5px;
+  border-radius: 6px;
 }
 .equipement-fantome {
   position: fixed;
