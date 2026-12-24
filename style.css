@@ -1,6 +1,7 @@
 
 /* ── Thème "Eberron Gold (dark)" — par défaut ──────────────────────────────── */
 :root {
+  color-scheme: dark;
   --gold:       #C9A86C;
   --gold-light: #E8D09A;
   --gold-dim:   #A07B42;
@@ -21,6 +22,7 @@
 
 /* ── Thème "Lumière de Sharn (light)" ───────────────────────────────────────── */
 :root[data-theme="light"] {
+  color-scheme: light;
   --gold:       #9C7A33;
   --gold-light: #7A5A1E;
   --gold-dim:   #B89A5E;
@@ -57,6 +59,19 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Champs de formulaire : couleurs imposées par le navigateur ── */
+input { accent-color: var(--gold); }
+/* Remplissage automatique : le navigateur impose son fond clair, qu'on ne peut
+   que recouvrir par une ombre intérieure (règle reprise dans login.html).
+   --fond-champ : à définir là où les champs n'ont pas le fond --stone-light. */
+input:autofill,
+select:autofill,
+textarea:autofill {
+  box-shadow: 0 0 0 100px var(--fond-champ, var(--stone-light)) inset;
+  -webkit-text-fill-color: var(--text-main);
+  caret-color: var(--text-main);
+}
 
 body {
   background-color: var(--stone);
