@@ -136,6 +136,17 @@ function echapper(texte) {
   ));
 }
 
+// d20 vu de face, suivi d'une flèche vers le haut (avantage) ou le bas.
+function iconeD20(avantage) {
+  const fleche = avantage > 0 ? 'M31 19V5M26.5 9.5L31 5l4.5 4.5' : 'M31 5v14M26.5 14.5L31 19l4.5-4.5';
+  return '<svg viewBox="0 0 37 24" aria-hidden="true" focusable="false">' +
+    '<path class="d20-contour" d="M12 1.5L21 6.75v10.5L12 22.5 3 17.25V6.75Z"/>' +
+    '<path class="d20-aretes" d="M12 6.5L17.5 15.5h-11ZM12 1.5v5M21 6.75l-9-.25M3 6.75l9-.25' +
+      'M21 6.75L17.5 15.5 21 17.25M3 6.75L6.5 15.5 3 17.25M12 22.5l5.5-7M12 22.5l-5.5-7"/>' +
+    `<path class="d20-fleche" d="${fleche}"/>` +
+  '</svg>';
+}
+
 // `ecarte` : total non retenu d'un jet à deux d20, affiché avant ou après l'autre.
 // `relancer(±1)` : ajoute les boutons Désavantage / Avantage de part et d'autre.
 function afficherToast(label, detail, total, classe, { id, ecarte = null, relancer = null } = {}) {
@@ -158,18 +169,18 @@ function afficherToast(label, detail, total, classe, { id, ecarte = null, relanc
       (ecarte?.avant ? [htmlEcarte, htmlTotal] : [htmlTotal, htmlEcarte])
         .filter(Boolean).join('<span class="toast-sep" aria-hidden="true"></span>')}</span>`;
   if (relancer) {
-    const bouton = (texte, nom, avantage) => {
+    const bouton = (nom, avantage) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `toast-relance ${avantage > 0 ? 'av' : 'desav'}`;
-      b.textContent = texte;
+      b.innerHTML = iconeD20(avantage);
       b.title = `${nom} : lancer un second d20`;
       b.setAttribute('aria-label', b.title);
       b.addEventListener('click', e => { e.stopPropagation(); relancer(avantage); });
       return b;
     };
-    toast.prepend(bouton('Désav.', 'Désavantage', -1));
-    toast.append(bouton('Av.', 'Avantage', 1));
+    toast.prepend(bouton('Désavantage', -1));
+    toast.append(bouton('Avantage', 1));
   }
   toast.className = 'des-toast visible' + (classe ? ' ' + classe : '');
   clearTimeout(toastTimer);

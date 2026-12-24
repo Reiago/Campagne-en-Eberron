@@ -1515,14 +1515,25 @@ td.comp-val-cell {
   background: transparent;
   border: 1px solid var(--border-strong);
   border-radius: 4px;
-  font-family: var(--font-heading);
-  font-size: 12px;
-  color: var(--text-muted);
   cursor: pointer;
 }
-.toast-relance.desav { grid-column: 1; margin-right: 1rem; }
-.toast-relance.av { grid-column: 3; margin-left: 1rem; }
-.toast-relance:hover, .toast-relance:focus-visible { color: var(--gold-light); border-color: var(--gold-dim); }
+.toast-relance.desav { grid-column: 1; margin-right: 1rem; color: #D87060; }
+.toast-relance.av { grid-column: 3; margin-left: 1rem; color: var(--green-accent); }
+:root[data-theme="light"] .toast-relance.desav { color: var(--red-accent); }
+.toast-relance:hover, .toast-relance:focus-visible { border-color: currentColor; }
+.toast-relance svg {
+  display: block;
+  width: 43px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.toast-relance .d20-contour { fill: currentColor; fill-opacity: 0.15; }
+.toast-relance .d20-aretes { stroke-width: 0.9; }
+.toast-relance .d20-fleche { stroke-width: 2.2; }
 .des-toast.critique .toast-total { color: var(--gold); }
 .des-toast.echec-critique .toast-total { color: #D87060; }
 
