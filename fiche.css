@@ -1077,18 +1077,24 @@ body.mode-jeu input[type="checkbox"].ca-bonus-cb {
 .armure-field select:focus { outline: none; }
 
 /* ── Bloc 5 : Points de Vie ─────────────────────────────────────────────────── */
+/* PC : barre, modificateur et chiffres sur une ligne.
+   Téléphone : un élément par ligne, centré, dans le même ordre. */
 .pv-display {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 1rem 2rem;
   margin-bottom: 1rem;
 }
 .pv-actuel-wrap {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 1;
+  flex-shrink: 0;
+  width: 190px; /* même largeur pour les PV et les PV temporaires : colonnes alignées */
+}
+@media (max-width: 760px) {
+  .pv-display { flex-direction: column; }
+  .pv-actuel-wrap { width: auto; }
 }
 .pv-actuel-input {
   background: var(--stone-mid);
@@ -1131,20 +1137,31 @@ body.mode-jeu input[type="checkbox"].ca-bonus-cb {
   min-height: 18px;
   background: var(--stone-light);
   border-radius: 5px;
-  margin-bottom: 1rem;
   border: 1px solid var(--border-strong);
   padding: 2px;
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .pv-bar-wrap { flex: none; width: 100%; box-sizing: border-box; }
 }
 .pv-bar-blocks {
   display: grid;
   grid-auto-rows: 14px;
+  grid-template-columns: repeat(10, 1fr);
   gap: 2px;
 }
+@media (max-width: 760px) {
+  .pv-bar-blocks { grid-auto-rows: 22px; } /* cases assez hautes pour le doigt */
+}
+/* Un clic sur une case amène les PV à ce niveau */
 .pv-bar-bloc {
   background: var(--stone-mid);
   border-radius: 2px;
   overflow: hidden;
+  cursor: pointer;
 }
+.pv-bar-bloc:hover { box-shadow: 0 0 0 1px var(--gold); }
 .pv-bar-bloc-fill {
   height: 100%;
   width: 0%;
@@ -1154,17 +1171,14 @@ body.mode-jeu input[type="checkbox"].ca-bonus-cb {
 .pv-bar-blocks[data-state="moyen"]    .pv-bar-bloc-fill { background: var(--gold-dim); }
 .pv-bar-blocks[data-state="critique"] .pv-bar-bloc-fill { background: var(--red-accent); }
 
-/* Soins / Dégâts externes — déplacés au-dessus de la barre de PV */
+/* Soins / Dégâts : − quantité +, entre la barre de PV et les chiffres */
 .pv-soin-degat-row {
   display: flex;
+  align-items: center;
+  flex-shrink: 0;
   gap: 0.6rem;
 }
 body.mode-jeu .pv-soin-degat-row.jeu-only { display: flex !important; }
-.pv-sd-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .pv-sd-input {
   background: var(--stone-mid);
   border: 1px solid var(--border);
@@ -1218,26 +1232,19 @@ body.mode-jeu .btn-pv-sd {
   cursor: pointer !important;
 }
 
-/* PV temporaires */
-.pv-temp-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0.5rem 0;
+/* PV temporaires : même présentation que les PV, barre bleue */
+.pv-temp-label {
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 1.25rem 0 0.5rem;
 }
-.pv-temp-label { font-family: var(--font-heading); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-dim); flex: 1; }
-.pv-temp-input {
-  background: var(--stone-mid);
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  color: var(--text-main);
-  font-size: 16px;
-  padding: 0.3rem 0.4rem;
-  text-align: center;
-  width: 70px;
+.pv-bar-temp .pv-bar-bloc-fill { background: #5B8FB0; }
+@media (max-width: 760px) {
+  .pv-temp-label { text-align: center; }
 }
-.pv-temp-input:focus { outline: none; border-color: var(--gold-dim); }
-.pv-temp-input::-webkit-inner-spin-button { display: none; }
 
 /* Dés de vie restants + Type de dé de vie, côte à côte */
 .pv-de-vie-row {

@@ -349,6 +349,14 @@
     <h2 class="bloc-title">Points de Vie</h2>
 
     <div class="pv-display">
+      <div class="pv-bar-wrap">
+        <div class="pv-bar-blocks" id="pv-bar-blocks" data-state="bon"></div>
+      </div>
+      <div class="pv-soin-degat-row jeu-only">
+        <button type="button" class="btn-pv-sd btn-degat" id="btn-pv-degat" title="Blessure" aria-label="Blessure">−</button>
+        <input type="number" id="pv-sd-input" class="pv-sd-input" min="1" value="1" title="Points de vie à perdre ou à récupérer" aria-label="Points de vie à perdre ou à récupérer" />
+        <button type="button" class="btn-pv-sd btn-soin" id="btn-pv-soin" title="Soin" aria-label="Soin">+</button>
+      </div>
       <div class="pv-actuel-wrap">
         <input class="pv-actuel-input mode-jeu-ok" id="pv-actuel" type="number" min="0" value="0" />
         <span class="pv-sep">/</span>
@@ -357,25 +365,21 @@
           <span class="champ-calcule pv-max-val" id="pv-max">0</span>
         </div>
       </div>
-      <div class="pv-soin-degat-row jeu-only">
-        <div class="pv-sd-row">
-          <input type="number" id="pv-soin-input" class="pv-sd-input" min="1" value="1" />
-          <button class="btn-pv-sd btn-soin" id="btn-pv-soin" title="Soin" aria-label="Soin">+</button>
-        </div>
-        <div class="pv-sd-row">
-          <input type="number" id="pv-degat-input" class="pv-sd-input" min="1" value="1" />
-          <button class="btn-pv-sd btn-degat" id="btn-pv-degat" title="Blessure" aria-label="Blessure">−</button>
-        </div>
+    </div>
+
+    <div class="pv-temp-label" id="pv-temp-label">PV temporaires</div>
+    <div class="pv-display">
+      <div class="pv-bar-wrap">
+        <div class="pv-bar-blocks pv-bar-temp" id="pv-temp-blocks"></div>
       </div>
-    </div>
-
-    <div class="pv-bar-wrap">
-      <div class="pv-bar-blocks" id="pv-bar-blocks" data-state="bon"></div>
-    </div>
-
-    <div class="pv-temp-row">
-      <span class="pv-temp-label">PV temporaires</span>
-      <input class="pv-temp-input mode-jeu-ok" id="pv-temporaires" type="number" min="0" value="0" />
+      <div class="pv-soin-degat-row jeu-only">
+        <button type="button" class="btn-pv-sd btn-degat" id="btn-pv-temp-moins" title="Retirer des PV temporaires" aria-label="Retirer des PV temporaires">−</button>
+        <input type="number" id="pv-temp-sd-input" class="pv-sd-input" min="1" value="1" title="PV temporaires à retirer ou à ajouter" aria-label="PV temporaires à retirer ou à ajouter" />
+        <button type="button" class="btn-pv-sd btn-soin" id="btn-pv-temp-plus" title="Ajouter des PV temporaires" aria-label="Ajouter des PV temporaires">+</button>
+      </div>
+      <div class="pv-actuel-wrap">
+        <input class="pv-actuel-input mode-jeu-ok" id="pv-temporaires" type="number" min="0" value="0" aria-labelledby="pv-temp-label" />
+      </div>
     </div>
 
     <div class="pv-de-vie-row">
