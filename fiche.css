@@ -2029,6 +2029,9 @@ body.mode-jeu .repos-panel input[type="number"]:focus {
   padding: 0.35rem 0.5rem;
   transition: transform 0.15s, color 0.15s;
 }
+/* Zone d'appui élargie pour le doigt, sans prendre plus de place */
+.carte-chevron { position: relative; }
+.carte-chevron::after { content: ''; position: absolute; inset: -9px -6px; }
 .carte-chevron:hover { color: var(--gold-light); }
 .carte-repliable.expanded .carte-chevron { transform: rotate(180deg); }
 .carte-repliable:not(.expanded) {
@@ -2784,12 +2787,13 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
   .equipement-qty-field { flex: 0 0 auto; }
   .equipement-qty-row, .equipement-poids-row { gap: 2px; }
   input.equipement-qty-input, input.equipement-poids-input, input.equipement-valeur-input {
-    width: 3ch;
+    width: 4ch;
     flex: 0 0 auto;
-    text-align: right;
+    text-align: center;
     padding-left: 0;
     padding-right: 0;
   }
+  input.equipement-poids-input, input.equipement-valeur-input { width: 6ch; }
   .equipement-qty-unit, .equipement-poids-unit { display: inline; color: var(--text-dim); font-size: 14px; }
 }
 

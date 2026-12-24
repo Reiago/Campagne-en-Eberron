@@ -1418,6 +1418,8 @@ function initGlisserEquipement(card, item) {
     const depart = { x: e.clientX, y: e.clientY };
     let x = e.clientX, y = e.clientY;
     let fantome = null, cible = null, image = 0;
+    // Un doigt bouge toujours un peu : seuil plus large pour ne pas rater l'appui rapide.
+    const seuil = e.pointerType === 'mouse' ? 5 : 10;
 
     const effacerCible = () => document.querySelectorAll('.cible-depot').forEach(c => c.classList.remove('cible-depot'));
     // Sur un conteneur (ou son contenu) : y ranger l'objet. Ailleurs dans
@@ -1448,7 +1450,7 @@ function initGlisserEquipement(card, item) {
       if (ev.pointerId !== e.pointerId) return;
       x = ev.clientX; y = ev.clientY;
       if (!fantome) {
-        if (Math.hypot(x - depart.x, y - depart.y) < 5) return;
+        if (Math.hypot(x - depart.x, y - depart.y) < seuil) return;
         fantome = document.createElement('div');
         fantome.className = 'equipement-fantome';
         fantome.textContent = item.nom || 'Objet';
@@ -1465,7 +1467,10 @@ function initGlisserEquipement(card, item) {
       fantome?.remove();
       card.classList.remove('en-deplacement');
       effacerCible();
-      if (deposer && fantome && cible) deplacerObjet(item.id, cible);
+      if (!deposer) return;
+      // Appui rapide, sans déplacement : déplier ou replier la carte.
+      if (!fantome) card.querySelector('.carte-chevron').click();
+      else if (cible) deplacerObjet(item.id, cible);
     };
     const ecouteurs = new AbortController();
     const { signal } = ecouteurs;
@@ -1788,7 +1793,7 @@ function renderEquipementCard(item) {
 
   card.innerHTML = `
     <div class="equipement-row equipement-row-main">
-      <button type="button" class="equipement-poignee" tabindex="-1" aria-hidden="true" title="Glisser dans un conteneur, ou en dehors">⠿</button>
+      <button type="button" class="equipement-poignee" tabindex="-1" aria-hidden="true" title="Glisser dans un conteneur, ou en dehors — appui rapide : afficher ou masquer le détail">⠿</button>
       <span class="equipement-conteneur-repere" role="img" aria-label="Conteneur" title="Conteneur">📦</span>
       <div class="fiche-field equipement-nom-field">
         <label>Objet <span class="equipement-conteneur-indicateur"></span></label>
