@@ -1812,6 +1812,7 @@ function renderEquipementCard(item) {
         <div class="equipement-menu" hidden>
           <button type="button" class="equipement-menu-item equipement-action-personnaliser">Personnaliser</button>
           <button type="button" class="equipement-menu-item equipement-action-dupliquer">Dupliquer</button>
+          <button type="button" class="equipement-menu-item equipement-action-conteneur"></button>
           <button type="button" class="equipement-menu-item equipement-action-supprimer">Supprimer</button>
         </div>
       </div>
@@ -1852,37 +1853,45 @@ function renderEquipementCard(item) {
   const tagSelect = card.querySelector('.equipement-tag-select');
   const conteneurIndicateur = card.querySelector('.equipement-conteneur-indicateur');
 
+  // Bascule le statut conteneur de l'objet (menu ⋮ et raccourci à côté du libellé).
+  // Un conteneur doit être vide pour perdre son statut.
+  async function basculerConteneur() {
+    const tagConteneur = tagConteneurDeLObjet(item.id);
+    if (tagConteneur) {
+      const nbContenus = equipement.filter(o => o.id !== item.id && tagsDeObjet(o.id).some(t => t.id === tagConteneur.id)).length;
+      if (nbContenus) {
+        await infoModal(`« ${item.nom || 'Cet objet'} » contient encore ${nbContenus} objet${nbContenus > 1 ? 's' : ''}. Videz-le avant de lui retirer le statut de conteneur.`);
+        return;
+      }
+    }
+    try {
+      showSave('saving');
+      if (tagConteneur) await deleteTag(tagConteneur.id);
+      else await addTag({ personnage_id: perso.id, nom: item.nom || 'Conteneur', conteneur_equipement_id: item.id });
+      showSave('ok');
+      // Recharge complète : la numérotation #n des conteneurs homonymes
+      // doit être recalculée sur toutes les cartes déjà affichées, pas
+      // seulement celle-ci.
+      await rafraichirEquipementDepuisDB();
+    } catch (err) { showSave('error'); console.error(err); }
+  }
+
   function refreshConteneurIndicateur() {
     const tagConteneur = tagConteneurDeLObjet(item.id);
     card.classList.toggle('est-conteneur', !!tagConteneur);
-    if (tagConteneur) card.dataset.conteneurId = item.id;
     if (tagConteneur) {
+      card.dataset.conteneurId = item.id;
       const titre = libelleTag(tagConteneur, suffixesConteneurs());
       conteneurIndicateur.innerHTML = `<span class="equipement-conteneur-icone actif" title="${titre}">📦</span><button type="button" class="equipement-conteneur-retirer" title="Cet objet ne sera plus un conteneur">✕</button>`;
-      conteneurIndicateur.querySelector('.equipement-conteneur-retirer').addEventListener('click', async e => {
-        e.preventDefault();
-        try {
-          showSave('saving');
-          await deleteTag(tagConteneur.id);
-          showSave('ok');
-          await rafraichirEquipementDepuisDB();
-        } catch (err) { showSave('error'); console.error(err); }
-      });
     } else {
       conteneurIndicateur.innerHTML = `<button type="button" class="equipement-conteneur-creer" title="Faire de cet objet un conteneur"><span class="equipement-conteneur-icone">📦</span><span class="equipement-conteneur-plus">+</span></button>`;
-      conteneurIndicateur.querySelector('.equipement-conteneur-creer').addEventListener('click', async e => {
-        e.preventDefault();
-        try {
-          showSave('saving');
-          await addTag({ personnage_id: perso.id, nom: item.nom || 'Conteneur', conteneur_equipement_id: item.id });
-          showSave('ok');
-          // Recharge complète : la numérotation #n des conteneurs homonymes
-          // doit être recalculée sur toutes les cartes déjà affichées, pas
-          // seulement celle-ci.
-          await rafraichirEquipementDepuisDB();
-        } catch (err) { showSave('error'); console.error(err); }
-      });
     }
+    conteneurIndicateur.querySelector('button').addEventListener('click', e => {
+      e.preventDefault();
+      basculerConteneur();
+    });
+    card.querySelector('.equipement-action-conteneur').textContent =
+      tagConteneur ? 'Retirer le statut de conteneur' : 'Transformer en conteneur';
   }
 
   function refreshTagSelect() {
@@ -2045,6 +2054,11 @@ function renderEquipementCard(item) {
       // suppression entraîne, côté DB, celle des objets qu'il contenait.
       await rafraichirEquipementDepuisDB();
     } catch (err) { showSave('error'); console.error(err); }
+  });
+
+  menu.querySelector('.equipement-action-conteneur').addEventListener('click', () => {
+    menu.hidden = true;
+    basculerConteneur();
   });
 
   menu.querySelector('.equipement-action-dupliquer').addEventListener('click', async () => {
