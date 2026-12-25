@@ -128,6 +128,8 @@ CREATE TABLE personnages (
   bonus_saut_hauteur_m        numeric(4,1) NOT NULL DEFAULT 0,
 
   -- Bloc 4 · Armure
+  -- Armure en « saisie manuelle » (armure naturelle, armure du mage…), utilisée
+  -- seulement si aucune armure de l'équipement n'est portée (equipement.equipe).
   -- type_armure : 'sans' | 'legere' | 'intermediaire' | 'lourde'
   type_armure                 text        NOT NULL DEFAULT 'sans',
   bonus_armure                int         NOT NULL DEFAULT 0,
@@ -250,6 +252,12 @@ CREATE TABLE competences (
 -- ══════════════════════════════════════════════════════════════
 -- 6. ARMES (N lignes par personnage)
 -- ══════════════════════════════════════════════════════════════
+-- Une ligne = une attaque. equipement_id (ajouté en section 11, la table
+-- equipement n'existant pas encore ici) la rattache à un objet de
+-- l'inventaire ; NULL pour une attaque sans objet (crocs, sort…).
+-- nom : affiché seulement sans objet lié (sinon, nom de l'objet).
+-- libelle : précision facultative quand un objet a plusieurs attaques
+-- (« lancer », « à deux mains »).
 
 CREATE TABLE armes (
   id                   uuid        DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -271,6 +279,7 @@ CREATE TABLE armes (
   -- court de la condition ('Marque du chasseur')
   degats_conditionnels      text,
   degats_conditionnels_note text,
+  libelle              text,
   ordre                int         NOT NULL DEFAULT 0,
   created_at           timestamptz DEFAULT now()
 );
@@ -427,6 +436,8 @@ CREATE TABLE compagnons (
 -- conteneur : si true, l'ajout de cet objet sur une fiche joueur crée
 -- automatiquement le tag-conteneur associé (équivalent du bouton "Faire de
 -- cet objet un conteneur"), sans manipulation supplémentaire du joueur.
+-- arme_* / armure_* : recopiés sur la fiche si l'objet porte le tag « Arme »
+-- ou « Armure ».
 
 CREATE TABLE equipement_base (
   id            uuid        DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -437,6 +448,14 @@ CREATE TABLE equipement_base (
   tags          text[]      NOT NULL DEFAULT '{}',
   description   text,
   conteneur     boolean     NOT NULL DEFAULT false,
+  arme_de_degats       text,
+  arme_type_degats     text,
+  arme_caracteristique text CHECK (arme_caracteristique IN ('force', 'dexterite')),
+  arme_portee          text,
+  arme_bonus_magie     int  NOT NULL DEFAULT 0,
+  armure_type          text CHECK (armure_type IN ('legere', 'intermediaire', 'lourde', 'bouclier')),
+  armure_ca            int,
+  armure_bonus         int  NOT NULL DEFAULT 0,
   created_at    timestamptz DEFAULT now(),
   updated_at    timestamptz DEFAULT now()
 );
@@ -448,6 +467,10 @@ CREATE TABLE equipement_base (
 -- valeur_pc : valeur de l'objet en pièces de cuivre (conversion à l'affichage).
 -- base_id : référence informative vers l'objet officiel d'origine (NULL si
 -- objet custom ou si l'objet de base a été supprimé du catalogue depuis).
+-- armure_* : renseignés si l'objet porte le tag système « Armure ».
+-- armure_ca : CA de base (11, 14, 18…), ou bonus donné par un bouclier (2).
+-- armure_bonus : bonus magique. equipe : armure ou bouclier porté (un seul de
+-- chaque à la fois, garanti côté front).
 
 CREATE TABLE equipement (
   id            uuid        DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -458,15 +481,25 @@ CREATE TABLE equipement (
   poids         numeric(8,3),
   valeur_pc     int         NOT NULL DEFAULT 0,
   base_id       uuid        REFERENCES equipement_base(id) ON DELETE SET NULL,
+  equipe        boolean     NOT NULL DEFAULT false,
+  armure_type   text        CHECK (armure_type IN ('legere', 'intermediaire', 'lourde', 'bouclier')),
+  armure_ca     int,
+  armure_bonus  int         NOT NULL DEFAULT 0,
   ordre         int         NOT NULL DEFAULT 0,
   created_at    timestamptz DEFAULT now()
 );
+
+-- Supprimer un objet supprime ses attaques.
+ALTER TABLE armes
+  ADD COLUMN equipement_id uuid REFERENCES equipement(id) ON DELETE CASCADE;
 
 
 -- ══════════════════════════════════════════════════════════════
 -- 12. TAGS (libres, créés à la demande par personnage)
 -- ══════════════════════════════════════════════════════════════
--- systeme : 'monnaie' | 'equipe' | 'base' | NULL (tag libre).
+-- systeme : 'monnaie' | 'base' | 'arme' | 'armure' | NULL (tag libre).
+-- 'arme' : l'objet a une ou plusieurs lignes dans armes ; 'armure' : ses
+-- colonnes armure_* sont renseignées.
 -- conteneur_equipement_id : si non NULL, ce tag est un tag-conteneur lié à
 -- un objet précis de l'inventaire (ex. "Bourse") ; les objets qui portent ce
 -- tag sont considérés comme rangés dans cet objet. Pas de contrainte
@@ -593,6 +626,7 @@ CREATE INDEX idx_capacites_catalogue_id ON capacites(catalogue_id);
 CREATE INDEX idx_caracteristiques_pid   ON caracteristiques(personnage_id);
 CREATE INDEX idx_competences_pid        ON competences(personnage_id);
 CREATE INDEX idx_armes_pid              ON armes(personnage_id, ordre);
+CREATE INDEX idx_armes_equipement       ON armes(equipement_id);
 CREATE INDEX idx_emplacements_pid       ON emplacements_sorts(personnage_id, niveau_sort);
 CREATE INDEX idx_sorts_pid              ON sorts(personnage_id, niveau_sort, ordre);
 CREATE INDEX idx_capacites_pid          ON capacites(personnage_id, ordre);

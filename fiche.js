@@ -13,7 +13,7 @@ import {
   getCompagnons, addCompagnon, updateCompagnon, deleteCompagnon,
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
-import { modificateur, bonusMaitrise, caCalculee, sommeBonusCA, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme, STATS, STAT_LABELS, COMP_CARAC, normaliserNom, avantageDeCondition } from './calculs.js';
+import { modificateur, bonusMaitrise, caCalculee, sommeBonusCA, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme, STATS, STAT_LABELS, COMP_CARAC, normaliserNom, avantageDeCondition, TYPES_DEGATS, TYPES_ARMURE, TAGS_SPECIFIQUES, systemeDuTag } from './calculs.js';
 import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel, journaliserJet, initJournalJets } from './des.js';
 import { initDemandesJoueur } from './demandes-jets.js';
 
@@ -43,16 +43,13 @@ const ALIGNEMENTS = [
   'Loyal Neutre', 'Vrai Neutre', 'Chaotique Neutre',
   'Loyal Mauvais', 'Neutre Mauvais', 'Chaotique Mauvais',
 ];
-const TYPES_DEGATS = [
-  'Acide', 'Contondant', 'Feu', 'Force', 'Foudre', 'Froid',
-  'Nécrotique', 'Perforant', 'Poison', 'Psychique', 'Radiant', 'Tonnerre', 'Tranchant',
-];
 const NIVEAUX_SORTS_LABELS = { 0: 'Sorts mineurs' };
 for (let i = 1; i <= 9; i++) NIVEAUX_SORTS_LABELS[i] = 'Niveau ' + i;
 const RECHARGEMENTS = { court: 'Repos court', long: 'Repos long', aube: "À l'aube", jamais: 'Jamais' };
 const ACTIONS_REQUISES = ['Action', 'Action bonus', 'Réaction', 'Libre'];
 const SOURCES_SORTS = { classe: 'Classe', marque: 'Marque', race: 'Race', objet: 'Objet', don: 'Don' };
 const ARMES_CONCERNEES = { toutes: 'Toutes les armes', force: 'Armes de Force', dexterite: 'Armes de Dextérité' };
+const ARMURE_PAR_DEFAUT = { armure_type: 'legere', armure_ca: 11 };
 const ORIGINE_LABELS = { perso: 'Perso', race: 'Race', classe: 'Classe', marque: 'Marque', don: 'Don', objet: 'Objet' };
 // Taux de conversion en pièces de cuivre (PC), utilisés pour la valeur des
 // objets et le résumé de monnaie (objets tagués "Monnaie").
@@ -949,6 +946,79 @@ function initCarteRepliable(card, id, selecteurEntete, surBascule) {
 }
 
 // ── Bloc 7 : Armes ────────────────────────────────────────────────────────────
+// Une ligne de `armes` est une attaque, rattachée à un objet de l'équipement
+// (tag « Arme ») ou à aucun (crocs, sort…). Les attaques d'un objet s'affichent
+// dans ce bloc et sur la carte de l'objet : ce sont les mêmes données.
+function objetDeLArme(arme) {
+  return arme.equipement_id ? equipement.find(o => o.id === arme.equipement_id) : undefined;
+}
+
+function armesDeLObjet(itemId) {
+  return armes.filter(a => a.equipement_id === itemId);
+}
+
+function nomArme(arme) {
+  const nom = objetDeLArme(arme)?.nom || arme.nom || 'Arme';
+  return arme.libelle ? `${nom} (${arme.libelle})` : nom;
+}
+
+function nouvelleArme(champs = {}) {
+  return {
+    personnage_id: perso.id,
+    nom: '',
+    caracteristique: 'force',
+    maitrise: false,
+    bonus_magie: 0,
+    bonus_special: 0,
+    de_degats: '1d6',
+    bonus_degats_special: 0,
+    type_degats: '',
+    ...champs,
+  };
+}
+
+// Tag système « Arme » ou « Armure » porté par l'objet, s'il y en a un.
+function tagSpecifique(itemId, systeme) {
+  return tagsDeObjet(itemId).find(t => t.systeme === systeme);
+}
+
+async function poserTagSpecifique(itemId, systeme) {
+  if (tagSpecifique(itemId, systeme)) return;
+  const tag = await obtenirOuCreerTag(TAGS_SPECIFIQUES[systeme], systeme);
+  await linkTag(itemId, tag.id);
+}
+
+// Un objet sans attaque n'est plus une arme : son tag « Arme » est retiré.
+async function retirerTagArmeSiVide(itemId, armeRetiree) {
+  if (armesDeLObjet(itemId).some(a => a.id !== armeRetiree.id)) return;
+  const tag = tagSpecifique(itemId, 'arme');
+  if (tag) await unlinkTag(itemId, tag.id);
+}
+
+// Rattache une attaque à un objet, ou la détache (itemId = null).
+async function lierArme(arme, itemId) {
+  const ancienId = arme.equipement_id;
+  const patch = itemId
+    ? { equipement_id: itemId }
+    : { equipement_id: null, nom: nomArme(arme), libelle: null };
+  try {
+    showSave('saving');
+    if (itemId) await poserTagSpecifique(itemId, 'arme');
+    await updateArme(arme.id, patch);
+    if (ancienId && ancienId !== itemId) await retirerTagArmeSiVide(ancienId, arme);
+    Object.assign(arme, patch);
+    showSave('ok');
+  } catch (err) { showSave('error'); console.error(err); }
+  try { await rafraichirEquipementDepuisDB(); } catch (err) { console.error(err); }
+}
+
+// Répercute une modification sur l'autre carte de la même attaque.
+function synchroniserCartesArme(arme, source) {
+  document.querySelectorAll(`.arme-card[data-id="${arme.id}"]`).forEach(c => {
+    if (c !== source) c.replaceWith(renderArmeCard(arme, { integree: c.classList.contains('arme-integree') }));
+  });
+}
+
 function remplirArmes() {
   const container = document.getElementById('armes-container');
   if (!container) return;
@@ -963,21 +1033,12 @@ function remplirArmes() {
     armes.forEach(arme => container.appendChild(renderArmeCard(arme)));
   }
 
-  document.getElementById('btn-add-arme')?.addEventListener('click', async () => {
-    const newArme = {
-      personnage_id: perso.id,
-      nom: '',
-      caracteristique: 'force',
-      maitrise: false,
-      bonus_magie: 0,
-      bonus_special: 0,
-      de_degats: '1d6',
-      bonus_degats_special: 0,
-      type_degats: '',
-    };
+  // onclick : la fonction est rappelée à chaque rechargement de l'équipement.
+  const addBtn = document.getElementById('btn-add-arme');
+  if (addBtn) addBtn.onclick = async () => {
     try {
       showSave('saving');
-      const created = await addArme(newArme);
+      const created = await addArme(nouvelleArme());
       showSave('ok');
       armes.push(created);
       cartesDepliees.add(created.id);
@@ -988,21 +1049,24 @@ function remplirArmes() {
       showSave('error');
       console.error(err);
     }
-  });
+  };
 }
 
-function renderArmeCard(arme) {
+// integree : carte affichée sur l'objet dans l'équipement (toujours dépliée ;
+// le nom étant celui de l'objet, elle ne montre que le libellé de l'attaque).
+function renderArmeCard(arme, { integree = false } = {}) {
   const card = document.createElement('div');
   card.className = 'arme-card';
+  card.classList.toggle('arme-integree', integree);
   card.dataset.id = arme.id;
 
-  const mId = 'arme-m-' + arme.id;
+  const mId = 'arme-m-' + arme.id + (integree ? '-objet' : '');
 
   card.innerHTML = `
     <div class="arme-header">
       <div class="fiche-field arme-nom-field">
-        <label>Nom</label>
-        <input type="text" class="arme-nom-input" placeholder="Épée longue" />
+        <label>${integree ? 'Libellé (facultatif)' : 'Nom'}</label>
+        <input type="text" class="arme-nom-input" placeholder="${integree ? 'Lancer, à deux mains…' : 'Épée longue'}" />
       </div>
       <div class="fiche-field arme-carac-field">
         <label>Carac.</label>
@@ -1015,8 +1079,8 @@ function renderArmeCard(arme) {
         <input type="checkbox" class="case-maitrise arme-maitrise-cb" id="${mId}" />
         <label for="${mId}">Maîtrise</label>
       </div>
-      ${CHEVRON_REPLI}
-      <button class="btn-structurel arme-del-btn" title="Supprimer cette arme">✕</button>
+      ${integree ? '' : CHEVRON_REPLI}
+      <button class="btn-structurel arme-del-btn" title="Supprimer cette attaque">✕</button>
     </div>
     <div class="arme-details-grid">
       <div class="fiche-field arme-de-field">
@@ -1057,16 +1121,21 @@ function renderArmeCard(arme) {
         <input type="text" class="arme-cond-note-input" placeholder="Marque du chasseur" />
       </div>
     </div>
+    ${integree ? '' : `
+    <div class="fiche-field arme-lien-field edition-only">
+      <label>Objet de l'équipement</label>
+      <select class="arme-lien-select"></select>
+    </div>`}
     <div class="arme-totaux">
       <div class="arme-total-item arme-total-attaque">
         <div class="arme-total-label">Attaque</div>
-        <div class="arme-total-val champ-calcule val-clickable" id="arme-toucher-${arme.id}">—</div>
+        <div class="arme-total-val arme-toucher-val champ-calcule val-clickable">—</div>
         <div class="arme-total-note">pour toucher</div>
       </div>
       <div class="arme-total-item arme-total-degats">
         <div class="arme-total-label">Dégâts</div>
         <div class="arme-degats-ligne">
-          <div class="arme-total-val champ-calcule val-clickable" id="arme-degats-${arme.id}">—</div>
+          <div class="arme-total-val arme-degats-val champ-calcule val-clickable">—</div>
           <button type="button" class="arme-degats-cond val-clickable mode-jeu-ok" hidden></button>
         </div>
         <div class="arme-total-note arme-type-note"></div>
@@ -1075,7 +1144,13 @@ function renderArmeCard(arme) {
   `;
 
   // Initialiser les valeurs via propriétés JS (pas d'interpolation HTML)
-  card.querySelector('.arme-nom-input').value = arme.nom ?? '';
+  const nomInput = card.querySelector('.arme-nom-input');
+  nomInput.value = (integree ? arme.libelle : arme.nom) ?? '';
+  if (!integree && objetDeLArme(arme)) {
+    // Affiché par recalculerArmeCard ; se modifie sur l'objet lui-même.
+    nomInput.readOnly = true;
+    nomInput.title = 'Nom de l\'objet lié : à modifier dans l\'équipement';
+  }
   card.querySelector('.arme-carac-select').value = arme.caracteristique ?? 'force';
   card.querySelector('.arme-maitrise-cb').checked = arme.maitrise ?? false;
   card.querySelector('.arme-de-input').value = arme.de_degats ?? '';
@@ -1106,6 +1181,7 @@ function renderArmeCard(arme) {
           portee: arme.portee || null,
           degats_conditionnels: arme.degats_conditionnels || null,
           degats_conditionnels_note: arme.degats_conditionnels_note || null,
+          ...(arme.equipement_id ? { libelle: arme.libelle || null } : {}),
         });
         showSave('ok');
       } catch { showSave('error'); }
@@ -1113,10 +1189,42 @@ function renderArmeCard(arme) {
   };
 
   // Champs texte — pas de recalcul nécessaire
-  card.querySelector('.arme-nom-input').addEventListener('input', e => {
-    arme.nom = e.target.value;
+  nomInput.addEventListener('input', e => {
+    if (integree) arme.libelle = e.target.value;
+    else arme.nom = e.target.value;
     scheduleArmeSave();
   });
+  card.addEventListener('change', e => {
+    if (!e.target.closest('.arme-lien-select')) synchroniserCartesArme(arme, card);
+  });
+
+  const lienSelect = card.querySelector('.arme-lien-select');
+  if (lienSelect) {
+    const remplirLien = () => {
+      const objets = equipement
+        .filter(o => o.id === arme.equipement_id || (!objetEstMonnaie(o.id) && tagSpecifique(o.id, 'armure') === undefined))
+        .sort(COMPARATEURS_EQUIPEMENT['nom-asc']);
+      lienSelect.replaceChildren(
+        new Option('— Aucun (crocs, sort…) —', ''),
+        ...(arme.equipement_id ? [] : [new Option('+ Créer l\'objet dans l\'équipement', '__creer__')]),
+        ...objets.map(o => new Option(o.nom || 'Objet sans nom', o.id)),
+      );
+      lienSelect.value = arme.equipement_id ?? '';
+    };
+    remplirLien();
+    // Un objet ajouté ou renommé depuis l'affichage doit aussi être proposé.
+    lienSelect.addEventListener('focus', remplirLien);
+    lienSelect.addEventListener('change', async () => {
+      let itemId = lienSelect.value || null;
+      if (itemId === '__creer__') {
+        try {
+          showSave('saving');
+          itemId = (await addEquipement({ personnage_id: perso.id, nom: arme.nom || 'Arme', description: '', quantite: 1, valeur_pc: 0 })).id;
+        } catch (err) { showSave('error'); console.error(err); remplirLien(); return; }
+      }
+      await lierArme(arme, itemId);
+    });
+  }
   card.querySelector('.arme-type-select').addEventListener('change', e => {
     arme.type_degats = e.target.value;
     scheduleArmeSave();
@@ -1173,11 +1281,15 @@ function renderArmeCard(arme) {
 
   // Supprimer
   card.querySelector('.arme-del-btn').addEventListener('click', async () => {
+    const itemId = arme.equipement_id;
+    if (itemId && !(await confirmModal(`Supprimer l'attaque « ${nomArme(arme)} » ? L'objet reste dans l'équipement.`))) return;
     try {
       showSave('saving');
       await deleteArme(arme.id);
+      if (itemId) await retirerTagArmeSiVide(itemId, arme);
       showSave('ok');
       armes = armes.filter(a => a.id !== arme.id);
+      if (itemId) { await rafraichirEquipementDepuisDB(); return; }
       card.remove();
       const container = document.getElementById('armes-container');
       if (container && !armes.length) {
@@ -1190,28 +1302,29 @@ function renderArmeCard(arme) {
   });
 
   // Clics Mode Jeu → jets de dés (états actifs compris)
-  card.querySelector('#arme-toucher-' + arme.id).addEventListener('click', () => {
+  card.querySelector('.arme-toucher-val').addEventListener('click', () => {
     if (getMode() !== 'jeu' || !carac) return;
     const { toucher } = calculArme(arme);
-    lancerJet(toucher, (arme.nom || 'Arme') + ' — Attaque');
+    lancerJet(toucher, nomArme(arme) + ' — Attaque');
   });
 
-  card.querySelector('#arme-degats-' + arme.id).addEventListener('click', () => {
+  card.querySelector('.arme-degats-val').addEventListener('click', () => {
     if (getMode() !== 'jeu' || !carac) return;
     const { formule, bonusDeg } = calculArme(arme);
-    lancerDegats(formule, bonusDeg, (arme.nom || 'Arme') + ' — Dégâts');
+    lancerDegats(formule, bonusDeg, nomArme(arme) + ' — Dégâts');
   });
 
   // Dégâts conditionnels : lancés seuls, en plus des dégâts de base.
   card.querySelector('.arme-degats-cond').addEventListener('click', () => {
     if (getMode() !== 'jeu' || !arme.degats_conditionnels) return;
     lancerDegats(arme.degats_conditionnels, 0,
-      (arme.nom || 'Arme') + ' — ' + (arme.degats_conditionnels_note || 'Dégâts cond.'));
+      nomArme(arme) + ' — ' + (arme.degats_conditionnels_note || 'Dégâts cond.'));
   });
 
   recalculerArmeCard(card, arme);
   ajusterArmeCardLayout(card);
-  initCarteRepliable(card, arme.id, '.arme-header');
+  if (integree) card.classList.add('expanded');
+  else initCarteRepliable(card, arme.id, '.arme-header');
   return card;
 }
 
@@ -1266,8 +1379,12 @@ function recalculerArmeCard(card, arme) {
   const { toucher, bonusDeg, formule, toucherEtats, etatsArme } = calculArme(arme);
   const bonusStr = bonusDeg >= 0 ? '+' + bonusDeg : String(bonusDeg);
 
-  const toucherEl = card.querySelector('#arme-toucher-' + arme.id);
-  const degatsEl = card.querySelector('#arme-degats-' + arme.id);
+  if (!card.classList.contains('arme-integree') && objetDeLArme(arme)) {
+    card.querySelector('.arme-nom-input').value = nomArme(arme);
+  }
+
+  const toucherEl = card.querySelector('.arme-toucher-val');
+  const degatsEl = card.querySelector('.arme-degats-val');
   if (toucherEl) {
     toucherEl.textContent = fmt(toucher);
     toucherEl.classList.toggle('modifie-par-etat', toucherEtats !== 0);
@@ -1300,11 +1417,9 @@ function recalculerArmeCard(card, arme) {
 }
 
 function recalculerArmes() {
-  const container = document.getElementById('armes-container');
-  if (!container) return;
-  armes.forEach(arme => {
-    const card = container.querySelector(`.arme-card[data-id="${arme.id}"]`);
-    if (card) recalculerArmeCard(card, arme);
+  document.querySelectorAll('.arme-card').forEach(card => {
+    const arme = armes.find(a => a.id === card.dataset.id);
+    if (arme) recalculerArmeCard(card, arme);
   });
 }
 
@@ -1579,20 +1694,27 @@ function initBarreOutilsEquipement(container) {
   });
 }
 
-// Recharge équipement/tags/liaisons depuis la base puis redessine l'inventaire.
+// Recharge équipement/tags/liaisons/armes depuis la base puis redessine l'inventaire,
+// les armes et l'armure portée.
 // Utilisé après toute opération pouvant déclencher une cascade côté DB
 // (suppression d'un conteneur, retrait d'un tag-conteneur).
 async function rafraichirEquipementDepuisDB() {
-  const [eq, tg, liens] = await Promise.all([
+  const [eq, tg, liens, ar] = await Promise.all([
     getEquipement(perso.id),
     getTags(perso.id),
     getEquipementTags(perso.id),
+    getArmes(perso.id),
   ]);
+  const portaitArmure = !!objetPorte('armure');
+  armes = ar;
   equipement = eq;
   tags = tg;
   tagsByEquipement = {};
   liens.forEach(link => { (tagsByEquipement[link.equipement_id] ??= []).push(link.tag); });
+  if (portaitArmure && !objetPorte('armure')) oublierArmureManuelle();
   remplirEquipement();
+  remplirArmes();
+  remplirArmurePortee();
 }
 
 function recalculerResumeMonnaie() {
@@ -1688,9 +1810,13 @@ async function dupliquerObjetEquipement(item) {
     poids: item.poids,
     valeur_pc: item.valeur_pc,
     base_id: item.base_id ?? null,
+    ...(tagSpecifique(item.id, 'armure') ? champsArmure(item) : {}),
   };
   const created = await addEquipement(newItem);
   for (const tag of tagsDeObjet(item.id)) await linkTag(created.id, tag.id);
+  for (const { id, created_at, ...arme } of armesDeLObjet(item.id)) {
+    await addArme({ ...arme, equipement_id: created.id });
+  }
   return created;
 }
 
@@ -1725,13 +1851,27 @@ async function ajouterDepuisBase(container, baseItem) {
     valeur_pc: baseItem.valeur_pc ?? 0,
     base_id: baseItem.id,
   };
+  const specifiques = new Set((baseItem.tags || []).map(systemeDuTag));
+  if (specifiques.has('armure')) Object.assign(newItem, champsArmure(baseItem));
   showSave('saving');
   try {
     const created = await addEquipement(newItem);
     const SYSTEME_PAR_TAG = { Base: 'base', Monnaie: 'monnaie' };
-    for (const nomTag of ['Base', ...(baseItem.tags || [])]) {
+    for (const nomTag of ['Base', ...(baseItem.tags || []).filter(t => !systemeDuTag(t))]) {
       const tag = await obtenirOuCreerTag(nomTag, SYSTEME_PAR_TAG[nomTag] ?? null);
       await linkTag(created.id, tag.id);
+    }
+    for (const systeme of specifiques) if (systeme) await poserTagSpecifique(created.id, systeme);
+    if (specifiques.has('arme')) {
+      await addArme(nouvelleArme({
+        equipement_id: created.id,
+        nom: created.nom,
+        de_degats: baseItem.arme_de_degats || '1d6',
+        type_degats: baseItem.arme_type_degats ?? '',
+        caracteristique: baseItem.arme_caracteristique ?? 'force',
+        portee: baseItem.arme_portee ?? null,
+        bonus_magie: baseItem.arme_bonus_magie ?? 0,
+      }));
     }
     if (baseItem.conteneur) {
       const tagConteneur = await addTag({ personnage_id: perso.id, nom: created.nom || 'Conteneur', conteneur_equipement_id: created.id });
@@ -1857,6 +1997,29 @@ function renderEquipementCard(item) {
         </div>
       </div>
     </div>
+    <div class="equipement-specifique equipement-armure" hidden>
+      <div class="fiche-field">
+        <label>Type d'armure</label>
+        <select class="armure-type-select">
+          ${Object.entries(TYPES_ARMURE).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="fiche-field">
+        <label class="armure-ca-label">CA de base</label>
+        <input type="number" class="armure-ca-input" min="0" />
+      </div>
+      <div class="fiche-field">
+        <label>Bonus magie</label>
+        <input type="number" class="armure-bonus-input" />
+      </div>
+      <label class="armure-portee-wrap">
+        <input type="checkbox" class="case-maitrise mode-jeu-ok armure-portee-cb" /> Portée
+      </label>
+    </div>
+    <div class="equipement-specifique equipement-attaques" hidden>
+      <div class="equipement-attaques-liste"></div>
+      <button type="button" class="btn-structurel equipement-ajout-attaque">+ Ajouter une attaque</button>
+    </div>
     <div class="fiche-field equipement-desc-field">
       <label>Description</label>
       <textarea class="equipement-desc-input" rows="2" placeholder="Description (optionnel)"></textarea>
@@ -1871,6 +2034,113 @@ function renderEquipementCard(item) {
 
   const tagsList = card.querySelector('.equipement-tags-list');
   const tagSelect = card.querySelector('.equipement-tag-select');
+
+  // ── Champs propres aux armes et aux armures, affichés selon les tags ──
+  const zoneArmure = card.querySelector('.equipement-armure');
+  const zoneAttaques = card.querySelector('.equipement-attaques');
+  card.dataset.id = item.id;
+
+  function refreshSpecifiques() {
+    const estArme = !!tagSpecifique(item.id, 'arme');
+    zoneAttaques.hidden = !estArme;
+    zoneAttaques.querySelector('.equipement-attaques-liste').replaceChildren(
+      ...(estArme ? armesDeLObjet(item.id).map(a => renderArmeCard(a, { integree: true })) : []));
+
+    zoneArmure.hidden = !tagSpecifique(item.id, 'armure');
+    const { armure_type, armure_ca, armure_bonus } = champsArmure(item);
+    zoneArmure.querySelector('.armure-type-select').value = armure_type;
+    zoneArmure.querySelector('.armure-ca-label').textContent = armure_type === 'bouclier' ? 'Bonus de CA' : 'CA de base';
+    zoneArmure.querySelector('.armure-ca-input').value = armure_ca;
+    zoneArmure.querySelector('.armure-bonus-input').value = armure_bonus;
+    zoneArmure.querySelector('.armure-portee-cb').checked = !!item.equipe;
+  }
+
+  // Le tag « Arme » crée une première attaque (ou reprend celle du même nom,
+  // saisie sans objet) ; « Armure » donne des valeurs de départ à l'objet.
+  async function initialiserSpecifique(systeme) {
+    if (systeme === 'arme' && !armesDeLObjet(item.id).length) {
+      const cle = normaliserNom(item.nom).trim();
+      const existante = cle && armes.find(a => !a.equipement_id && normaliserNom(a.nom).trim() === cle);
+      if (existante) {
+        await updateArme(existante.id, { equipement_id: item.id });
+        existante.equipement_id = item.id;
+      } else {
+        armes.push(await addArme(nouvelleArme({ equipement_id: item.id, nom: item.nom })));
+      }
+      remplirArmes();
+    } else if (systeme === 'armure' && !item.armure_type) {
+      const champs = champsArmure(item);
+      await updateEquipement(item.id, champs);
+      Object.assign(item, champs);
+    }
+    refreshSpecifiques();
+    remplirArmurePortee();
+  }
+
+  // Avant de retirer le tag : efface les données qui en dépendent.
+  // Renvoie false si l'utilisateur annule.
+  async function effacerSpecifique(systeme) {
+    if (systeme === 'arme') {
+      const liees = armesDeLObjet(item.id);
+      if (liees.length) {
+        const quoi = liees.length > 1 ? `ses ${liees.length} attaques` : 'son attaque';
+        if (!(await confirmModal(`Retirer le tag « Arme » de « ${item.nom || 'cet objet'} » ? Cela supprime aussi ${quoi} (dégâts, portée, bonus).`))) return false;
+        showSave('saving');
+        for (const a of liees) {
+          await deleteArme(a.id);
+          armes = armes.filter(x => x.id !== a.id);
+        }
+      }
+    } else {
+      if (!(await confirmModal(`Retirer le tag « Armure » de « ${item.nom || 'cet objet'} » ? Cela efface aussi son type et ses valeurs de CA.`))) return false;
+      showSave('saving');
+      clearTimeout(itemTimer);
+      const etaitPortee = objetPorte('armure') === item;
+      const champs = { armure_type: null, armure_ca: null, armure_bonus: 0, equipe: false };
+      await updateEquipement(item.id, { ...champsCommuns(), ...champs });
+      Object.assign(item, champs);
+      if (etaitPortee) oublierArmureManuelle();
+    }
+    return true;
+  }
+
+  zoneAttaques.querySelector('.equipement-ajout-attaque').addEventListener('click', async () => {
+    try {
+      showSave('saving');
+      armes.push(await addArme(nouvelleArme({ equipement_id: item.id, nom: item.nom })));
+      showSave('ok');
+      refreshSpecifiques();
+      remplirArmes();
+    } catch (err) { showSave('error'); console.error(err); }
+  });
+
+  zoneArmure.querySelector('.armure-type-select').addEventListener('change', async e => {
+    const avant = item.armure_type === 'bouclier';
+    const apres = e.target.value === 'bouclier';
+    if (avant !== apres) {
+      // Armure ↔ bouclier : la valeur n'a plus le même sens, et l'objet n'est
+      // plus porté au même emplacement.
+      if (item.equipe) await porterObjet(null, avant ? 'bouclier' : 'armure');
+      item.armure_ca = apres ? 2 : 11;
+    }
+    item.armure_type = e.target.value;
+    scheduleItemSave();
+    refreshSpecifiques();
+    remplirArmurePortee();
+  });
+  zoneArmure.querySelector('.armure-ca-input').addEventListener('input', e => {
+    item.armure_ca = Math.trunc(Number(e.target.value)) || 0;
+    scheduleItemSave();
+    remplirArmurePortee();
+  });
+  zoneArmure.querySelector('.armure-bonus-input').addEventListener('input', e => {
+    item.armure_bonus = Math.trunc(Number(e.target.value)) || 0;
+    scheduleItemSave();
+    remplirArmurePortee();
+  });
+  zoneArmure.querySelector('.armure-portee-cb').addEventListener('change', e => {
+    porterObjet(e.target.checked ? item : null, emplacementArmure(item));
+  });
 
   // Bascule le statut conteneur de l'objet (menu ⋮).
   // Un conteneur doit être vide pour perdre son statut.
@@ -1917,7 +2187,10 @@ function renderEquipementCard(item) {
     const options = tags.filter(t => t.id !== tagConteneurDeLObjet(item.id)?.id && !attachedIds.has(t.id));
     // Libellé complet sans tag ; un simple « + » à la suite des tags sinon.
     tagSelect.classList.toggle('compact', attachedIds.size > 0);
+    // « Arme » et « Armure » sont proposés même si le personnage n'a pas encore ces tags.
+    const manquants = Object.entries(TAGS_SPECIFIQUES).filter(([s]) => !tags.some(t => t.systeme === s));
     tagSelect.innerHTML = `<option value="">${attachedIds.size ? '+' : '+ Ajouter un tag'}</option>` +
+      manquants.map(([s, nom]) => `<option value="__${s}__">${nom}</option>`).join('') +
       options.map(t => `<option value="${t.id}">${libelleTag(t, suffixes)}</option>`).join('') +
       `<option value="__new__">✎ Nouveau tag…</option>`;
   }
@@ -1939,7 +2212,9 @@ function renderEquipementCard(item) {
       rm.textContent = '×';
       rm.title = 'Retirer ce tag';
       rm.addEventListener('click', async () => {
+        const specifique = Object.hasOwn(TAGS_SPECIFIQUES, tag.systeme ?? '');
         try {
+          if (specifique && !(await effacerSpecifique(tag.systeme))) return;
           showSave('saving');
           await unlinkTag(item.id, tag.id);
           showSave('ok');
@@ -1950,6 +2225,11 @@ function renderEquipementCard(item) {
             return;
           }
           tagsByEquipement[item.id] = tagsDeObjet(item.id).filter(t => t.id !== tag.id);
+          if (specifique) {
+            refreshSpecifiques();
+            remplirArmes();
+            remplirArmurePortee();
+          }
           refreshTagChips();
           refreshTagSelect();
           card.classList.toggle('tag-magique', objetEstMagique(item.id));
@@ -1964,6 +2244,7 @@ function renderEquipementCard(item) {
   refreshTagChips();
   refreshTagSelect();
   refreshStatutConteneur();
+  refreshSpecifiques();
 
   // Un tag créé depuis une autre carte doit aussi être proposé ici.
   tagSelect.addEventListener('focus', refreshTagSelect);
@@ -1978,8 +2259,19 @@ function renderEquipementCard(item) {
         tagSelect.value = '';
         if (!nom || !nom.trim()) return;
         showSave('saving');
-        tag = await addTag({ personnage_id: perso.id, nom: nom.trim() });
-        tags.push(tag);
+        const systeme = systemeDuTag(nom);
+        if (systeme) {
+          tag = await obtenirOuCreerTag(TAGS_SPECIFIQUES[systeme], systeme);
+          if (tagSpecifique(item.id, systeme)) { showSave('ok'); return; }
+        } else {
+          tag = await addTag({ personnage_id: perso.id, nom: nom.trim() });
+          tags.push(tag);
+        }
+      } else if (val.startsWith('__')) {
+        const systeme = val.replaceAll('_', '');
+        tagSelect.value = '';
+        showSave('saving');
+        tag = await obtenirOuCreerTag(TAGS_SPECIFIQUES[systeme], systeme);
       } else {
         tag = tags.find(t => t.id === val);
         tagSelect.value = '';
@@ -1987,6 +2279,14 @@ function renderEquipementCard(item) {
       }
       if (tag.conteneur_equipement_id) await isolerConteneur(tag);
       await linkTag(item.id, tag.id);
+      if (Object.hasOwn(TAGS_SPECIFIQUES, tag.systeme ?? '')) {
+        tagsByEquipement[item.id] = [...tagsDeObjet(item.id), tag];
+        refreshTagChips();
+        refreshTagSelect();
+        await initialiserSpecifique(tag.systeme);
+        showSave('ok');
+        return;
+      }
       showSave('ok');
       if (tag.conteneur_equipement_id) {
         // Un tag-conteneur change le regroupement visuel de l'inventaire :
@@ -2003,12 +2303,13 @@ function renderEquipementCard(item) {
   });
 
   let itemTimer = null;
+  const champsCommuns = () => ({ nom: item.nom, description: item.description, quantite: item.quantite, poids: item.poids ?? null, valeur_pc: item.valeur_pc ?? 0 });
   const scheduleItemSave = () => {
     clearTimeout(itemTimer);
     itemTimer = setTimeout(async () => {
       showSave('saving');
       try {
-        await updateEquipement(item.id, { nom: item.nom, description: item.description, quantite: item.quantite, poids: item.poids ?? null, valeur_pc: item.valeur_pc ?? 0 });
+        await updateEquipement(item.id, { ...champsCommuns(), ...(tagSpecifique(item.id, 'armure') ? champsArmure(item) : {}) });
         const tagConteneur = tagConteneurDeLObjet(item.id);
         if (tagConteneur && tagConteneur.nom !== item.nom) {
           // Le tag-conteneur reprend le nom de son objet : le garder en
@@ -2027,6 +2328,9 @@ function renderEquipementCard(item) {
   card.querySelector('.equipement-nom-input').addEventListener('input', e => {
     item.nom = e.target.value;
     scheduleItemSave();
+    // Le nom de l'objet est repris dans les blocs Armes et Armure.
+    if (tagSpecifique(item.id, 'arme')) recalculerArmes();
+    if (tagSpecifique(item.id, 'armure')) remplirArmurePortee();
   });
   card.querySelector('.equipement-qty-input').addEventListener('input', e => {
     item.quantite = Number(e.target.value) || 1;
@@ -2066,6 +2370,8 @@ function renderEquipementCard(item) {
 
   menu.querySelector('.equipement-action-supprimer').addEventListener('click', async () => {
     menu.hidden = true;
+    const nbAttaques = armesDeLObjet(item.id).length;
+    if (nbAttaques && !(await confirmModal(`Supprimer « ${item.nom || 'cet objet'} » ? ${nbAttaques > 1 ? `Ses ${nbAttaques} attaques disparaîtront` : 'Son attaque disparaîtra'} aussi du bloc Armes.`))) return;
     try {
       showSave('saving');
       await deleteEquipement(item.id);
@@ -3541,12 +3847,125 @@ function renderCompagnonCard(comp) {
 }
 
 // ── Bloc 4 : Armure ────────────────────────────────────────────────────────────
+// L'armure et le bouclier portés sont des objets de l'équipement (tag « Armure »,
+// equipe = true). Sans armure portée, une « saisie manuelle » reste possible
+// (perso.type_armure et bonus_armure) : armure naturelle, armure du mage…
+function champsArmure(source) {
+  return {
+    armure_type: source.armure_type || ARMURE_PAR_DEFAUT.armure_type,
+    armure_ca: source.armure_ca ?? (source.armure_type === 'bouclier' ? 2 : ARMURE_PAR_DEFAUT.armure_ca),
+    armure_bonus: source.armure_bonus ?? 0,
+  };
+}
+
+// 'bouclier' ou 'armure' : un seul objet porté par emplacement.
+function emplacementArmure(item) {
+  return item.armure_type === 'bouclier' ? 'bouclier' : 'armure';
+}
+
+function objetsArmure(emplacement) {
+  return equipement
+    .filter(o => tagSpecifique(o.id, 'armure') && emplacementArmure(o) === emplacement)
+    .sort(COMPARATEURS_EQUIPEMENT['nom-asc']);
+}
+
+function objetPorte(emplacement) {
+  return objetsArmure(emplacement).find(o => o.equipe);
+}
+
+function valeurArmure(item) {
+  const { armure_ca, armure_bonus } = champsArmure(item);
+  return armure_ca + armure_bonus;
+}
+
+// Sans cela, retirer l'armure portée ferait réapparaître l'ancienne saisie manuelle.
+function oublierArmureManuelle() {
+  if ((perso.type_armure ?? 'sans') !== 'sans') schedulePersoSave({ type_armure: 'sans', bonus_armure: 0 });
+}
+
+// Porte cet objet à la place de l'actuel ; item = null : plus rien à cet emplacement.
+async function porterObjet(item, emplacement) {
+  try {
+    showSave('saving');
+    for (const o of objetsArmure(emplacement)) {
+      if (!o.equipe || o === item) continue;
+      await updateEquipement(o.id, { equipe: false });
+      o.equipe = false;
+    }
+    if (item && !item.equipe) {
+      await updateEquipement(item.id, { equipe: true });
+      item.equipe = true;
+    }
+    showSave('ok');
+    if (emplacement === 'armure') oublierArmureManuelle();
+    else if (item) decocherBonusBouclier();
+  } catch (err) { showSave('error'); console.error(err); }
+  document.querySelectorAll('.equipement-card').forEach(c => {
+    const o = equipement.find(x => x.id === c.dataset.id);
+    const cb = c.querySelector('.armure-portee-cb');
+    if (o && cb) cb.checked = !!o.equipe;
+  });
+  remplirArmurePortee();
+}
+
+// Le bouclier porté remplace la ligne « Bouclier » des bonus optionnels.
+function decocherBonusBouclier() {
+  const estBouclier = l => l.actif && normaliserNom(l.nom).trim() === 'bouclier';
+  if (!lignesBonusCA().some(estBouclier)) return;
+  enregistrerBonusCA(lignesBonusCA().map(l => (estBouclier(l) ? { ...l, actif: false } : l)));
+  renderBonusCA();
+}
+
+// Listes « Armure portée » et « Bouclier porté », puis recalcul de la CA.
+function remplirArmurePortee() {
+  const porte = objetPorte('armure');
+  const manuelle = !porte && (perso.type_armure ?? 'sans') !== 'sans';
+  const option = o => new Option(`${o.nom || 'Objet sans nom'} (${valeurArmure(o)})`, o.id);
+
+  const armureSelect = document.getElementById('armure-portee');
+  if (armureSelect) {
+    armureSelect.replaceChildren(
+      new Option('Sans armure (10 + Dex)', ''),
+      ...objetsArmure('armure').map(option),
+      new Option('Saisie manuelle (armure naturelle, sort…)', 'manuelle'),
+    );
+    armureSelect.value = porte?.id ?? (manuelle ? 'manuelle' : '');
+  }
+  const bouclierSelect = document.getElementById('bouclier-porte');
+  if (bouclierSelect) {
+    bouclierSelect.replaceChildren(new Option('Aucun', ''),
+      ...objetsArmure('bouclier').map(o => new Option(`${o.nom || 'Objet sans nom'} (${fmt(valeurArmure(o))})`, o.id)));
+    bouclierSelect.value = objetPorte('bouclier')?.id ?? '';
+  }
+
+  const zoneManuelle = document.getElementById('armure-manuelle');
+  if (zoneManuelle) zoneManuelle.hidden = !manuelle;
+  if (manuelle) {
+    document.getElementById('armure-type').value = perso.type_armure;
+    // Pas de réécriture du champ en cours de saisie.
+    const bonusEl = document.getElementById('armure-bonus_armure');
+    if (document.activeElement !== bonusEl) bonusEl.value = perso.bonus_armure ?? 0;
+  }
+  recalculerArmure();
+}
+
 function remplirArmure() {
   if (!perso) return;
 
+  document.getElementById('armure-portee')?.addEventListener('change', async e => {
+    const choix = e.target.value;
+    await porterObjet(equipement.find(o => o.id === choix) ?? null, 'armure');
+    if (choix === 'manuelle') {
+      schedulePersoSave({ type_armure: 'legere', bonus_armure: 11 });
+      remplirArmurePortee();
+    }
+  });
+  document.getElementById('bouclier-porte')?.addEventListener('change', e => {
+    porterObjet(equipement.find(o => o.id === e.target.value) ?? null, 'bouclier');
+  });
+
   const typeArmure = document.getElementById('armure-type');
   if (typeArmure) {
-    typeArmure.value = perso.type_armure ?? 'sans';
     typeArmure.addEventListener('change', () => {
       schedulePersoSave({ type_armure: typeArmure.value });
       recalculerArmure();
@@ -3555,7 +3974,6 @@ function remplirArmure() {
 
   const bonusArmureEl = document.getElementById('armure-bonus_armure');
   if (bonusArmureEl) {
-    bonusArmureEl.value = perso.bonus_armure ?? 0;
     bonusArmureEl.addEventListener('input', () => {
       schedulePersoSave({ bonus_armure: Number(bonusArmureEl.value) || 0 });
       recalculerArmure();
@@ -3570,7 +3988,7 @@ function remplirArmure() {
     noms[noms.length - 1]?.focus();
   });
 
-  recalculerArmure();
+  remplirArmurePortee();
 }
 
 // Bonus de CA optionnels : [{ nom, bonus, actif }, …] dans personnages.bonus_ca_optionnels
@@ -3640,39 +4058,44 @@ function renderBonusCA() {
 
 function recalculerArmure() {
   if (!perso || !carac) return;
-  const typeArmure = perso.type_armure ?? 'sans';
-  const bonusArmure = perso.bonus_armure ?? 0;
+  const armure = objetPorte('armure');
+  const bouclier = objetPorte('bouclier');
+  const typeArmure = armure ? champsArmure(armure).armure_type : perso.type_armure ?? 'sans';
+  const bonusArmure = armure ? valeurArmure(armure) : perso.bonus_armure ?? 0;
+  const bonusBouclier = bouclier ? valeurArmure(bouclier) : 0;
   const modDex = modificateur(carac.dexterite ?? 10);
   const bonusOptionnels = sommeBonusCA(lignesBonusCA());
   const bonusEtats = sommeEtats(etats, 'bonus_ca');
-  const ca = caCalculee(typeArmure, bonusArmure, modDex, bonusOptionnels) + bonusEtats;
+  const ca = caCalculee(typeArmure, bonusArmure, modDex, bonusOptionnels + bonusBouclier) + bonusEtats;
   const el = document.getElementById('ca-totale');
   if (el) {
     el.textContent = ca;
-    el.title = detailArmureCA(typeArmure, bonusArmure, modDex, ca);
+    el.title = detailArmureCA(typeArmure, bonusArmure, modDex, ca, armure, bouclier);
     el.classList.toggle('modifie-par-etat', bonusEtats !== 0);
   }
 }
 
 // Détail du calcul de la CA totale, affiché en info-bulle
-function detailArmureCA(typeArmure, bonusArmure, modDex, total) {
+function detailArmureCA(typeArmure, bonusArmure, modDex, total, armure, bouclier) {
   const lignes = [];
+  const nomArmure = armure?.nom ? ` (${armure.nom})` : '';
   switch (typeArmure) {
     case 'legere':
-      lignes.push(`Armure légère : ${bonusArmure}`);
+      lignes.push(`Armure légère${nomArmure} : ${bonusArmure}`);
       lignes.push(`Modificateur de Dextérité : ${fmt(modDex)}`);
       break;
     case 'intermediaire':
-      lignes.push(`Armure intermédiaire : ${bonusArmure}`);
+      lignes.push(`Armure intermédiaire${nomArmure} : ${bonusArmure}`);
       lignes.push(`Modificateur de Dextérité (max +2) : ${fmt(Math.min(modDex, 2))}`);
       break;
     case 'lourde':
-      lignes.push(`Armure lourde : ${bonusArmure}`);
+      lignes.push(`Armure lourde${nomArmure} : ${bonusArmure}`);
       break;
     default:
       lignes.push(`Sans armure : 10`);
       lignes.push(`Modificateur de Dextérité : ${fmt(modDex)}`);
   }
+  if (bouclier) lignes.push(`${bouclier.nom || 'Bouclier'} : ${fmt(valeurArmure(bouclier))}`);
   lignesBonusCA().filter(l => l.actif && Number(l.bonus)).forEach(l => {
     lignes.push(`${l.nom || 'Bonus'} : ${fmt(Number(l.bonus))}`);
   });

@@ -95,7 +95,9 @@ export async function getArmes(personnageId) {
   const { data, error } = await supabase
     .from('armes')
     .select('*')
-    .eq('personnage_id', personnageId);
+    .eq('personnage_id', personnageId)
+    .order('ordre')
+    .order('created_at');
   if (error) throw error;
   return data;
 }

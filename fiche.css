@@ -1073,6 +1073,8 @@ body.mode-jeu input[type="checkbox"].ca-bonus-cb {
   border-radius: 0;
   padding: 0.2rem 0;
 }
+#armure-manuelle { margin-top: 0.75rem; }
+#armure-manuelle[hidden] { display: none; }
 .armure-field input:focus,
 .armure-field select:focus { outline: none; }
 
@@ -2126,6 +2128,13 @@ body.mode-jeu .arme-card.sans-cond .arme-cond-grid { display: none; }
   body.mode-jeu .arme-card.sans-portee .arme-portee-field { display: none; }
 }
 
+/* Objet lié, et attaque affichée sur la carte de l'objet */
+.arme-lien-field { margin-bottom: 0.9rem; }
+.arme-card:not(.expanded) .arme-lien-field { display: none !important; }
+.arme-nom-input[readonly] { cursor: default; opacity: 0.85; }
+.arme-card.arme-integree { background: var(--stone-light); padding: 0.7rem 0.8rem; margin-bottom: 0.5rem; }
+.arme-card.arme-integree .arme-header { cursor: default; }
+
 .arme-degats-ligne {
   display: flex;
   align-items: baseline;
@@ -2503,6 +2512,33 @@ input.equipement-qty-input { text-align: center; }
 .equipement-card:not(.expanded) + .equipement-groupe-conteneur,
 .equipement-card:not(.expanded) .equipement-row-detail,
 .equipement-card:not(.expanded) .equipement-desc-field { display: none; }
+
+/* Champs propres aux armes et aux armures (tags « Arme » et « Armure ») */
+.equipement-specifique { margin-top: 0.6rem; }
+.equipement-specifique[hidden],
+.equipement-card:not(.expanded) .equipement-specifique { display: none; }
+.equipement-armure { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
+.equipement-armure .fiche-field { flex: 1 1 90px; min-width: 0; }
+.armure-portee-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 33px;
+  color: var(--text-main);
+  cursor: pointer;
+  font-size: 13px;
+}
+.equipement-ajout-attaque {
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+  border-radius: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  padding: 0.35rem 0.7rem;
+}
+.equipement-ajout-attaque:hover { color: var(--gold-light); border-color: var(--gold-dim); }
 
 /* Poignée : appui = déplier ou replier, glisser = ranger dans un conteneur ou en sortir */
 .equipement-poignee {

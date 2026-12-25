@@ -39,6 +39,26 @@ export function avantageDeCondition(condition) {
   return 0;
 }
 
+export const TYPES_DEGATS = [
+  'Acide', 'Contondant', 'Feu', 'Force', 'Foudre', 'Froid',
+  'Nécrotique', 'Perforant', 'Poison', 'Psychique', 'Radiant', 'Tonnerre', 'Tranchant',
+];
+
+// Types d'armure d'un objet de l'équipement (equipement.armure_type).
+export const TYPES_ARMURE = {
+  legere: 'Légère', intermediaire: 'Intermédiaire', lourde: 'Lourde', bouclier: 'Bouclier',
+};
+
+// Tags qui ouvrent des champs dédiés sur un objet : systeme -> nom affiché.
+export const TAGS_SPECIFIQUES = { arme: 'Arme', armure: 'Armure' };
+
+// 'arme' | 'armure' si le nom du tag désigne l'un d'eux (casse, accents et
+// pluriel ignorés), sinon null.
+export function systemeDuTag(nom) {
+  const cle = normaliserNom(nom).trim().replace(/s$/, '');
+  return Object.hasOwn(TAGS_SPECIFIQUES, cle) ? cle : null;
+}
+
 export function modificateur(valeur) {
   return Math.floor((valeur - 10) / 2);
 }

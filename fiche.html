@@ -322,9 +322,20 @@
 
     <div class="fiche-grid-2">
       <div class="fiche-field armure-field">
+        <label for="armure-portee">Armure portée</label>
+        <select id="armure-portee" class="mode-jeu-ok"></select>
+      </div>
+      <div class="fiche-field armure-field">
+        <label for="bouclier-porte">Bouclier porté</label>
+        <select id="bouclier-porte" class="mode-jeu-ok"></select>
+      </div>
+    </div>
+    <p class="ca-bonus-aide edition-only">Ces listes proposent les objets de l'équipement qui portent le tag « Armure ».</p>
+
+    <div class="fiche-grid-2" id="armure-manuelle" hidden>
+      <div class="fiche-field armure-field">
         <label for="armure-type">Type d'armure</label>
         <select id="armure-type">
-          <option value="sans">Sans armure (10 + Dex)</option>
           <option value="legere">Légère (bonus + Dex)</option>
           <option value="intermediaire">Intermédiaire (bonus + min Dex 2)</option>
           <option value="lourde">Lourde (bonus, sans Dex)</option>
@@ -337,7 +348,7 @@
     </div>
 
     <h3 class="bloc-subtitle">Bonus optionnels</h3>
-    <p class="ca-bonus-aide edition-only">Une ligne par bonus : bouclier, combat à deux armes, bonus contre certaines créatures… Cochée, la ligne s'ajoute à la CA totale (la case reste cochable en Mode Jeu).</p>
+    <p class="ca-bonus-aide edition-only">Une ligne par bonus : combat à deux armes, protection intégrée, bonus contre certaines créatures… Cochée, la ligne s'ajoute à la CA totale (la case reste cochable en Mode Jeu).</p>
     <div id="ca-bonus-container" class="ca-bonus-liste"></div>
     <div class="edition-only capacites-footer">
       <button class="btn-add-capacite" id="btn-add-ca-bonus">+ Ajouter un bonus de CA</button>

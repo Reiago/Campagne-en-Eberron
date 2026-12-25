@@ -1,7 +1,7 @@
 // ── Export / import d'une fiche de personnage (format JSON) ───────────────────
 //
 // Une fiche est répartie sur plusieurs tables liées entre elles (équipement ↔
-// tags-conteneurs, états ↔ capacités…) : le JSON garde ces liens grâce aux
+// tags-conteneurs, armes ↔ équipement, états ↔ capacités…) : le JSON garde ces liens grâce aux
 // champs « ref » (identifiant d'origine de la ligne), ce qu'un CSV ne permet pas.
 //
 // L'import remplace tout le contenu de la fiche cible. Ordre choisi pour ne
@@ -25,7 +25,7 @@ const COLONNES_SYSTEME = ['id', 'personnage_id', 'user_id', 'created_at', 'updat
 
 // Tables « N lignes par personnage », dans l'ordre d'insertion
 // (une table référencée passe avant celle qui la référence).
-const TABLES_LISTES = ['capacites', 'etats', 'armes', 'sorts', 'compagnons', 'equipement', 'tags'];
+const TABLES_LISTES = ['capacites', 'etats', 'sorts', 'compagnons', 'equipement', 'armes', 'tags'];
 
 function sansSysteme(ligne) {
   const out = {};
@@ -98,7 +98,10 @@ export async function exporterFiche(personnageId) {
       const { capacite_id, ...reste } = avecRef(l);
       return { ...reste, capacite_ref: capacite_id ?? null };
     }),
-    armes: armes.map(sansSysteme),
+    armes: armes.map(l => {
+      const { equipement_id, ...reste } = sansSysteme(l);
+      return { ...reste, equipement_ref: equipement_id ?? null };
+    }),
     sorts: sorts.map(sansSysteme),
     compagnons: compagnons.map(sansSysteme),
     equipement: equipement.map(avecRef),
@@ -287,7 +290,6 @@ export async function importerFiche(personnageId, data, avant) {
       ...sansSysteme(l), id: nouvelId(), personnage_id: personnageId,
       capacite_id: capacite_ref ? (idCapacite.get(capacite_ref) ?? null) : null,
     })),
-    armes: listes.armes.map(l => ({ ...sansSysteme(l), id: nouvelId(), personnage_id: personnageId })),
     sorts: listes.sorts.map(l => ({ ...sansSysteme(l), id: nouvelId(), personnage_id: personnageId })),
     compagnons: listes.compagnons.map(l => ({ ...sansSysteme(l), id: nouvelId(), personnage_id: personnageId })),
     equipement: listes.equipement.map(({ ref, ...l }) => {
@@ -297,6 +299,11 @@ export async function importerFiche(personnageId, data, avant) {
         base_id: catalogueEquipement.has(l.base_id) ? l.base_id : null };
     }),
   };
+  // Les fichiers plus anciens n'ont pas d'equipement_ref : l'arme reste sans objet lié.
+  lignes.armes = listes.armes.map(({ equipement_ref, ...l }) => ({
+    ...sansSysteme(l), id: nouvelId(), personnage_id: personnageId,
+    ...(equipement_ref ? { equipement_id: idEquipement.get(equipement_ref) ?? null } : {}),
+  }));
   lignes.tags = listes.tags.map(({ ref, conteneur_ref, ...l }) => {
     const id = nouvelId();
     if (ref) idTag.set(ref, id);
