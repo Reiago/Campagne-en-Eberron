@@ -100,6 +100,19 @@
       white-space: nowrap;
     }
     #base-table .b-conteneur { width: auto; }
+    .specifiques { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+    .specifiques[hidden], tr.b-specifiques[hidden] { display: none; }
+    .specifiques label { display: flex; flex-direction: column; gap: 3px; color: var(--text-dim); font-size: 11px; }
+    .specifiques input, .specifiques select, #base-table .specifiques input {
+      background: var(--stone-mid);
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      color: var(--text-bright);
+      font-size: 13px;
+      padding: 0.3rem 0.4rem;
+      width: 9rem;
+    }
+    .ajout-specifiques { margin-bottom: 0.75rem; }
     .ajout-form input, .ajout-form textarea {
       background: var(--stone-mid);
       border: 1px solid var(--border-strong);
@@ -224,6 +237,8 @@
     <label class="ajout-conteneur"><input type="checkbox" id="ajout-conteneur" /> Conteneur</label>
     <textarea id="ajout-desc" class="ajout-desc" rows="2" placeholder="Description (optionnel)"></textarea>
   </div>
+  <div id="ajout-specifiques" class="ajout-specifiques"></div>
+  <p class="csv-hint">Le tag <strong>Arme</strong> ou <strong>Armure</strong> fait apparaître les champs correspondants (dégâts, portée, CA…).</p>
   <button class="btn-gold" id="btn-ajout-base">+ Ajouter au catalogue</button>
 
   <div class="section-label">Catalogue officiel</div>
@@ -235,6 +250,7 @@
   <div class="section-label">Importer un CSV</div>
   <div class="csv-zone">
     <p class="csv-hint">Colonnes attendues (en-tête requis) : <strong>nom, valeur_pc, poids, tags, description, conteneur</strong> — tags séparés par <code>;</code>, conteneur = <code>oui</code>/<code>1</code>/<code>vrai</code> (optionnel, absent = non).</p>
+    <p class="csv-hint">Colonnes facultatives pour les objets tagués <strong>Arme</strong> : arme_de_degats, arme_type_degats, arme_caracteristique (<code>force</code> ou <code>dexterite</code>), arme_portee, arme_bonus_magie ; et <strong>Armure</strong> : armure_type (<code>legere</code>, <code>intermediaire</code>, <code>lourde</code> ou <code>bouclier</code>), armure_ca, armure_bonus. Une colonne absente du fichier ne modifie pas les objets existants.</p>
     <input type="file" id="csv-file" accept=".csv,text/csv" />
     <div id="csv-review"></div>
   </div>
@@ -275,6 +291,7 @@
   import {
     getEquipementBase, addEquipementBase, updateEquipementBase, deleteEquipementBase, bulkUpsertEquipementBase,
   } from './db.js';
+  import { TYPES_DEGATS, TYPES_ARMURE, systemeDuTag, normaliserNom as sansAccents } from './calculs.js';
 
   const user = await requireMJ();
   if (!user) throw new Error('Accès refusé');
@@ -374,6 +391,73 @@
     return parts.join(' ');
   }
 
+  // ── Champs propres aux armes et aux armures (selon les tags) ─────────────────
+  // options : [valeur, libellé] ; entier : valeur numérique, sinon texte.
+  const CHAMPS_SPECIFIQUES = [
+    { cle: 'arme_de_degats', systeme: 'arme', label: 'Dé de dégâts' },
+    { cle: 'arme_type_degats', systeme: 'arme', label: 'Type de dégâts', options: TYPES_DEGATS.map(t => [t, t]) },
+    { cle: 'arme_caracteristique', systeme: 'arme', label: 'Caractéristique', options: [['force', 'Force'], ['dexterite', 'Dextérité']] },
+    { cle: 'arme_portee', systeme: 'arme', label: 'Portée' },
+    { cle: 'arme_bonus_magie', systeme: 'arme', label: 'Bonus magie', entier: true, defaut: 0 },
+    { cle: 'armure_type', systeme: 'armure', label: 'Type d\'armure', options: Object.entries(TYPES_ARMURE) },
+    { cle: 'armure_ca', systeme: 'armure', label: 'CA (ou bonus du bouclier)', entier: true },
+    { cle: 'armure_bonus', systeme: 'armure', label: 'Bonus magie', entier: true, defaut: 0 },
+  ];
+
+  const lireTags = texte => texte.split(';').map(t => t.trim()).filter(Boolean);
+
+  // Texte (formulaire ou CSV) → valeur de la colonne ; vide ou inconnu → défaut.
+  function valeurSpecifique(champ, texte) {
+    const brut = (texte ?? '').toString().trim();
+    const defaut = champ.defaut ?? null;
+    if (!brut) return defaut;
+    if (champ.entier) return Number.isFinite(Number(brut)) ? Math.trunc(Number(brut)) : defaut;
+    if (!champ.options) return brut;
+    return champ.options.find(o => o.some(v => sansAccents(v) === sansAccents(brut)))?.[0] ?? defaut;
+  }
+
+  // Groupes de champs « arme » et « armure », montrés selon la saisie des tags.
+  function creerSpecifiques(tagsInput, valeurs = {}) {
+    const zone = document.createElement('div');
+    const inputs = {};
+    const groupes = {};
+    for (const systeme of ['arme', 'armure']) {
+      groupes[systeme] = document.createElement('div');
+      groupes[systeme].className = 'specifiques';
+      zone.appendChild(groupes[systeme]);
+    }
+    for (const champ of CHAMPS_SPECIFIQUES) {
+      const label = document.createElement('label');
+      label.textContent = champ.label;
+      const input = document.createElement(champ.options ? 'select' : 'input');
+      if (champ.options) input.append(new Option('—', ''), ...champ.options.map(([v, l]) => new Option(l, v)));
+      else input.type = champ.entier ? 'number' : 'text';
+      input.value = valeurs[champ.cle] ?? champ.defaut ?? '';
+      label.appendChild(input);
+      groupes[champ.systeme].appendChild(label);
+      inputs[champ.cle] = input;
+    }
+    const actualiser = () => {
+      const systemes = lireTags(tagsInput.value).map(systemeDuTag);
+      for (const [systeme, groupe] of Object.entries(groupes)) groupe.hidden = !systemes.includes(systeme);
+      const ligne = zone.closest('tr');
+      if (ligne) ligne.hidden = groupes.arme.hidden && groupes.armure.hidden;
+    };
+    tagsInput.addEventListener('input', actualiser);
+    actualiser();
+    return {
+      zone, inputs, actualiser,
+      lire: () => Object.fromEntries(CHAMPS_SPECIFIQUES.map(c => [c.cle, valeurSpecifique(c, inputs[c.cle].value)])),
+      vider: () => {
+        CHAMPS_SPECIFIQUES.forEach(c => { inputs[c.cle].value = c.defaut ?? ''; });
+        actualiser();
+      },
+    };
+  }
+
+  const ajoutSpecifiques = creerSpecifiques(document.getElementById('ajout-tags'));
+  document.getElementById('ajout-specifiques').appendChild(ajoutSpecifiques.zone);
+
   let base = [];
 
   async function chargerBase() {
@@ -408,12 +492,13 @@
               <td><input type="checkbox" class="b-conteneur" title="Faire de cet objet un conteneur automatiquement" ${item.conteneur ? 'checked' : ''} /></td>
               <td><button class="btn-del-base" title="Supprimer">✕</button></td>
             </tr>
+            <tr class="b-specifiques"><td colspan="7"></td></tr>
           `).join('')}
         </tbody>
       </table>
     `;
 
-    tableEl.querySelectorAll('tbody tr').forEach(row => {
+    tableEl.querySelectorAll('tbody tr[data-id]').forEach(row => {
       const id = row.dataset.id;
       const champs = {
         nom: row.querySelector('.b-nom'),
@@ -423,24 +508,31 @@
         description: row.querySelector('.b-desc'),
         conteneur: row.querySelector('.b-conteneur'),
       };
+      const specifiques = creerSpecifiques(champs.tags, base.find(b => b.id === id));
+      row.nextElementSibling.firstElementChild.appendChild(specifiques.zone);
+      specifiques.actualiser();
       let timer = null;
       const save = () => {
         clearTimeout(timer);
         timer = setTimeout(async () => {
           try {
-            await updateEquipementBase(id, {
+            const donnees = {
               nom: champs.nom.value,
               nom_normalise: normaliserNom(champs.nom.value),
               valeur_pc: Number(champs.valeur_pc.value) || 0,
               poids: champs.poids.value !== '' ? Number(champs.poids.value) : null,
-              tags: champs.tags.value.split(';').map(t => t.trim()).filter(Boolean),
+              tags: lireTags(champs.tags.value),
               description: champs.description.value || null,
               conteneur: champs.conteneur.checked,
-            });
+              ...specifiques.lire(),
+            };
+            await updateEquipementBase(id, donnees);
+            // Tient à jour la liste utilisée par l'export et la comparaison CSV.
+            Object.assign(base.find(b => b.id === id) ?? {}, donnees);
           } catch (e) { await alertModal('Erreur de sauvegarde : ' + e.message); }
         }, 500);
       };
-      Object.values(champs).forEach(input => input.addEventListener('input', save));
+      [...Object.values(champs), ...Object.values(specifiques.inputs)].forEach(input => input.addEventListener('input', save));
 
       row.querySelector('.btn-del-base').addEventListener('click', async () => {
         if (!(await confirmModal('Supprimer cet objet du catalogue officiel ?'))) return;
@@ -461,9 +553,10 @@
       nom_normalise: normaliserNom(nom),
       valeur_pc: Number(document.getElementById('ajout-valeur').value) || 0,
       poids: document.getElementById('ajout-poids').value !== '' ? Number(document.getElementById('ajout-poids').value) : null,
-      tags: document.getElementById('ajout-tags').value.split(';').map(t => t.trim()).filter(Boolean),
+      tags: lireTags(document.getElementById('ajout-tags').value),
       description: document.getElementById('ajout-desc').value || null,
       conteneur: document.getElementById('ajout-conteneur').checked,
+      ...ajoutSpecifiques.lire(),
     };
     try {
       const created = await addEquipementBase(data);
@@ -475,6 +568,7 @@
       document.getElementById('ajout-tags').value = '';
       document.getElementById('ajout-desc').value = '';
       document.getElementById('ajout-conteneur').checked = false;
+      ajoutSpecifiques.vider();
     } catch (e) {
       await alertModal(e.code === '23505' ? 'Un objet avec un nom équivalent existe déjà dans le catalogue.' : 'Erreur : ' + e.message);
     }
@@ -489,7 +583,7 @@
   }
 
   document.getElementById('btn-export-base').addEventListener('click', () => {
-    const entetes = ['nom', 'valeur_pc', 'poids', 'tags', 'description', 'conteneur'];
+    const entetes = ['nom', 'valeur_pc', 'poids', 'tags', 'description', 'conteneur', ...CHAMPS_SPECIFIQUES.map(c => c.cle)];
     const lignes = base.map(item => [
       item.nom,
       item.valeur_pc ?? 0,
@@ -497,6 +591,8 @@
       (item.tags || []).join(';'),
       item.description ?? '',
       item.conteneur ? 'oui' : '',
+      // Un 0 par défaut reste vide, pour un fichier plus lisible.
+      ...CHAMPS_SPECIFIQUES.map(c => item[c.cle] || ''),
     ].map(champCsv).join(','));
     const csv = [entetes.join(','), ...lignes].join('\r\n');
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -564,10 +660,15 @@
       if (!seenInBatch.has(nom_normalise)) seenInBatch.set(nom_normalise, { nom });
       const valeur_pc = Number(r.valeur_pc) || 0;
       const poids = r.poids !== '' && r.poids != null ? Number(r.poids.replace(',', '.')) : null;
-      const tags = (r.tags || '').split(';').map(t => t.trim()).filter(Boolean);
+      const tags = lireTags(r.tags || '');
       const description = r.description || null;
       const conteneur = ['oui', '1', 'vrai', 'true'].includes((r.conteneur || '').trim().toLowerCase());
+      // Seulement les colonnes présentes : un ancien CSV n'efface pas les dégâts ou la CA.
+      const specifiques = Object.fromEntries(CHAMPS_SPECIFIQUES
+        .filter(c => Object.hasOwn(r, c.cle))
+        .map(c => [c.cle, valeurSpecifique(c, r[c.cle])]));
       const modifie = !!existantDb && (
+        Object.entries(specifiques).some(([cle, v]) => (existantDb[cle] ?? null) !== v) ||
         (existantDb.valeur_pc ?? 0) !== valeur_pc ||
         (existantDb.poids ?? null) !== poids ||
         JSON.stringify([...(existantDb.tags || [])].sort()) !== JSON.stringify([...tags].sort()) ||
@@ -582,6 +683,7 @@
         tags,
         description,
         conteneur,
+        specifiques,
         duplicate: !!existant,
         duplicateNom: existant ? existant.nom : null,
         modifie,
@@ -647,7 +749,7 @@
     let nbAjoutes = 0, nbRemplaces = 0, nbCopies = 0;
     lignesImport.forEach(l => {
       if (l.action === 'ignorer') return;
-      const payload = { nom: l.nom, nom_normalise: l.nom_normalise, valeur_pc: l.valeur_pc, poids: l.poids, tags: l.tags, description: l.description, conteneur: l.conteneur };
+      const payload = { nom: l.nom, nom_normalise: l.nom_normalise, valeur_pc: l.valeur_pc, poids: l.poids, tags: l.tags, description: l.description, conteneur: l.conteneur, ...l.specifiques };
       if (l.action === 'importer_quand_meme') {
         payload.nom = payload.nom + ' (copie)';
         payload.nom_normalise = normaliserNom(payload.nom);
