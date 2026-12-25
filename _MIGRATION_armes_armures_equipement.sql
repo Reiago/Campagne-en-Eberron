@@ -16,7 +16,7 @@
 -- À exécuter d'un bloc dans l'éditeur SQL de Supabase (une transaction).
 --
 -- Suivi :
---   [x] exécutée en local   [x] testée   [ ] exécutée en prod
+--   [x] exécutée en local   [x] testée   [x] exécutée en prod (2026-12-25)
 -- ============================================================
 
 BEGIN;
