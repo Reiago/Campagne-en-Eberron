@@ -993,6 +993,16 @@ async function retirerTagArmeSiVide(itemId, armeRetiree) {
   if (armesDeLObjet(itemId).some(a => a.id !== armeRetiree.id)) return;
   const tag = tagSpecifique(itemId, 'arme');
   if (tag) await unlinkTag(itemId, tag.id);
+  const item = equipement.find(o => o.id === itemId);
+  if (item) await rangerArme(item);
+}
+
+// Un objet qui n'est plus une arme n'est plus porté. Pour une armure, le port
+// ne dépend pas du tag « Arme ».
+async function rangerArme(item) {
+  if (!item.equipe || tagSpecifique(item.id, 'armure')) return;
+  await updateEquipement(item.id, { equipe: false });
+  item.equipe = false;
 }
 
 // Rattache une attaque à un objet, ou la détache (itemId = null).
@@ -2013,10 +2023,13 @@ function renderEquipementCard(item) {
         <input type="number" class="armure-bonus-input" />
       </div>
       <label class="armure-portee-wrap">
-        <input type="checkbox" class="case-maitrise mode-jeu-ok armure-portee-cb" /> Portée
+        <input type="checkbox" class="case-maitrise mode-jeu-ok armure-portee-cb" /> Équipée
       </label>
     </div>
     <div class="equipement-specifique equipement-attaques" hidden>
+      <label class="armure-portee-wrap arme-equipee-wrap">
+        <input type="checkbox" class="case-maitrise mode-jeu-ok arme-equipee-cb" /> Équipée
+      </label>
       <div class="equipement-attaques-liste"></div>
       <button type="button" class="btn-structurel equipement-ajout-attaque">+ Ajouter une attaque</button>
     </div>
@@ -2046,7 +2059,12 @@ function renderEquipementCard(item) {
     zoneAttaques.querySelector('.equipement-attaques-liste').replaceChildren(
       ...(estArme ? armesDeLObjet(item.id).map(a => renderArmeCard(a, { integree: true })) : []));
 
-    zoneArmure.hidden = !tagSpecifique(item.id, 'armure');
+    const estArmure = !!tagSpecifique(item.id, 'armure');
+    // Objet à la fois arme et armure : la case de l'armure suffit.
+    zoneAttaques.querySelector('.arme-equipee-wrap').hidden = estArmure;
+    zoneAttaques.querySelector('.arme-equipee-cb').checked = !!item.equipe;
+
+    zoneArmure.hidden = !estArmure;
     const { armure_type, armure_ca, armure_bonus } = champsArmure(item);
     zoneArmure.querySelector('.armure-type-select').value = armure_type;
     zoneArmure.querySelector('.armure-ca-label').textContent = armure_type === 'bouclier' ? 'Bonus de CA' : 'CA de base';
@@ -2069,7 +2087,8 @@ function renderEquipementCard(item) {
       }
       remplirArmes();
     } else if (systeme === 'armure' && !item.armure_type) {
-      const champs = champsArmure(item);
+      // equipe = false : une arme déjà portée ne doit pas s'ajouter à l'armure portée.
+      const champs = { ...champsArmure(item), equipe: false };
       await updateEquipement(item.id, champs);
       Object.assign(item, champs);
     }
@@ -2091,6 +2110,7 @@ function renderEquipementCard(item) {
           armes = armes.filter(x => x.id !== a.id);
         }
       }
+      await rangerArme(item);
     } else {
       if (!(await confirmModal(`Retirer le tag « Armure » de « ${item.nom || 'cet objet'} » ? Cela efface aussi son type et ses valeurs de CA.`))) return false;
       showSave('saving');
@@ -2112,6 +2132,21 @@ function renderEquipementCard(item) {
       refreshSpecifiques();
       remplirArmes();
     } catch (err) { showSave('error'); console.error(err); }
+  });
+
+  // Plusieurs armes peuvent être portées à la fois.
+  zoneAttaques.querySelector('.arme-equipee-cb').addEventListener('change', async e => {
+    const cb = e.target;
+    const equipe = cb.checked;
+    cb.disabled = true;
+    try {
+      showSave('saving');
+      await updateEquipement(item.id, { equipe });
+      item.equipe = equipe;
+      showSave('ok');
+    } catch (err) { showSave('error'); console.error(err); }
+    cb.checked = !!item.equipe;
+    cb.disabled = false;
   });
 
   zoneArmure.querySelector('.armure-type-select').addEventListener('change', async e => {
@@ -3916,7 +3951,7 @@ function decocherBonusBouclier() {
   renderBonusCA();
 }
 
-// Listes « Armure portée » et « Bouclier porté », puis recalcul de la CA.
+// Listes « Armure équipée » et « Bouclier équipé », puis recalcul de la CA.
 function remplirArmurePortee() {
   const porte = objetPorte('armure');
   const manuelle = !porte && (perso.type_armure ?? 'sans') !== 'sans';

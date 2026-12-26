@@ -471,7 +471,7 @@ CREATE TABLE equipement_base (
 -- armure_* : renseignés si l'objet porte le tag système « Armure ».
 -- armure_ca : CA de base (11, 14, 18…), ou bonus donné par un bouclier (2).
 -- armure_bonus : bonus magique. equipe : armure ou bouclier porté (un seul de
--- chaque à la fois, garanti côté front).
+-- chaque à la fois, garanti côté front), ou arme portée (sans limite de nombre).
 
 CREATE TABLE equipement (
   id            uuid        DEFAULT gen_random_uuid() PRIMARY KEY,
