@@ -161,6 +161,30 @@ export function etatConcerneArme(etat, arme) {
   return cible === 'toutes' || cible === (arme.caracteristique || 'force');
 }
 
+// Vrai pour une attaque de jet ou à distance. Aucun champ ne le dit : on lit le
+// libellé (« Lancé », « Corps à corps »), sinon la portée, sinon le nom de l'arme.
+// Portée : « 24/96 m » ou plus de 3 m (allonge) = distance ; « 1,5 m ou 6/18 m »
+// (dague) = corps à corps. Sans indice : corps à corps.
+const ARMES_A_DISTANCE = /(^|[^a-z])(arcs?|arbaletes?|frondes?|sarbacanes?|flechettes?|filets?|pistolets?|mousquets?|fusils?)(?![a-z])/;
+export function attaqueADistance(arme, nom = arme.nom) {
+  const libelle = normaliserNom(arme.libelle);
+  if (/corps|melee|contact/.test(libelle)) return false;
+  if (/(^|[^a-z])(lancer?|lancee?s?|jet|tir|distance)(?![a-z])/.test(libelle)) return true;
+
+  const portee = normaliserNom(arme.portee);
+  if (/corps|melee|contact/.test(portee)) return false;
+  const paire = /\d+(?:[.,]\d+)?\s*[a-z]*\s*\/\s*\d+(?:[.,]\d+)?/g;
+  const allonge = /\d\s*(ft|pieds?)/.test(portee) ? 10 : 3;
+  const simples = (portee.replace(paire, ' ').match(/\d+(?:[.,]\d+)?/g) || [])
+    .map(n => parseFloat(n.replace(',', '.')));
+  if (simples.some(n => n <= allonge)) return false;
+  if (simples.length || portee.match(paire)) return true;
+
+  // « lancé » avec son accent : « Lance » est une arme de corps à corps.
+  const nomBrut = (nom ?? '').toLowerCase().normalize('NFC');
+  return ARMES_A_DISTANCE.test(normaliserNom(nom)) || /lancé|lancer|à distance/.test(nomBrut);
+}
+
 // Bonus au toucher des états actifs qui concernent l'arme.
 export function bonusToucherEtats(etats, arme) {
   return (etats || [])
