@@ -939,7 +939,7 @@ function initCarteRepliable(card, id, selecteurEntete, surBascule) {
   card.classList.add('carte-repliable');
   card.addEventListener('click', e => {
     if (!e.target.closest(selecteurBascule)) {
-      if (e.target.closest('input, select, textarea, button, summary, .val-clickable')) return;
+      if (e.target.closest('input, select, textarea, button, summary, .val-clickable, .arme-equiper')) return;
       if (cartesDepliees.has(id) && !e.target.closest(selecteurEntete)) return;
     }
     if (!cartesDepliees.delete(id)) cartesDepliees.add(id);
@@ -1058,7 +1058,45 @@ function sectionsArmes() {
     { titre: 'Équipées', groupes: liste.filter(g => g.objet?.equipe) },
     { titre: 'Corps à corps', groupes: liste.filter(g => !g.objet?.equipe && !g.distance) },
     { titre: 'Jet et distance', groupes: liste.filter(g => !g.objet?.equipe && g.distance) },
-  ].filter(s => s.groupes.length);
+  ].filter((s, i) => i === 0 || s.groupes.length); // « Équipées » reste, même vide
+}
+
+// Équipe ou retire une arme, depuis ce bloc ou depuis l'équipement. Plusieurs
+// armes peuvent être équipées ; un objet qui est aussi une armure ou un bouclier
+// suit la règle des armures (un seul par emplacement).
+async function equiperArme(item, equipe) {
+  if (tagSpecifique(item.id, 'armure')) {
+    await porterObjet(equipe ? item : null, emplacementArmure(item));
+    return;
+  }
+  try {
+    showSave('saving');
+    await updateEquipement(item.id, { equipe });
+    item.equipe = equipe;
+    showSave('ok');
+  } catch (err) { showSave('error'); console.error(err); }
+  const cb = document.querySelector(`.equipement-card[data-id="${item.id}"] .arme-equipee-cb`);
+  if (cb) cb.checked = !!item.equipe;
+  remplirArmes();
+}
+
+// Case « Équipée » d'une arme du bloc Armes.
+function creerCaseEquipee(objet) {
+  const label = document.createElement('label');
+  label.className = 'arme-equiper mode-jeu-ok';
+  label.title = 'Équipée';
+  label.innerHTML = '<input type="checkbox" class="case-maitrise mode-jeu-ok arme-equiper-cb" aria-label="Équipée" /><span>Équipée</span>';
+  const cb = label.querySelector('input');
+  cb.checked = !!objet.equipe;
+  cb.dataset.objetId = objet.id;
+  cb.addEventListener('change', async e => {
+    e.stopPropagation(); // ne concerne pas les champs de l'attaque
+    cb.disabled = true;
+    await equiperArme(objet, cb.checked);
+    // La liste a été reconstruite : le focus suit l'arme, sans défilement.
+    document.querySelector(`.arme-equiper-cb[data-objet-id="${objet.id}"]`)?.focus({ preventScroll: true });
+  });
+  return label;
 }
 
 // Une carte seule, ou un cadre au nom de l'arme si elle a plusieurs attaques.
@@ -1070,7 +1108,10 @@ function renderGroupeArme({ objet, attaques }) {
   titre.className = 'arme-groupe-titre';
   titre.dataset.objetId = objet.id;
   titre.textContent = objet.nom || 'Arme';
-  groupe.append(titre, ...attaques.map(a => renderArmeCard(a, { groupee: true })));
+  const entete = document.createElement('div');
+  entete.className = 'arme-groupe-entete';
+  entete.append(titre, creerCaseEquipee(objet));
+  groupe.append(entete, ...attaques.map(a => renderArmeCard(a, { groupee: true })));
   return groupe;
 }
 
@@ -1090,6 +1131,12 @@ function remplirArmes() {
       h.className = 'bloc-subtitle';
       h.textContent = titre;
       container.append(h, ...groupes.map(renderGroupeArme));
+      if (!groupes.length) {
+        const vide = document.createElement('p');
+        vide.className = 'armes-empty';
+        vide.textContent = 'Aucune arme équipée.';
+        container.append(vide);
+      }
     });
   }
 
@@ -1378,6 +1425,9 @@ function renderArmeCard(arme, { integree = false, groupee = false } = {}) {
     lancerDegats(arme.degats_conditionnels, 0,
       nomArme(arme) + ' — ' + (arme.degats_conditionnels_note || 'Dégâts cond.'));
   });
+
+  const objet = !parLibelle && objetDeLArme(arme);
+  if (objet) card.querySelector('.carte-chevron').before(creerCaseEquipee(objet));
 
   recalculerArmeCard(card, arme);
   ajusterArmeCardLayout(card);
@@ -2186,19 +2236,10 @@ function renderEquipementCard(item) {
     } catch (err) { showSave('error'); console.error(err); }
   });
 
-  // Plusieurs armes peuvent être portées à la fois.
   zoneAttaques.querySelector('.arme-equipee-cb').addEventListener('change', async e => {
     const cb = e.target;
-    const equipe = cb.checked;
     cb.disabled = true;
-    try {
-      showSave('saving');
-      await updateEquipement(item.id, { equipe });
-      item.equipe = equipe;
-      showSave('ok');
-      remplirArmes();
-    } catch (err) { showSave('error'); console.error(err); }
-    cb.checked = !!item.equipe;
+    await equiperArme(item, cb.checked);
     cb.disabled = false;
   });
 

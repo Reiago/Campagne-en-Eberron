@@ -2141,7 +2141,25 @@ body.mode-jeu .arme-card.sans-cond .arme-cond-grid { display: none; }
   font-size: 16px;
   font-weight: normal;
   color: var(--text-main);
-  margin: 0 0 0.5rem 0.4rem;
+  margin: 0;
+  min-width: 0;
+}
+.arme-groupe-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0 0.4rem 0.5rem;
+}
+.arme-equiper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--text-main);
+  cursor: pointer;
+  font-size: 13px;
 }
 .arme-groupe .arme-card { margin-bottom: 0.5rem; }
 
@@ -2220,6 +2238,19 @@ body.mode-jeu .arme-degats-cond:hover { background: rgba(201,168,108,0.15); }
   min-height: 14px;
 }
 
+/* Arme dépliée : la case « Équipée » suit la présentation de « Maîtrise » */
+.arme-card.expanded .arme-equiper {
+  flex-direction: column;
+  align-self: flex-end;
+  gap: 4px;
+  font-family: var(--font-heading);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding-bottom: 6px;
+}
+
 /* Arme repliée : nom, attaque et dégâts (toujours lançables) sur une ligne */
 .arme-card.expanded .arme-header { cursor: pointer; }
 .arme-card:not(.expanded) { display: flex; align-items: center; gap: 0.6rem; }
@@ -2233,6 +2264,7 @@ body.mode-jeu .arme-degats-cond:hover { background: rgba(201,168,108,0.15); }
   border-top: none;
   padding-top: 0;
 }
+.arme-card:not(.expanded) .arme-equiper { order: 1; margin-right: 0.6rem; }
 .arme-card:not(.expanded) .carte-chevron { order: 3; }
 .arme-card:not(.expanded) .arme-del-btn { order: 4; align-self: center; margin-top: 0; }
 .arme-card:not(.expanded) .arme-total-val { font-size: 17px; }
@@ -2247,6 +2279,9 @@ body .arme-card:not(.expanded) .arme-cond-grid,
 @media (max-width: 480px) {
   .arme-card:not(.expanded) { gap: 0.4rem; }
   .arme-card:not(.expanded) .arme-totaux { gap: 0.6rem; }
+  /* Place comptée : la case seule, sans son texte */
+  .arme-card:not(.expanded) .arme-equiper { margin-right: 0; }
+  .arme-card:not(.expanded) .arme-equiper span { display: none; }
   .arme-card:not(.expanded) .arme-total-val { font-size: 15px; }
   .arme-card:not(.expanded) .arme-nom-input { padding-inline: 0.2rem; }
 }
