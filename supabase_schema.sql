@@ -36,6 +36,7 @@ DROP FUNCTION IF EXISTS init_personnage()          CASCADE;
 DROP FUNCTION IF EXISTS set_updated_at()           CASCADE;
 DROP FUNCTION IF EXISTS create_profil_on_signup()  CASCADE;
 DROP FUNCTION IF EXISTS cascade_delete_conteneur() CASCADE;
+DROP FUNCTION IF EXISTS is_mj()                    CASCADE;
 
 
 -- ══════════════════════════════════════════════════════════════
@@ -754,7 +755,7 @@ BEGIN
   ON CONFLICT (id) DO NOTHING;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
 
 CREATE TRIGGER trig_create_profil
   AFTER INSERT ON auth.users
@@ -763,54 +764,216 @@ CREATE TRIGGER trig_create_profil
 
 -- ══════════════════════════════════════════════════════════════
 -- RLS — ROW LEVEL SECURITY
--- PHASE DE DÉVELOPPEMENT : policies permissives (accès total)
--- Remplacer par les policies de production en Phase 5
+-- Règles de production (_MIGRATION_securite_rls.sql).
+--   anonyme : lecture de la toile des relations, rien d'autre
+--   joueur  : ses personnages et leur contenu, catalogues en lecture, toile
+--   MJ      : tout, sauf écrire dans profils (is_mj se change dans Studio)
+-- Toute nouvelle table : activer RLS, ajouter ses policies et son GRANT à
+-- authenticated. Ne jamais remettre de policy USING (true) ouverte à tous.
 -- ══════════════════════════════════════════════════════════════
 
-ALTER TABLE personnages        ENABLE ROW LEVEL SECURITY;
-ALTER TABLE profils            ENABLE ROW LEVEL SECURITY;
-ALTER TABLE caracteristiques   ENABLE ROW LEVEL SECURITY;
-ALTER TABLE competences        ENABLE ROW LEVEL SECURITY;
-ALTER TABLE armes              ENABLE ROW LEVEL SECURITY;
-ALTER TABLE emplacements_sorts ENABLE ROW LEVEL SECURITY;
-ALTER TABLE sorts              ENABLE ROW LEVEL SECURITY;
-ALTER TABLE capacites          ENABLE ROW LEVEL SECURITY;
-ALTER TABLE etats              ENABLE ROW LEVEL SECURITY;
-ALTER TABLE compagnons         ENABLE ROW LEVEL SECURITY;
-ALTER TABLE equipement         ENABLE ROW LEVEL SECURITY;
-ALTER TABLE equipement_base    ENABLE ROW LEVEL SECURITY;
-ALTER TABLE tags               ENABLE ROW LEVEL SECURITY;
-ALTER TABLE equipement_tags    ENABLE ROW LEVEL SECURITY;
-ALTER TABLE races_catalogue     ENABLE ROW LEVEL SECURITY;
-ALTER TABLE classes_catalogue   ENABLE ROW LEVEL SECURITY;
-ALTER TABLE capacites_catalogue ENABLE ROW LEVEL SECURITY;
-ALTER TABLE graphe_personnages  ENABLE ROW LEVEL SECURITY;
-ALTER TABLE graphe_liens        ENABLE ROW LEVEL SECURITY;
-ALTER TABLE graphe_instantanes  ENABLE ROW LEVEL SECURITY;
-ALTER TABLE demandes_jets       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.personnages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.profils ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.caracteristiques ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.competences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.armes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.emplacements_sorts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sorts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.capacites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.etats ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.compagnons ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.equipement ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tags ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.equipement_tags ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.equipement_base ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.races_catalogue ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.classes_catalogue ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.capacites_catalogue ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.graphe_personnages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.graphe_liens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.graphe_instantanes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.demandes_jets ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "dev_all" ON personnages        FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON profils            FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON caracteristiques   FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON competences        FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON armes              FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON emplacements_sorts FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON sorts              FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON capacites          FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON etats              FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON compagnons         FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON equipement         FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON equipement_base    FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON tags               FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON equipement_tags    FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON races_catalogue     FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON classes_catalogue   FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON capacites_catalogue FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON graphe_personnages  FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON graphe_liens        FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "dev_all" ON graphe_instantanes  FOR ALL USING (true) WITH CHECK (true);
+-- ── Fonction is_mj() ──────────────────────────────────────────
+-- SECURITY DEFINER : lit profils sans repasser par ses policies (sinon
+-- récursion). search_path vide : tous les noms sont donc qualifiés.
+CREATE OR REPLACE FUNCTION public.is_mj()
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profils WHERE id = (SELECT auth.uid()) AND is_mj
+  );
+$$;
 
--- demandes_jets : règles définitives dès maintenant (pas de dev_all).
+REVOKE ALL ON FUNCTION public.is_mj() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_mj() TO authenticated, service_role;
+
+-- ── profils ───────────────────────────────────────────────────
+-- Lecture seule pour tous : le site n'y écrit jamais. Le trigger d'inscription
+-- crée les profils ; is_mj se change dans Studio.
+CREATE POLICY "profils_lecture" ON public.profils
+  FOR SELECT TO authenticated
+  USING (id = (SELECT auth.uid()) OR (SELECT public.is_mj()));
+
+-- ── personnages ───────────────────────────────────────────────
+-- Seul le MJ crée, supprime et attribue les fiches.
+CREATE POLICY "personnages_mj" ON public.personnages
+  FOR ALL TO authenticated
+  USING      ((SELECT public.is_mj()))
+  WITH CHECK ((SELECT public.is_mj()));
+
+CREATE POLICY "personnages_joueur_lecture" ON public.personnages
+  FOR SELECT TO authenticated
+  USING (user_id = (SELECT auth.uid()));
+
+CREATE POLICY "personnages_joueur_modification" ON public.personnages
+  FOR UPDATE TO authenticated
+  USING      (user_id = (SELECT auth.uid()))
+  WITH CHECK (user_id = (SELECT auth.uid()));
+
+-- ── Contenu des fiches ────────────────────────────────────────
+-- Accès par le personnage associé. armes, etats, tags : la ligne liée doit
+-- appartenir au même personnage (une clé étrangère seule ne le vérifie pas).
+CREATE POLICY "caracteristiques_acces" ON public.caracteristiques
+  FOR ALL TO authenticated
+  USING ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+  WITH CHECK ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())));
+
+CREATE POLICY "competences_acces" ON public.competences
+  FOR ALL TO authenticated
+  USING ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+  WITH CHECK ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())));
+
+CREATE POLICY "armes_acces" ON public.armes
+  FOR ALL TO authenticated
+  USING ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+  WITH CHECK (
+    ((SELECT public.is_mj()) OR personnage_id IN (
+      SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+    AND (armes.equipement_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.equipement x
+      WHERE x.id = armes.equipement_id AND x.personnage_id = armes.personnage_id)));
+
+CREATE POLICY "emplacements_sorts_acces" ON public.emplacements_sorts
+  FOR ALL TO authenticated
+  USING ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+  WITH CHECK ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())));
+
+CREATE POLICY "sorts_acces" ON public.sorts
+  FOR ALL TO authenticated
+  USING ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+  WITH CHECK ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())));
+
+CREATE POLICY "capacites_acces" ON public.capacites
+  FOR ALL TO authenticated
+  USING ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+  WITH CHECK ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())));
+
+CREATE POLICY "etats_acces" ON public.etats
+  FOR ALL TO authenticated
+  USING ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+  WITH CHECK (
+    ((SELECT public.is_mj()) OR personnage_id IN (
+      SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+    AND (etats.capacite_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.capacites x
+      WHERE x.id = etats.capacite_id AND x.personnage_id = etats.personnage_id)));
+
+CREATE POLICY "compagnons_acces" ON public.compagnons
+  FOR ALL TO authenticated
+  USING ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+  WITH CHECK ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())));
+
+CREATE POLICY "equipement_acces" ON public.equipement
+  FOR ALL TO authenticated
+  USING ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+  WITH CHECK ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())));
+
+CREATE POLICY "tags_acces" ON public.tags
+  FOR ALL TO authenticated
+  USING ((SELECT public.is_mj()) OR personnage_id IN (
+    SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+  WITH CHECK (
+    ((SELECT public.is_mj()) OR personnage_id IN (
+      SELECT p.id FROM public.personnages p WHERE p.user_id = (SELECT auth.uid())))
+    AND (tags.conteneur_equipement_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.equipement x
+      WHERE x.id = tags.conteneur_equipement_id AND x.personnage_id = tags.personnage_id)));
+
+-- ── equipement_tags ───────────────────────────────────────────
+-- Les sous-requêtes appliquent les policies de equipement et tags : une ligne
+-- d'un autre joueur y est invisible. Objet et tag : même personnage.
+CREATE POLICY "equipement_tags_acces" ON public.equipement_tags
+  FOR ALL TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.equipement e WHERE e.id = equipement_tags.equipement_id))
+  WITH CHECK (EXISTS (
+    SELECT 1 FROM public.equipement e
+    JOIN public.tags t ON t.personnage_id = e.personnage_id
+    WHERE e.id = equipement_tags.equipement_id AND t.id = equipement_tags.tag_id));
+
+-- ── Catalogues ────────────────────────────────────────────────
+-- Lecture pour les comptes connectés, écriture pour le MJ.
+CREATE POLICY "equipement_base_lecture" ON public.equipement_base
+  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "equipement_base_mj" ON public.equipement_base
+  FOR ALL TO authenticated USING ((SELECT public.is_mj())) WITH CHECK ((SELECT public.is_mj()));
+
+CREATE POLICY "races_catalogue_lecture" ON public.races_catalogue
+  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "races_catalogue_mj" ON public.races_catalogue
+  FOR ALL TO authenticated USING ((SELECT public.is_mj())) WITH CHECK ((SELECT public.is_mj()));
+
+CREATE POLICY "classes_catalogue_lecture" ON public.classes_catalogue
+  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "classes_catalogue_mj" ON public.classes_catalogue
+  FOR ALL TO authenticated USING ((SELECT public.is_mj())) WITH CHECK ((SELECT public.is_mj()));
+
+CREATE POLICY "capacites_catalogue_lecture" ON public.capacites_catalogue
+  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "capacites_catalogue_mj" ON public.capacites_catalogue
+  FOR ALL TO authenticated USING ((SELECT public.is_mj())) WITH CHECK ((SELECT public.is_mj()));
+
+-- ── Relations ─────────────────────────────────────────────────
+-- La toile est publique en lecture ; tout compte connecté la modifie. Les
+-- inscriptions doivent donc rester fermées (Authentication › Sign In).
+-- Un instantané ne se modifie pas.
+CREATE POLICY "graphe_personnages_lecture" ON public.graphe_personnages
+  FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "graphe_personnages_ecriture" ON public.graphe_personnages
+  FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY "graphe_liens_lecture" ON public.graphe_liens
+  FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "graphe_liens_ecriture" ON public.graphe_liens
+  FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY "graphe_instantanes_lecture" ON public.graphe_instantanes
+  FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "graphe_instantanes_ajout" ON public.graphe_instantanes
+  FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "graphe_instantanes_suppression" ON public.graphe_instantanes
+  FOR DELETE TO authenticated USING (true);
+
+-- ── demandes_jets ─────────────────────────────────────────────
 -- Le MJ gère toutes les demandes ; un joueur voit celles de ses personnages et
 -- ne peut répondre qu'une fois, tant que la demande est en attente.
 CREATE POLICY "demandes_jets_mj" ON demandes_jets
@@ -828,180 +991,28 @@ CREATE POLICY "demandes_jets_joueur_reponse" ON demandes_jets
     AND EXISTS (SELECT 1 FROM personnages p WHERE p.id = personnage_id AND p.user_id = auth.uid()))
   WITH CHECK (statut = 'fait'
     AND EXISTS (SELECT 1 FROM personnages p WHERE p.id = personnage_id AND p.user_id = auth.uid()));
-GRANT SELECT, INSERT, UPDATE, DELETE ON demandes_jets TO authenticated;
 
+-- ── Droits des rôles de l'API ─────────────────────────────────
+-- Deuxième barrière, indépendante des policies.
+REVOKE ALL ON ALL TABLES    IN SCHEMA public FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon;
 
--- ══════════════════════════════════════════════════════════════
--- POLICIES DE PRODUCTION (Phase 5 — décommenter et activer)
--- ══════════════════════════════════════════════════════════════
+GRANT SELECT ON public.graphe_personnages, public.graphe_liens, public.graphe_instantanes TO anon;
 
-/*
--- Supprimer les policies dev avant d'activer celles-ci :
--- DROP POLICY "dev_all" ON personnages; -- (etc. pour chaque table)
+GRANT SELECT ON public.profils TO authenticated;
+GRANT SELECT, INSERT, DELETE ON public.graphe_instantanes TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  public.personnages, public.caracteristiques, public.competences,
+  public.armes, public.emplacements_sorts, public.sorts, public.capacites,
+  public.etats, public.compagnons, public.equipement, public.tags,
+  public.equipement_tags, public.equipement_base, public.races_catalogue,
+  public.classes_catalogue, public.capacites_catalogue,
+  public.graphe_personnages, public.graphe_liens, public.demandes_jets
+TO authenticated;
 
--- Helper : vérifie si l'utilisateur connecté est MJ
-CREATE OR REPLACE FUNCTION is_mj()
-RETURNS boolean AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM profils WHERE id = auth.uid() AND is_mj = true
-  );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
-
--- personnages : joueur voit sa fiche, MJ voit tout
-CREATE POLICY "prod_personnages" ON personnages
-  FOR ALL USING (
-    auth.uid() = user_id OR is_mj()
-  )
-  WITH CHECK (
-    auth.uid() = user_id OR is_mj()
-  );
-
--- Tables enfants : accès via le personnage associé
-CREATE POLICY "prod_caracteristiques" ON caracteristiques
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM personnages p
-      WHERE p.id = personnage_id
-        AND (p.user_id = auth.uid() OR is_mj())
-    )
-  );
-
-CREATE POLICY "prod_competences" ON competences
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM personnages p
-      WHERE p.id = personnage_id
-        AND (p.user_id = auth.uid() OR is_mj())
-    )
-  );
-
-CREATE POLICY "prod_armes" ON armes
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM personnages p
-      WHERE p.id = personnage_id
-        AND (p.user_id = auth.uid() OR is_mj())
-    )
-  );
-
-CREATE POLICY "prod_emplacements" ON emplacements_sorts
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM personnages p
-      WHERE p.id = personnage_id
-        AND (p.user_id = auth.uid() OR is_mj())
-    )
-  );
-
-CREATE POLICY "prod_sorts" ON sorts
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM personnages p
-      WHERE p.id = personnage_id
-        AND (p.user_id = auth.uid() OR is_mj())
-    )
-  );
-
-CREATE POLICY "prod_capacites" ON capacites
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM personnages p
-      WHERE p.id = personnage_id
-        AND (p.user_id = auth.uid() OR is_mj())
-    )
-  );
-
-CREATE POLICY "prod_etats" ON etats
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM personnages p
-      WHERE p.id = personnage_id
-        AND (p.user_id = auth.uid() OR is_mj())
-    )
-  );
-
-CREATE POLICY "prod_compagnons" ON compagnons
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM personnages p
-      WHERE p.id = personnage_id
-        AND (p.user_id = auth.uid() OR is_mj())
-    )
-  );
-
-CREATE POLICY "prod_equipement" ON equipement
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM personnages p
-      WHERE p.id = personnage_id
-        AND (p.user_id = auth.uid() OR is_mj())
-    )
-  );
-
--- equipement_base : catalogue officiel — lecture pour tous, écriture MJ uniquement
-CREATE POLICY "prod_equipement_base_select" ON equipement_base
-  FOR SELECT USING (true);
-CREATE POLICY "prod_equipement_base_write" ON equipement_base
-  FOR INSERT WITH CHECK (is_mj());
-CREATE POLICY "prod_equipement_base_update" ON equipement_base
-  FOR UPDATE USING (is_mj());
-CREATE POLICY "prod_equipement_base_delete" ON equipement_base
-  FOR DELETE USING (is_mj());
-
--- races_catalogue / classes_catalogue / capacites_catalogue : même pattern
--- que equipement_base — lecture pour tous, écriture MJ uniquement.
-CREATE POLICY "prod_races_catalogue_select" ON races_catalogue
-  FOR SELECT USING (true);
-CREATE POLICY "prod_races_catalogue_write" ON races_catalogue
-  FOR INSERT WITH CHECK (is_mj());
-CREATE POLICY "prod_races_catalogue_update" ON races_catalogue
-  FOR UPDATE USING (is_mj());
-CREATE POLICY "prod_races_catalogue_delete" ON races_catalogue
-  FOR DELETE USING (is_mj());
-
-CREATE POLICY "prod_classes_catalogue_select" ON classes_catalogue
-  FOR SELECT USING (true);
-CREATE POLICY "prod_classes_catalogue_write" ON classes_catalogue
-  FOR INSERT WITH CHECK (is_mj());
-CREATE POLICY "prod_classes_catalogue_update" ON classes_catalogue
-  FOR UPDATE USING (is_mj());
-CREATE POLICY "prod_classes_catalogue_delete" ON classes_catalogue
-  FOR DELETE USING (is_mj());
-
-CREATE POLICY "prod_capacites_catalogue_select" ON capacites_catalogue
-  FOR SELECT USING (true);
-CREATE POLICY "prod_capacites_catalogue_write" ON capacites_catalogue
-  FOR INSERT WITH CHECK (is_mj());
-CREATE POLICY "prod_capacites_catalogue_update" ON capacites_catalogue
-  FOR UPDATE USING (is_mj());
-CREATE POLICY "prod_capacites_catalogue_delete" ON capacites_catalogue
-  FOR DELETE USING (is_mj());
-
-CREATE POLICY "prod_tags" ON tags
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM personnages p
-      WHERE p.id = personnage_id
-        AND (p.user_id = auth.uid() OR is_mj())
-    )
-  );
-
-CREATE POLICY "prod_equipement_tags" ON equipement_tags
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM equipement e
-      JOIN personnages p ON p.id = e.personnage_id
-      WHERE e.id = equipement_id
-        AND (p.user_id = auth.uid() OR is_mj())
-    )
-  );
-
--- profils : chaque utilisateur voit uniquement son propre profil, MJ voit tout
-CREATE POLICY "prod_profils" ON profils
-  FOR ALL USING (
-    auth.uid() = id OR is_mj()
-  );
-*/
+-- Les futures tables ne sont plus ouvertes d'office aux anonymes.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES    FROM anon;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon;
 
 
 -- ══════════════════════════════════════════════════════════════
