@@ -320,12 +320,12 @@
 
 ### 5.1 Sécurité : activation du RLS Supabase
 
-- [ ] Activer RLS sur toutes les tables
-- [ ] Politique lecture/écriture joueurs : `auth.uid() = personnage.user_id`
-- [ ] Politique lecture/écriture MJ : compte MJ identifié (par email ou rôle `is_mj` en DB)
-- [ ] Tester que chaque joueur ne voit que sa fiche
-- [ ] Tester que le MJ voit toutes les fiches
-- [ ] Tester que la clé anon ne permet plus d'accès sans authentification
+- [x] Activer RLS sur toutes les tables
+- [x] Politique lecture/écriture joueurs : `auth.uid() = personnage.user_id`
+- [x] Politique lecture/écriture MJ : compte MJ identifié (par email ou rôle `is_mj` en DB)
+- [x] Tester que chaque joueur ne voit que sa fiche
+- [x] Tester que le MJ voit toutes les fiches
+- [x] Tester que la clé anon ne permet plus d'accès sans authentification
 
 ### 5.2 Tests & Qualité
 

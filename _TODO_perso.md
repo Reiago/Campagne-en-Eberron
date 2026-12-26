@@ -11,7 +11,7 @@
 - Base de données **Supabase**, projet `Eberron_Project`
   - Page de test configurée : `test_supabase.html` ✅ test OK
   - Utilisation de la **clé anon** pour l'accès aux données
-  - **RLS désactivé** en phase de développement
+  - **RLS actif** en local et en production depuis le 2026-12-26 (`_MIGRATION_securite_rls.sql`)
   - En production : `auth.uid() = user_id` — chaque joueur ne voit que sa fiche ; le MJ a accès à tout
   - À la création de la table `personnages` sur Supabase : cocher **"Enable Realtime"**
 
