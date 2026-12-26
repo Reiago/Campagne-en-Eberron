@@ -91,6 +91,8 @@ const DEBOUNCE_MS = 500;
 // Repliées par défaut. Les cartes dépliées sont mémorisées par id, le temps de la
 // visite, car les listes sont reconstruites après un tri, un filtre ou un ajout.
 const cartesDepliees = new Set();
+// Poignée des attaques : même geste que sur un objet de l'équipement, sans le glisser.
+const POIGNEE_REPLI = '<button type="button" class="equipement-poignee poignee-repli" aria-label="Afficher ou masquer le détail" title="Afficher ou masquer le détail">⠿</button>';
 const CHEVRON_REPLI = '<button type="button" class="carte-chevron" aria-label="Afficher ou masquer le détail">▾</button>';
 let persoTimer = null, caracTimer = null;
 let persoPendingPatch = {}, caracPendingPatch = {};
@@ -924,7 +926,7 @@ function recalculerDeplacements() {
 }
 
 // ── Cartes repliables (armes, équipement, capacités) ──────────────────────────
-// Le chevron (la poignée ⠿ pour l'équipement) bascule toujours ; un clic sur le fond de la carte aussi, limité à
+// La poignée ⠿ (le chevron pour les capacités) bascule toujours ; un clic sur le fond de la carte aussi, limité à
 // l'en-tête une fois dépliée pour ne pas la refermer en consultant le détail.
 function initCarteRepliable(card, id, selecteurEntete, surBascule) {
   const selecteurBascule = '.carte-chevron, .equipement-poignee';
@@ -1195,6 +1197,7 @@ function renderArmeCard(arme, { integree = false, groupee = false } = {}) {
   const libelleNom = parLibelle ? 'Libellé de l\'attaque (facultatif)' : 'Nom de l\'arme';
   card.innerHTML = `
     <div class="arme-header">
+      ${POIGNEE_REPLI}
       <div class="fiche-field arme-nom-field">
         <input type="text" class="arme-nom-input" title="${libelleNom}" aria-label="${libelleNom}" placeholder="${parLibelle ? 'Attaque' : 'Épée longue'}" />
       </div>
@@ -1206,7 +1209,6 @@ function renderArmeCard(arme, { integree = false, groupee = false } = {}) {
           <span class="arme-type-note"></span>
         </span>
       </div>
-      ${CHEVRON_REPLI}
       <button class="btn-structurel arme-del-btn" title="Supprimer cette attaque">✕</button>
     </div>
     <div class="arme-details-grid">
@@ -1436,7 +1438,7 @@ function renderArmeCard(arme, { integree = false, groupee = false } = {}) {
   });
 
   const objet = !parLibelle && objetDeLArme(arme);
-  if (objet) card.querySelector('.carte-chevron').before(creerCaseEquipee(objet));
+  if (objet) card.querySelector('.arme-del-btn').before(creerCaseEquipee(objet));
 
   card.addEventListener('input', () => marquerChampsVides(card));
   marquerChampsVides(card);
