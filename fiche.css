@@ -2018,7 +2018,7 @@ body.mode-jeu .repos-panel input[type="number"]:focus {
   border-color: var(--gold-dim) !important;
 }
 
-/* ── Cartes repliables (armes, équipement, capacités) ────────────────────────── */
+/* ── Cartes repliables (armes, équipement, sorts, capacités) ────────────────────────── */
 .carte-chevron {
   background: transparent;
   border: none;
@@ -2106,7 +2106,8 @@ body.mode-jeu .repos-panel input[type="number"]:focus {
 body.mode-jeu .champ-vide { display: none; }
 
 /* Sections du bloc Armes, et cadre d'une arme à plusieurs attaques */
-#armes-container > .bloc-subtitle:first-child { margin-top: 0; }
+#armes-container > .bloc-subtitle:first-child,
+#sorts-container > .bloc-subtitle:first-child { margin-top: 0; }
 .arme-groupe {
   border: 1px solid var(--border-strong);
   border-radius: 6px;
@@ -2545,7 +2546,7 @@ input.equipement-qty-input { text-align: center; }
   -webkit-user-select: none;
 }
 .equipement-poignee:hover { color: var(--gold-light); }
-/* Attaques : la poignée déplie et replie, sans glisser */
+/* Attaques et sorts : la poignée déplie et replie, sans glisser */
 .equipement-poignee.poignee-repli { cursor: pointer; touch-action: auto; }
 .equipement-card.en-deplacement { opacity: 0.45; }
 .equipement-card.cible-depot {
@@ -2939,27 +2940,52 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
 
 .sort-header {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 0.6rem;
-  margin-bottom: 0.75rem;
 }
+.sort-card.expanded .sort-header { cursor: pointer; }
 
+.sort-niveau-badge {
+  flex: 0 0 1.6rem;
+  text-align: center;
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold-light);
+}
 .sort-nom-field { flex: 1 1 0; min-width: 0; }
-.sort-niveau-field { flex: 0 0 100px; }
+
+.sort-resume {
+  flex: 0 1 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text-dim);
+}
+/* Déplié, les champs remplacent le résumé */
+.sort-card.expanded .sort-resume { display: none; }
+
+.sort-epuise {
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: #D87060;
+}
+.sort-card:not([data-statut="epuise"]) .sort-epuise { display: none; }
 
 .sort-prepare-wrap {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  font-family: var(--font-heading);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  padding-bottom: 6px;
+  gap: 6px;
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: var(--text-main);
+  cursor: pointer;
 }
+/* Sort mineur ou classe à sorts connus : la case ne sert pas au classement */
+.sort-card.sort-sans-preparation:not(.expanded) .sort-prepare-wrap { display: none; }
 
 .sort-del-btn {
   background: transparent;
@@ -2970,18 +2996,25 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
   font-size: 14px;
   padding: 0.2rem 0.4rem;
   flex-shrink: 0;
-  align-self: flex-start;
-  margin-top: 4px;
   transition: color 0.15s, border-color 0.15s;
 }
 .sort-del-btn:hover { color: #D87060; border-color: rgba(200,80,60,0.3); }
 
 .sort-details-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(12, 1fr);
   gap: 0.6rem;
-  margin-bottom: 0.75rem;
+  margin: 0.6rem 0 0.75rem;
 }
+.sort-details-grid .fiche-field { grid-column: span 4; min-width: 0; }
+.sort-details-grid .sort-reglage { grid-column: span 6; }
+.sort-inne .sort-details-grid .sort-reglage { grid-column: span 3; }
+/* Niveau et source se lisent sur la ligne du nom */
+body.mode-jeu .sort-reglage,
+.sort-card:not(.sort-inne) .sort-reglage-inne { display: none; }
+.sort-card:not(.expanded) .sort-details-grid,
+.sort-card:not(.expanded) .sort-composantes-row,
+.sort-card:not(.expanded) .sort-description-wrap { display: none; }
 
 .sort-composantes-row {
   display: flex;
@@ -3011,35 +3044,18 @@ body.mode-jeu .equipement-card.no-desc .equipement-desc-field { display: none !i
 .sort-description-input { resize: vertical; min-height: 48px; width: 100%; margin-top: 0.4rem; }
 
 /* ── Sorts innés (marque, race, objet, don) : compteur propre, pas de préparation ── */
-.sort-source-field { flex: 0 0 100px; }
-body.mode-jeu .sort-card:not(.sort-inne) .sort-source-field { display: none; }
-.sort-card.sort-inne .sort-prepare-wrap { display: none; }
-
-.sort-inne-config {
-  gap: 0.6rem;
-  margin-bottom: 0.75rem;
-}
-body.mode-edition .sort-card.sort-inne .sort-inne-config { display: flex !important; }
-body.mode-edition .sort-card:not(.sort-inne) .sort-inne-config { display: none !important; }
-.sort-max-field { flex: 0 0 120px; }
-.sort-rechargement-field { flex: 0 0 150px; }
-
+.sort-card.sort-inne .sort-prepare-wrap,
 .sort-card:not(.sort-inne) .sort-usage-row { display: none; }
+.sort-usage-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
 .sort-rechargement-info {
   font-style: italic;
   font-size: 13px;
   color: var(--text-dim);
-}
-
-.sorts-sous-titre {
-  font-family: var(--font-heading);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--gold-light);
-  margin: 0.25rem 0 0.5rem;
-  padding-bottom: 0.25rem;
-  border-bottom: 1px solid var(--border);
 }
 
 /* Composante matérielle : visible quand M est coché (et renseignée en Mode Jeu) */
@@ -3086,11 +3102,15 @@ body.mode-jeu .sort-card.no-desc .sort-description-wrap { display: none !importa
 }
 
 @media (max-width: 480px) {
-  .sort-header { flex-wrap: wrap; }
-  .sort-details-grid { grid-template-columns: 1fr 1fr; }
-  .sort-nom-field { flex: 1 1 100%; }
-  .sort-niveau-field, .sort-source-field { flex: 1 1 0; min-width: 0; }
-  .sort-max-field, .sort-rechargement-field { flex: 1 1 0; }
+  .sort-details-grid .fiche-field,
+  .sort-inne .sort-details-grid .sort-reglage { grid-column: span 6; }
+  /* Place au nom : le résumé se lit dans le détail, les utilisations passent dessous */
+  .sort-header { flex-wrap: wrap; gap: 0.2rem 0.4rem; }
+  .sort-nom-input { padding-inline: 0.2rem; }
+  .sort-nom-field { flex-basis: 7rem; }
+  .sort-resume { display: none; }
+  .sort-usage-row { order: 1; margin-left: auto; }
+  .sort-prepare-wrap span { display: none; }
 }
 
 /* Checkboxes that remain interactive in Mode Jeu (emplacements utilisés, sort préparé) */

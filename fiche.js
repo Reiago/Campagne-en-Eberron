@@ -87,11 +87,11 @@ let reposDiceCount   = 1;   // nombre de dés à dépenser dans le panneau
 let reposRolls       = [];  // résultats des lancers auto [{roll, gain}, ...]
 let reposPanelOpen   = false;
 const DEBOUNCE_MS = 500;
-// Cartes repliables (armes, équipement, capacités).
+// Cartes repliables (armes, équipement, sorts, capacités).
 // Repliées par défaut. Les cartes dépliées sont mémorisées par id, le temps de la
 // visite, car les listes sont reconstruites après un tri, un filtre ou un ajout.
 const cartesDepliees = new Set();
-// Poignée des attaques : même geste que sur un objet de l'équipement, sans le glisser.
+// Poignée des attaques et des sorts : même geste que sur un objet de l'équipement, sans le glisser.
 const POIGNEE_REPLI = '<button type="button" class="equipement-poignee poignee-repli" aria-label="Afficher ou masquer le détail" title="Afficher ou masquer le détail">⠿</button>';
 const CHEVRON_REPLI = '<button type="button" class="carte-chevron" aria-label="Afficher ou masquer le détail">▾</button>';
 let persoTimer = null, caracTimer = null;
@@ -123,6 +123,8 @@ document.getElementById('btn-mode')?.addEventListener('click', () => {
   // Une portée ou un libellé modifié peut changer le classement des armes. Il est
   // refait ici, pas pendant la saisie, pour ne pas déplacer la carte en cours.
   if (armes.length) remplirArmes();
+  // De même pour le niveau ou le nombre d'utilisations d'un sort.
+  if (sorts.length) remplirSortsListe();
 });
 
 // ── Journal des jets de dés (session, sans base) ──────────────────────────────
@@ -925,7 +927,7 @@ function recalculerDeplacements() {
   recalculerVitesses();
 }
 
-// ── Cartes repliables (armes, équipement, capacités) ──────────────────────────
+// ── Cartes repliables (armes, équipement, sorts, capacités) ──────────────────────────
 // La poignée ⠿ (le chevron pour les capacités) bascule toujours ; un clic sur le fond de la carte aussi, limité à
 // l'en-tête une fois dépliée pour ne pas la refermer en consultant le détail.
 function initCarteRepliable(card, id, selecteurEntete, surBascule) {
@@ -942,7 +944,7 @@ function initCarteRepliable(card, id, selecteurEntete, surBascule) {
     // Une attaque est une carte repliable posée sur celle de son objet.
     if (e.target.closest('.carte-repliable') !== card) return;
     if (!e.target.closest(selecteurBascule)) {
-      if (e.target.closest('input, select, textarea, button, summary, .val-clickable, .arme-equiper')) return;
+      if (e.target.closest('input, select, textarea, button, summary, .val-clickable, .arme-equiper, .sort-prepare-wrap')) return;
       if (cartesDepliees.has(id) && !e.target.closest(selecteurEntete)) return;
     }
     if (!cartesDepliees.delete(id)) cartesDepliees.add(id);
@@ -2586,6 +2588,7 @@ function remplirSorts() {
       const v = connusMaxEl.value === '' ? null : Math.max(0, Math.trunc(Number(connusMaxEl.value) || 0));
       schedulePersoSave({ sorts_connus_max: v });
       recalculerSortsConnus();
+      remplirSortsListe();
     });
   }
 
@@ -2645,6 +2648,7 @@ function renderEmplacementRow(emp) {
     if ((emp.emplacements_utilises ?? 0) > emp.max_emplacements) emp.emplacements_utilises = emp.max_emplacements;
     scheduleEmplacementSave(emp);
     renderEmplacementCases(row, emp);
+    remplirSortsListe();
   });
 
   renderEmplacementCases(row, emp);
@@ -2665,6 +2669,7 @@ function renderEmplacementCases(row, emp) {
     cb.addEventListener('change', () => {
       emp.emplacements_utilises = container.querySelectorAll('input:checked').length;
       scheduleEmplacementSave(emp);
+      remplirSortsListe();
     });
     container.appendChild(cb);
   }
@@ -2687,6 +2692,32 @@ function scheduleEmplacementSave(emp) {
 // Sort inné (marque, race, objet, don) : lancé sans emplacement, avec son propre compteur.
 function estSortInne(sort) {
   return (sort.source ?? 'classe') !== 'classe';
+}
+
+// Utilisations d'un sort inné ; 0 = à volonté.
+function utilisationsMaxSort(sort) {
+  return sort.max_utilisations ?? 1;
+}
+
+// Un sort mineur est toujours prêt, comme tous les sorts d'une classe à sorts
+// connus (maximum de sorts connus renseigné) : leur case « Préparé » ne compte pas.
+function sortSansPreparation(sort) {
+  return estSortInne(sort) || (sort.niveau_sort ?? 0) === 0 || (perso.sorts_connus_max ?? '') !== '';
+}
+
+// 'utilisable' | 'epuise' | 'non-prepare'. Un sort de classe peut être lancé avec
+// un emplacement de son niveau ou d'un niveau supérieur.
+function statutSort(sort) {
+  if (estSortInne(sort)) {
+    const max = utilisationsMaxSort(sort);
+    return max === 0 || (sort.utilisations_actuelles ?? 0) < max ? 'utilisable' : 'epuise';
+  }
+  if (!sortSansPreparation(sort) && !sort.prepare) return 'non-prepare';
+  const niveau = sort.niveau_sort ?? 0;
+  if (niveau === 0) return 'utilisable';
+  const libre = emplacementsSorts.some(e => e.niveau_sort >= niveau
+    && (e.emplacements_utilises ?? 0) < (e.max_emplacements ?? 0));
+  return libre ? 'utilisable' : 'epuise';
 }
 
 function recalculerSortsPrepares() {
@@ -2737,104 +2768,118 @@ function initSortsListe() {
       const created = await addSort(newSort);
       showSave('ok');
       sorts.push(created);
+      cartesDepliees.add(created.id);
       remplirSortsListe();
       recalculerSortsPrepares();
+      // La nouvelle carte n'est pas forcément la dernière de la liste.
+      const carte = document.querySelector(`.sort-card[data-id="${created.id}"]`);
+      carte.scrollIntoView({ block: 'center' });
+      carte.querySelector('.sort-nom-input').focus({ preventScroll: true });
     } catch (err) { showSave('error'); console.error(err); }
   });
 }
 
-// Les sorts innés sont regroupés dans une sous-section au-dessus des sorts de classe.
+// Sorts utilisables en tête, puis les épuisés et les non préparés ; par niveau dans chaque partie.
 function remplirSortsListe() {
   const container = document.getElementById('sorts-container');
   if (!container) return;
   container.innerHTML = '';
 
+  const ajouterMessage = texte => {
+    const p = document.createElement('p');
+    p.className = 'sorts-empty';
+    p.textContent = texte;
+    container.appendChild(p);
+  };
   if (!sorts.length) {
-    const empty = document.createElement('p');
-    empty.className = 'sorts-empty';
-    empty.textContent = 'Aucun sort — ajoutez-en un en Mode Édition.';
-    container.appendChild(empty);
+    ajouterMessage('Aucun sort — ajoutez-en un en Mode Édition.');
     return;
   }
 
-  const innes = sorts.filter(estSortInne);
-  const classe = sorts.filter(s => !estSortInne(s));
-  if (innes.length) {
-    const titre = document.createElement('h3');
-    titre.className = 'sorts-sous-titre';
-    titre.textContent = 'Sorts de marque / innés';
-    container.appendChild(titre);
-    innes.forEach(sort => container.appendChild(renderSortCard(sort)));
-    if (classe.length) {
-      const titreClasse = document.createElement('h3');
-      titreClasse.className = 'sorts-sous-titre';
-      titreClasse.textContent = 'Sorts de classe';
-      container.appendChild(titreClasse);
-    }
-  }
-  classe.forEach(sort => container.appendChild(renderSortCard(sort)));
+  const parNiveau = sorts.slice().sort((a, b) => (a.niveau_sort ?? 0) - (b.niveau_sort ?? 0));
+  const avecStatut = statut => parNiveau.filter(s => statutSort(s) === statut);
+  const ajouterSection = (titre, liste) => {
+    const h = document.createElement('h3');
+    h.className = 'bloc-subtitle';
+    h.textContent = titre;
+    container.append(h, ...liste.map(renderSortCard));
+  };
+  const utilisables = avecStatut('utilisable');
+  const autres = [...avecStatut('epuise'), ...avecStatut('non-prepare')];
+  ajouterSection('Utilisables', utilisables);
+  if (!utilisables.length) ajouterMessage('Aucun sort utilisable.');
+  if (autres.length) ajouterSection('Épuisés ou non préparés', autres);
+}
+
+// Déplace le sort dans l'autre partie si son statut a changé. La liste étant
+// reconstruite, le focus suit le sort (sur la poignée si le bouton est désactivé).
+function reclasserSort(card, sort, selecteurFocus) {
+  if (card.dataset.statut === statutSort(sort)) return;
+  remplirSortsListe();
+  const carte = document.querySelector(`.sort-card[data-id="${sort.id}"]`);
+  const cible = carte?.querySelector(selecteurFocus);
+  (cible && !cible.disabled ? cible : carte?.querySelector('.equipement-poignee'))?.focus({ preventScroll: true });
 }
 
 function renderSortCard(sort) {
   const card = document.createElement('div');
   card.className = 'sort-card';
   card.dataset.id = sort.id;
+  card.dataset.statut = statutSort(sort);
   card.classList.toggle('no-desc', !sort.description);
-
-  const pId = 'sort-p-' + sort.id;
 
   card.innerHTML = `
     <div class="sort-header">
+      ${POIGNEE_REPLI}
+      <span class="sort-niveau-badge"></span>
       <div class="fiche-field sort-nom-field">
-        <label>Nom</label>
-        <input type="text" class="sort-nom-input" placeholder="Boule de feu" />
+        <input type="text" class="sort-nom-input" title="Nom du sort" aria-label="Nom du sort" placeholder="Boule de feu" />
       </div>
-      <div class="fiche-field sort-niveau-field">
+      <span class="sort-resume"></span>
+      <span class="sort-epuise" title="Plus d'emplacement ou d'utilisation disponible">Épuisé</span>
+      <div class="sort-usage-row">
+        <div class="capacite-cases sort-cases"></div>
+        <span class="sort-rechargement-info"></span>
+        <button class="btn-capacite-utiliser sort-lancer-btn mode-jeu-ok">Lancer (−1)</button>
+      </div>
+      <label class="sort-prepare-wrap mode-jeu-ok" title="Préparé">
+        <input type="checkbox" class="sort-prepare-cb case-maitrise mode-jeu-ok" aria-label="Préparé" />
+        <span>Préparé</span>
+      </label>
+      <button class="btn-structurel sort-del-btn" title="Supprimer ce sort">✕</button>
+    </div>
+    <div class="sort-details-grid">
+      <div class="fiche-field sort-reglage">
         <label>Niveau</label>
         <select class="sort-niveau-select">
-          ${Object.entries(NIVEAUX_SORTS_LABELS).map(([n, l]) => `<option value="${n}">${n === '0' ? 'Mineur' : n}</option>`).join('')}
+          ${Object.keys(NIVEAUX_SORTS_LABELS).map(n => `<option value="${n}">${n === '0' ? 'Mineur' : n}</option>`).join('')}
         </select>
       </div>
-      <div class="fiche-field sort-source-field">
+      <div class="fiche-field sort-reglage">
         <label>Source</label>
         <select class="sort-source-select">
           ${Object.entries(SOURCES_SORTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
         </select>
       </div>
-      <div class="sort-prepare-wrap">
-        <input type="checkbox" class="sort-prepare-cb case-maitrise mode-jeu-ok" id="${pId}" />
-        <label for="${pId}">Préparé</label>
-      </div>
-      <button class="btn-structurel sort-del-btn" title="Supprimer ce sort">✕</button>
-    </div>
-    <div class="sort-inne-config edition-only">
-      <div class="fiche-field sort-max-field">
+      <div class="fiche-field sort-reglage sort-reglage-inne">
         <label>Utilisations max</label>
-        <input type="number" class="sort-max-input" min="0" />
+        <input type="number" class="sort-max-input" min="0" title="0 = à volonté" />
       </div>
-      <div class="fiche-field sort-rechargement-field">
+      <div class="fiche-field sort-reglage sort-reglage-inne">
         <label>Rechargement</label>
         <select class="sort-rechargement-select">
           ${Object.entries(RECHARGEMENTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
         </select>
       </div>
-    </div>
-    <div class="capacite-usage-row sort-usage-row">
-      <span class="capacite-usage-label">Utilisations</span>
-      <div class="capacite-cases sort-cases"></div>
-      <button class="btn-capacite-utiliser sort-lancer-btn mode-jeu-ok">Lancer (−1)</button>
-      <span class="sort-rechargement-info"></span>
-    </div>
-    <div class="sort-details-grid">
-      <div class="fiche-field">
+      <div class="fiche-field champ-facultatif">
         <label>Temps d'incantation</label>
         <input type="text" class="sort-temps-input" placeholder="1 action" />
       </div>
-      <div class="fiche-field">
+      <div class="fiche-field champ-facultatif">
         <label>Durée</label>
         <input type="text" class="sort-duree-input" placeholder="Instantanée" />
       </div>
-      <div class="fiche-field">
+      <div class="fiche-field champ-facultatif">
         <label>Portée</label>
         <input type="text" class="sort-portee-input" placeholder="18 m" />
       </div>
@@ -2856,7 +2901,7 @@ function renderSortCard(sort) {
   card.querySelector('.sort-niveau-select').value = String(sort.niveau_sort ?? 0);
   card.querySelector('.sort-source-select').value = sort.source ?? 'classe';
   card.querySelector('.sort-prepare-cb').checked = sort.prepare ?? false;
-  card.querySelector('.sort-max-input').value = sort.max_utilisations ?? 1;
+  card.querySelector('.sort-max-input').value = utilisationsMaxSort(sort);
   card.querySelector('.sort-rechargement-select').value = sort.rechargement ?? 'long';
   card.querySelector('.sort-temps-input').value = sort.temps_incantation ?? '';
   card.querySelector('.sort-duree-input').value = sort.duree ?? '';
@@ -2868,13 +2913,21 @@ function renderSortCard(sort) {
   card.querySelector('.sort-composante-input').value = sort.composante_materielle ?? '';
   card.querySelector('.sort-description-input').value = sort.description ?? '';
 
-  const majAffichageInne = () => {
+  // Ligne repliée : niveau, source d'un sort inné, puis « 1 action · 18 m · Conc. ».
+  const majAffichage = () => {
     const inne = estSortInne(sort);
+    const niveau = sort.niveau_sort ?? 0;
     card.classList.toggle('sort-inne', inne);
+    card.classList.toggle('sort-sans-preparation', sortSansPreparation(sort));
     card.classList.toggle('sort-avec-m', !!sort.composante_m);
     card.classList.toggle('sort-sans-composante', !sort.composante_materielle);
-    const info = card.querySelector('.sort-rechargement-info');
-    info.textContent = inne ? '/ ' + (RECHARGEMENTS[sort.rechargement ?? 'long'] ?? '').toLowerCase() : '';
+    const badge = card.querySelector('.sort-niveau-badge');
+    badge.textContent = niveau === 0 ? 'SM' : 'N' + niveau;
+    badge.title = niveau === 0 ? 'Sort mineur' : NIVEAUX_SORTS_LABELS[niveau];
+    card.querySelector('.sort-resume').textContent = [
+      inne && SOURCES_SORTS[sort.source], sort.temps_incantation, sort.portee, sort.concentration && 'Conc.',
+    ].filter(Boolean).join(' · ');
+    marquerChampsVides(card);
   };
 
   const scheduleSortSave = () => scheduleSortSaveExterne(sort);
@@ -2886,6 +2939,7 @@ function renderSortCard(sort) {
   card.querySelector('.sort-niveau-select').addEventListener('change', e => {
     sort.niveau_sort = Number(e.target.value);
     scheduleSortSave();
+    majAffichage();
     recalculerSortsPrepares();
   });
   card.querySelector('.sort-source-select').addEventListener('change', e => {
@@ -2908,6 +2962,7 @@ function renderSortCard(sort) {
     sort.prepare = e.target.checked;
     scheduleSortSave();
     recalculerSortsPrepares();
+    reclasserSort(card, sort, '.sort-prepare-cb');
   });
   card.querySelector('.sort-max-input').addEventListener('input', e => {
     sort.max_utilisations = Math.max(0, Number(e.target.value) || 0);
@@ -2918,29 +2973,34 @@ function renderSortCard(sort) {
   card.querySelector('.sort-rechargement-select').addEventListener('change', e => {
     sort.rechargement = e.target.value;
     scheduleSortSave();
-    majAffichageInne();
+    renderSortCases(card, sort);
   });
   card.querySelector('.sort-lancer-btn').addEventListener('click', () => {
-    if ((sort.utilisations_actuelles ?? 0) >= (sort.max_utilisations ?? 0)) return;
+    if ((sort.utilisations_actuelles ?? 0) >= utilisationsMaxSort(sort)) return;
     sort.utilisations_actuelles = (sort.utilisations_actuelles ?? 0) + 1;
     scheduleSortSave();
     renderSortCases(card, sort);
+    reclasserSort(card, sort, '.sort-lancer-btn');
   });
   card.querySelector('.sort-temps-input').addEventListener('input', e => {
     sort.temps_incantation = e.target.value;
     scheduleSortSave();
+    majAffichage();
   });
   card.querySelector('.sort-duree-input').addEventListener('input', e => {
     sort.duree = e.target.value;
     scheduleSortSave();
+    majAffichage();
   });
   card.querySelector('.sort-portee-input').addEventListener('input', e => {
     sort.portee = e.target.value;
     scheduleSortSave();
+    majAffichage();
   });
   card.querySelector('.sort-concentration-cb').addEventListener('change', e => {
     sort.concentration = e.target.checked;
     scheduleSortSave();
+    majAffichage();
   });
   card.querySelector('.sort-comp-v-cb').addEventListener('change', e => {
     sort.composante_v = e.target.checked;
@@ -2953,12 +3013,12 @@ function renderSortCard(sort) {
   card.querySelector('.sort-comp-m-cb').addEventListener('change', e => {
     sort.composante_m = e.target.checked;
     scheduleSortSave();
-    majAffichageInne();
+    majAffichage();
   });
   card.querySelector('.sort-composante-input').addEventListener('input', e => {
     sort.composante_materielle = e.target.value;
     scheduleSortSave();
-    majAffichageInne();
+    majAffichage();
   });
   card.querySelector('.sort-description-input').addEventListener('input', e => {
     sort.description = e.target.value;
@@ -2977,8 +3037,12 @@ function renderSortCard(sort) {
     } catch (err) { showSave('error'); console.error(err); }
   });
 
-  majAffichageInne();
+  majAffichage();
   renderSortCases(card, sort);
+  // Déplier la carte montre d'emblée la description, sans second clic.
+  initCarteRepliable(card, sort.id, '.sort-header', depliee => {
+    card.querySelector('.sort-description-wrap').open = depliee && !!sort.description;
+  });
   return card;
 }
 
@@ -2987,7 +3051,7 @@ function renderSortCases(card, sort) {
   const btn = card.querySelector('.sort-lancer-btn');
   if (!container) return;
   container.innerHTML = '';
-  const max = estSortInne(sort) ? (sort.max_utilisations ?? 0) : 0;
+  const max = estSortInne(sort) ? utilisationsMaxSort(sort) : 0;
   for (let i = 0; i < max; i++) {
     const cb = document.createElement('input');
     cb.type = 'checkbox';
@@ -2998,10 +3062,16 @@ function renderSortCases(card, sort) {
       sort.utilisations_actuelles = container.querySelectorAll('input:checked').length;
       scheduleSortSaveExterne(sort);
       renderSortCases(card, sort);
+      reclasserSort(card, sort, '.capacite-used-cb');
     });
     container.appendChild(cb);
   }
-  if (btn) btn.disabled = max <= 0 || (sort.utilisations_actuelles ?? 0) >= max;
+  if (btn) {
+    btn.hidden = max === 0;
+    btn.disabled = (sort.utilisations_actuelles ?? 0) >= max;
+  }
+  const info = card.querySelector('.sort-rechargement-info');
+  info.textContent = max === 0 ? 'À volonté' : '/ ' + (RECHARGEMENTS[sort.rechargement ?? 'long'] ?? '').toLowerCase();
 }
 
 // Sauvegarde différée d'un sort, partagée par la carte et le repos.
@@ -3044,12 +3114,7 @@ function resetSortsInnesRepos(types) {
       changed = true;
     }
   });
-  if (changed) {
-    document.querySelectorAll('.sort-card').forEach(card => {
-      const sort = sorts.find(s => s.id === card.dataset.id);
-      if (sort) renderSortCases(card, sort);
-    });
-  }
+  if (changed) remplirSortsListe();
 }
 
 // ── Bloc 10 : Traits & Capacités ──────────────────────────────────────────────
