@@ -2066,27 +2066,10 @@ body.mode-jeu .repos-panel input[type="number"]:focus {
 
 .arme-header {
   display: flex;
-  align-items: flex-end;
-  gap: 0.6rem;
-  margin-bottom: 0.75rem;
-}
-
-.arme-nom-field { flex: 1 1 0; min-width: 0; }
-.arme-carac-field { flex: 0 0 110px; }
-
-.arme-maitrise-wrap {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  font-family: var(--font-heading);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  padding-bottom: 6px;
+  gap: 0.6rem;
 }
+.arme-nom-field { flex: 1 1 0; min-width: 0; }
 
 .arme-del-btn {
   background: transparent;
@@ -2097,36 +2080,30 @@ body.mode-jeu .repos-panel input[type="number"]:focus {
   font-size: 14px;
   padding: 0.2rem 0.4rem;
   flex-shrink: 0;
-  align-self: flex-start;
-  margin-top: 4px;
   transition: color 0.15s, border-color 0.15s;
 }
 .arme-del-btn:hover { color: #D87060; border-color: rgba(200,80,60,0.3); }
 
+/* Réglages d'une attaque : deux lignes de cinq champs, quatre lignes sur téléphone */
 .arme-details-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.6rem;
-  margin-bottom: 0.9rem;
+  grid-template-columns: repeat(4, 1fr) 1.5fr;
+  gap: 0.5rem 0.6rem;
+  margin-top: 0.6rem;
 }
+.arme-details-grid .fiche-field { min-width: 0; }
+.arme-maitrise-wrap .arme-maitrise-cb { width: 18px; height: 18px; padding: 0 !important; margin: 6px 0 0 0.4rem; }
 @media (max-width: 480px) {
-  .arme-details-grid { grid-template-columns: 1fr 1fr; }
-  .arme-carac-field { flex: 1 1 auto; }
+  .arme-details-grid { grid-template-columns: repeat(6, 1fr); }
+  .arme-details-grid .fiche-field { grid-column: span 2; }
+  .arme-details-grid .arme-carac-field,
+  .arme-details-grid .arme-type-field { grid-column: span 3; }
+  .arme-details-grid .arme-cond-note-field { grid-column: span 4; }
 }
 
-/* Portée et dégâts conditionnels */
-.arme-cond-grid {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: 0.6rem;
-  margin-bottom: 0.9rem;
-}
-body.mode-jeu .arme-card.sans-portee .arme-portee-field { visibility: hidden; }
-body.mode-jeu .arme-card.sans-cond .arme-cond-grid { display: none; }
-@media (max-width: 480px) {
-  .arme-portee-field { grid-column: 1 / -1; }
-  body.mode-jeu .arme-card.sans-portee .arme-portee-field { display: none; }
-}
+/* Réglages facultatifs vides ou à 0 (armes et équipement) */
+.champ-vide:not(:focus-within) { opacity: 0.55; }
+body.mode-jeu .champ-vide { display: none; }
 
 /* Sections du bloc Armes, et cadre d'une arme à plusieurs attaques */
 #armes-container > .bloc-subtitle:first-child { margin-top: 0; }
@@ -2161,21 +2138,27 @@ body.mode-jeu .arme-card.sans-cond .arme-cond-grid { display: none; }
   cursor: pointer;
   font-size: 13px;
 }
+.arme-equiper[hidden] { display: none; }
 .arme-groupe .arme-card { margin-bottom: 0.5rem; }
 
 /* Objet lié, et attaque affichée sur la carte de l'objet */
-.arme-lien-field { margin-bottom: 0.9rem; }
+.arme-lien-field { margin-top: 0.5rem; }
 .arme-card:not(.expanded) .arme-lien-field { display: none !important; }
 .arme-nom-input[readonly] { cursor: default; opacity: 0.85; }
-.arme-card.arme-integree { background: var(--stone-light); padding: 0.7rem 0.8rem; margin-bottom: 0.5rem; }
-.arme-card.arme-integree .arme-header { cursor: default; }
+/* Un filet à gauche plutôt qu'un cadre dans le cadre de l'objet */
+.arme-card.arme-integree {
+  background: transparent;
+  border: none;
+  border-left: 2px solid var(--border-strong);
+  border-radius: 0;
+  padding: 0.2rem 0 0.2rem 0.7rem;
+  margin-bottom: 0.4rem;
+}
 
 .arme-degats-ligne {
   display: flex;
   align-items: baseline;
-  justify-content: center;
   gap: 0.35rem;
-  flex-wrap: wrap;
 }
 .arme-degats-cond {
   background: transparent;
@@ -2194,96 +2177,40 @@ body.mode-jeu .arme-degats-cond:hover { background: rgba(201,168,108,0.15); }
 .arme-degats-cond[hidden] { display: none; }
 
 .arme-totaux {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-  border-top: 1px solid var(--border);
-  padding-top: 0.75rem;
+  display: flex;
+  align-items: baseline;
+  flex: 0 0 auto;
+  gap: 1rem;
 }
-
-.arme-total-item { text-align: center; }
-
-/* Att. spécial / Dég. spécial déplacés au-dessus des totaux en téléphone */
-.arme-total-item .fiche-field {
-  align-items: center;
-  margin-bottom: 0.5rem;
-}
-.arme-total-item .fiche-field input {
-  width: 70px;
-  text-align: center;
-}
-
-.arme-total-label {
-  font-family: var(--font-heading);
-  font-size: 9px;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  margin-bottom: 2px;
-}
-
 .arme-total-val {
   font-family: var(--font-heading);
-  font-size: 22px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--gold-light);
   line-height: 1.2;
+  white-space: nowrap;
 }
-
-.arme-total-note {
-  font-size: 10px;
+.arme-type-note {
+  font-size: 12px;
   color: var(--text-dim);
   font-style: italic;
-  margin-top: 2px;
-  min-height: 14px;
 }
 
-/* Arme dépliée : la case « Équipée » suit la présentation de « Maîtrise » */
-.arme-card.expanded .arme-equiper {
-  flex-direction: column;
-  align-self: flex-end;
-  gap: 4px;
-  font-family: var(--font-heading);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  padding-bottom: 6px;
-}
-
-/* Arme repliée : nom, attaque et dégâts (toujours lançables) sur une ligne */
 .arme-card.expanded .arme-header { cursor: pointer; }
-.arme-card:not(.expanded) { display: flex; align-items: center; gap: 0.6rem; }
-.arme-card:not(.expanded) .arme-header { display: contents; }
-.arme-card:not(.expanded) .arme-nom-field { order: 1; }
-.arme-card:not(.expanded) .arme-totaux {
-  order: 2;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  border-top: none;
-  padding-top: 0;
-}
-.arme-card:not(.expanded) .arme-equiper { order: 1; margin-right: 0.6rem; }
-.arme-card:not(.expanded) .carte-chevron { order: 3; }
-.arme-card:not(.expanded) .arme-del-btn { order: 4; align-self: center; margin-top: 0; }
-.arme-card:not(.expanded) .arme-total-val { font-size: 17px; }
-.arme-card:not(.expanded) .arme-nom-field label,
-.arme-card:not(.expanded) .arme-carac-field,
-.arme-card:not(.expanded) .arme-maitrise-wrap,
-.arme-card:not(.expanded) .arme-details-grid,
-body .arme-card:not(.expanded) .arme-cond-grid,
-.arme-card:not(.expanded) .arme-total-item .fiche-field,
-.arme-card:not(.expanded) .arme-total-label,
-.arme-card:not(.expanded) .arme-total-note { display: none; }
+.arme-card:not(.expanded) .arme-details-grid { display: none; }
 @media (max-width: 480px) {
-  .arme-card:not(.expanded) { gap: 0.4rem; }
-  .arme-card:not(.expanded) .arme-totaux { gap: 0.6rem; }
-  /* Place comptée : la case seule, sans son texte */
-  .arme-card:not(.expanded) .arme-equiper { margin-right: 0; }
-  .arme-card:not(.expanded) .arme-equiper span { display: none; }
-  .arme-card:not(.expanded) .arme-total-val { font-size: 15px; }
-  .arme-card:not(.expanded) .arme-nom-input { padding-inline: 0.2rem; }
+  /* Totaux trop longs pour la ligne du nom : ils passent dessous */
+  .arme-header { flex-wrap: wrap; gap: 0.2rem 0.4rem; }
+  .arme-nom-field { flex-basis: 5.5rem; }
+  .arme-totaux { order: 1; gap: 0.6rem; }
+  /* Place comptée : la case seule, sans son texte ; le type se lit dans le détail */
+  .arme-card .arme-equiper span,
+  .equipement-card .arme-equiper span,
+  .arme-type-note { display: none; }
+  .arme-total-val { font-size: 15px; }
+  .arme-nom-input { padding-inline: 0.2rem; }
+  /* En édition, les boutons prennent la place du nom : les totaux passent dessous */
+  body.mode-edition .arme-totaux { flex-basis: 100%; padding-left: 2rem; }
 }
 
 .armes-footer { margin-top: 0.25rem; }
@@ -2560,7 +2487,27 @@ body.mode-jeu .arme-maitrise-cb:checked {
 
 input.equipement-qty-input { text-align: center; }
 
-/* Objet replié : nom et quantité seulement, sans le contenu s'il est conteneur */
+/* Résumé d'une arme ou d'une armure repliée ; déplié, ses champs le remplacent */
+.equipement-resume {
+  flex: 0 1 auto;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--gold-light);
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 700;
+}
+.equipement-resume[hidden],
+.equipement-card.expanded .equipement-resume { display: none; }
+@media (max-width: 480px) {
+  /* Sous le nom, sur sa propre ligne */
+  .equipement-card:not(.expanded) .equipement-row-main { flex-wrap: wrap; row-gap: 0; }
+  .equipement-resume { order: 1; flex-basis: 100%; max-width: none; padding-left: 2rem; font-size: 14px; }
+}
+
+/* Objet replié : l'essentiel sur une ligne, sans le contenu s'il est conteneur */
 .equipement-card:not(.expanded) + .equipement-groupe-conteneur,
 .equipement-card:not(.expanded) .equipement-row-detail,
 .equipement-card:not(.expanded) .equipement-desc-field { display: none; }
@@ -2571,17 +2518,6 @@ input.equipement-qty-input { text-align: center; }
 .equipement-card:not(.expanded) .equipement-specifique { display: none; }
 .equipement-armure { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
 .equipement-armure .fiche-field { flex: 1 1 90px; min-width: 0; }
-.armure-portee-wrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 33px;
-  color: var(--text-main);
-  cursor: pointer;
-  font-size: 13px;
-}
-.arme-equipee-wrap { width: fit-content; margin: 0 0 0.3rem auto; }
-.arme-equipee-wrap[hidden] { display: none; }
 .equipement-ajout-attaque {
   background: transparent;
   border: 1px dashed var(--border-strong);
@@ -2609,6 +2545,8 @@ input.equipement-qty-input { text-align: center; }
   -webkit-user-select: none;
 }
 .equipement-poignee:hover { color: var(--gold-light); }
+/* Attaques : la poignée déplie et replie, sans glisser */
+.equipement-poignee.poignee-repli { cursor: pointer; touch-action: auto; }
 .equipement-card.en-deplacement { opacity: 0.45; }
 .equipement-card.cible-depot {
   border-color: var(--gold);
@@ -2702,6 +2640,7 @@ input.equipement-qty-input { text-align: center; }
 
 /* Mode Jeu : ajout de tags masqué (lecture seule) */
 body.mode-jeu .equipement-tag-select { display: none !important; }
+body.mode-jeu .equipement-tags-field:not(:has(.equipement-tag-chip)) { display: none; }
 
 /* Regroupement visuel des objets contenus sous leur conteneur */
 .equipement-groupe-conteneur {

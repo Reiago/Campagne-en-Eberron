@@ -87,11 +87,12 @@ let reposDiceCount   = 1;   // nombre de dés à dépenser dans le panneau
 let reposRolls       = [];  // résultats des lancers auto [{roll, gain}, ...]
 let reposPanelOpen   = false;
 const DEBOUNCE_MS = 500;
-const ARME_MOBILE_BREAKPOINT = 480;
 // Cartes repliables (armes, équipement, capacités).
 // Repliées par défaut. Les cartes dépliées sont mémorisées par id, le temps de la
 // visite, car les listes sont reconstruites après un tri, un filtre ou un ajout.
 const cartesDepliees = new Set();
+// Poignée des attaques : même geste que sur un objet de l'équipement, sans le glisser.
+const POIGNEE_REPLI = '<button type="button" class="equipement-poignee poignee-repli" aria-label="Afficher ou masquer le détail" title="Afficher ou masquer le détail">⠿</button>';
 const CHEVRON_REPLI = '<button type="button" class="carte-chevron" aria-label="Afficher ou masquer le détail">▾</button>';
 let persoTimer = null, caracTimer = null;
 let persoPendingPatch = {}, caracPendingPatch = {};
@@ -925,7 +926,7 @@ function recalculerDeplacements() {
 }
 
 // ── Cartes repliables (armes, équipement, capacités) ──────────────────────────
-// Le chevron (la poignée ⠿ pour l'équipement) bascule toujours ; un clic sur le fond de la carte aussi, limité à
+// La poignée ⠿ (le chevron pour les capacités) bascule toujours ; un clic sur le fond de la carte aussi, limité à
 // l'en-tête une fois dépliée pour ne pas la refermer en consultant le détail.
 function initCarteRepliable(card, id, selecteurEntete, surBascule) {
   const selecteurBascule = '.carte-chevron, .equipement-poignee';
@@ -938,6 +939,8 @@ function initCarteRepliable(card, id, selecteurEntete, surBascule) {
   };
   card.classList.add('carte-repliable');
   card.addEventListener('click', e => {
+    // Une attaque est une carte repliable posée sur celle de son objet.
+    if (e.target.closest('.carte-repliable') !== card) return;
     if (!e.target.closest(selecteurBascule)) {
       if (e.target.closest('input, select, textarea, button, summary, .val-clickable, .arme-equiper')) return;
       if (cartesDepliees.has(id) && !e.target.closest(selecteurEntete)) return;
@@ -1035,6 +1038,20 @@ function synchroniserCartesArme(arme, source) {
   });
 }
 
+// Ouvre le détail d'une attaque sur la carte de son objet. La clé est distincte de
+// celle du bloc Armes : chaque bloc garde ses propres cartes dépliées.
+function cleAttaqueObjet(armeId) {
+  return armeId + '-objet';
+}
+
+// Repère les réglages facultatifs vides ou à 0 : estompés en Mode Édition, masqués en Mode Jeu.
+function marquerChampsVides(card) {
+  card.querySelectorAll('.champ-facultatif').forEach(champ => {
+    const valeur = champ.querySelector('input').value.trim();
+    champ.classList.toggle('champ-vide', !valeur || Number(valeur) === 0);
+  });
+}
+
 // Regroupe les attaques par arme (objet lié ; une attaque sans objet reste seule)
 // et range les armes en sections : équipées, corps à corps, jet et distance.
 // Une arme utilisable des deux façons (dague) compte comme corps à corps.
@@ -1075,12 +1092,12 @@ async function equiperArme(item, equipe) {
     item.equipe = equipe;
     showSave('ok');
   } catch (err) { showSave('error'); console.error(err); }
-  const cb = document.querySelector(`.equipement-card[data-id="${item.id}"] .arme-equipee-cb`);
+  const cb = document.querySelector(`.equipement-card[data-id="${item.id}"] .arme-equiper-cb`);
   if (cb) cb.checked = !!item.equipe;
   remplirArmes();
 }
 
-// Case « Équipée » d'une arme du bloc Armes.
+// Case « Équipée » d'une arme ou d'une armure, dans les blocs Armes et Équipement.
 function creerCaseEquipee(objet) {
   const label = document.createElement('label');
   label.className = 'arme-equiper mode-jeu-ok';
@@ -1093,8 +1110,10 @@ function creerCaseEquipee(objet) {
     e.stopPropagation(); // ne concerne pas les champs de l'attaque
     cb.disabled = true;
     await equiperArme(objet, cb.checked);
-    // La liste a été reconstruite : le focus suit l'arme, sans défilement.
-    document.querySelector(`.arme-equiper-cb[data-objet-id="${objet.id}"]`)?.focus({ preventScroll: true });
+    cb.disabled = false;
+    if (cb.isConnected) return;
+    // Le bloc Armes a été reconstruit : le focus suit l'arme, sans défilement.
+    document.querySelector(`#armes-container .arme-equiper-cb[data-objet-id="${objet.id}"]`)?.focus({ preventScroll: true });
   });
   return label;
 }
@@ -1161,8 +1180,9 @@ function remplirArmes() {
   };
 }
 
-// integree : carte affichée sur l'objet dans l'équipement (toujours dépliée ;
-// le nom étant celui de l'objet, elle ne montre que le libellé de l'attaque).
+// Repliée ou non, l'en-tête résume l'attaque sur une ligne ; les réglages suivent, dépliée.
+// integree : carte affichée sur l'objet dans l'équipement (le nom étant celui de
+// l'objet, elle ne montre que le libellé de l'attaque).
 // groupee : carte du bloc Armes placée sous le nom de l'arme, avec le libellé aussi.
 function renderArmeCard(arme, { integree = false, groupee = false } = {}) {
   const parLibelle = integree || groupee;
@@ -1174,30 +1194,30 @@ function renderArmeCard(arme, { integree = false, groupee = false } = {}) {
 
   const mId = 'arme-m-' + arme.id + (integree ? '-objet' : '');
 
+  const libelleNom = parLibelle ? 'Libellé de l\'attaque (facultatif)' : 'Nom de l\'arme';
   card.innerHTML = `
     <div class="arme-header">
+      ${POIGNEE_REPLI}
       <div class="fiche-field arme-nom-field">
-        <label>${parLibelle ? 'Libellé (facultatif)' : 'Nom'}</label>
-        <input type="text" class="arme-nom-input" placeholder="${groupee ? 'Attaque' : integree ? 'Lancer, à deux mains…' : 'Épée longue'}" />
+        <input type="text" class="arme-nom-input" title="${libelleNom}" aria-label="${libelleNom}" placeholder="${parLibelle ? 'Attaque' : 'Épée longue'}" />
       </div>
+      <div class="arme-totaux">
+        <span class="arme-total-val arme-toucher-val champ-calcule val-clickable">—</span>
+        <span class="arme-degats-ligne">
+          <span class="arme-total-val arme-degats-val champ-calcule val-clickable">—</span>
+          <button type="button" class="arme-degats-cond val-clickable mode-jeu-ok" hidden></button>
+          <span class="arme-type-note"></span>
+        </span>
+      </div>
+      <button class="btn-structurel arme-del-btn" title="Supprimer cette attaque">✕</button>
+    </div>
+    <div class="arme-details-grid">
       <div class="fiche-field arme-carac-field">
         <label>Carac.</label>
         <select class="arme-carac-select">
           <option value="force">Force</option>
           <option value="dexterite">Dextérité</option>
         </select>
-      </div>
-      <div class="arme-maitrise-wrap">
-        <input type="checkbox" class="case-maitrise arme-maitrise-cb" id="${mId}" />
-        <label for="${mId}">Maîtrise</label>
-      </div>
-      ${integree ? '' : CHEVRON_REPLI}
-      <button class="btn-structurel arme-del-btn" title="Supprimer cette attaque">✕</button>
-    </div>
-    <div class="arme-details-grid">
-      <div class="fiche-field arme-de-field">
-        <label>Dé de dégâts</label>
-        <input type="text" class="arme-de-input" placeholder="1d6" />
       </div>
       <div class="fiche-field arme-type-field">
         <label>Type de dégâts</label>
@@ -1206,29 +1226,35 @@ function renderArmeCard(arme, { integree = false, groupee = false } = {}) {
           ${TYPES_DEGATS.map(t => `<option value="${t}">${t}</option>`).join('')}
         </select>
       </div>
-      <div class="fiche-field arme-magie-field">
-        <label>Bonus magie</label>
-        <input type="number" class="arme-magie-input" min="0" placeholder="0" />
+      <div class="fiche-field">
+        <label>Dé</label>
+        <input type="text" class="arme-de-input" placeholder="1d6" />
       </div>
-      <div class="fiche-field arme-bspecial-field">
-        <label>Att. spécial</label>
-        <input type="number" class="arme-bspecial-input" placeholder="0" />
-      </div>
-      <div class="fiche-field arme-bdegats-field">
-        <label>Dég. spécial</label>
-        <input type="number" class="arme-bdegats-input" placeholder="0" />
-      </div>
-      <div class="fiche-field arme-portee-field">
+      <div class="fiche-field champ-facultatif">
         <label>Portée</label>
-        <input type="text" class="arme-portee-input" placeholder="1,5 m ou 45/180 m" />
+        <input type="text" class="arme-portee-input" placeholder="1,5 m" title="Ex. : 1,5 m ou 45/180 m" />
       </div>
-    </div>
-    <div class="arme-cond-grid">
-      <div class="fiche-field arme-cond-de-field">
-        <label>Dégâts cond.</label>
-        <input type="text" class="arme-cond-de-input" placeholder="1d6" />
+      <div class="fiche-field arme-maitrise-wrap">
+        <label for="${mId}">Maîtrise</label>
+        <input type="checkbox" class="case-maitrise arme-maitrise-cb" id="${mId}" />
       </div>
-      <div class="fiche-field arme-cond-note-field">
+      <div class="fiche-field champ-facultatif">
+        <label>Magie</label>
+        <input type="number" class="arme-magie-input" min="0" placeholder="0" title="Bonus magique, à l'attaque et aux dégâts" />
+      </div>
+      <div class="fiche-field champ-facultatif">
+        <label>Att. spé.</label>
+        <input type="number" class="arme-bspecial-input" placeholder="0" title="Bonus spécial à l'attaque" />
+      </div>
+      <div class="fiche-field champ-facultatif">
+        <label>Dég. spé.</label>
+        <input type="number" class="arme-bdegats-input" placeholder="0" title="Bonus spécial aux dégâts" />
+      </div>
+      <div class="fiche-field champ-facultatif">
+        <label>Dég. cond.</label>
+        <input type="text" class="arme-cond-de-input" placeholder="1d6" title="Dégâts conditionnels" />
+      </div>
+      <div class="fiche-field champ-facultatif arme-cond-note-field">
         <label>Condition</label>
         <input type="text" class="arme-cond-note-input" placeholder="Marque du chasseur" />
       </div>
@@ -1238,21 +1264,6 @@ function renderArmeCard(arme, { integree = false, groupee = false } = {}) {
       <label>Objet de l'équipement</label>
       <select class="arme-lien-select"></select>
     </div>`}
-    <div class="arme-totaux">
-      <div class="arme-total-item arme-total-attaque">
-        <div class="arme-total-label">Attaque</div>
-        <div class="arme-total-val arme-toucher-val champ-calcule val-clickable">—</div>
-        <div class="arme-total-note">pour toucher</div>
-      </div>
-      <div class="arme-total-item arme-total-degats">
-        <div class="arme-total-label">Dégâts</div>
-        <div class="arme-degats-ligne">
-          <div class="arme-total-val arme-degats-val champ-calcule val-clickable">—</div>
-          <button type="button" class="arme-degats-cond val-clickable mode-jeu-ok" hidden></button>
-        </div>
-        <div class="arme-total-note arme-type-note"></div>
-      </div>
-    </div>
   `;
 
   // Initialiser les valeurs via propriétés JS (pas d'interpolation HTML)
@@ -1340,7 +1351,7 @@ function renderArmeCard(arme, { integree = false, groupee = false } = {}) {
   card.querySelector('.arme-type-select').addEventListener('change', e => {
     arme.type_degats = e.target.value;
     scheduleArmeSave();
-    card.querySelector('.arme-type-note').textContent = e.target.value;
+    recalculerArmeCard(card, arme);
   });
 
   card.querySelector('.arme-portee-input').addEventListener('input', e => {
@@ -1427,44 +1438,14 @@ function renderArmeCard(arme, { integree = false, groupee = false } = {}) {
   });
 
   const objet = !parLibelle && objetDeLArme(arme);
-  if (objet) card.querySelector('.carte-chevron').before(creerCaseEquipee(objet));
+  if (objet) card.querySelector('.arme-del-btn').before(creerCaseEquipee(objet));
 
+  card.addEventListener('input', () => marquerChampsVides(card));
+  marquerChampsVides(card);
   recalculerArmeCard(card, arme);
-  ajusterArmeCardLayout(card);
-  if (integree) card.classList.add('expanded');
-  else initCarteRepliable(card, arme.id, '.arme-header');
+  initCarteRepliable(card, integree ? cleAttaqueObjet(arme.id) : arme.id, '.arme-header');
   return card;
 }
-
-// ── Réagencement de la carte d'arme en téléphone ────────────────────────────────
-function ajusterArmeCardLayout(card) {
-  const header      = card.querySelector('.arme-header');
-  const detailsGrid = card.querySelector('.arme-details-grid');
-  const caracField  = card.querySelector('.arme-carac-field');
-  const magieField  = card.querySelector('.arme-magie-field');
-  const maitriseWrap = card.querySelector('.arme-maitrise-wrap');
-  const bspecialField = card.querySelector('.arme-bspecial-field');
-  const bdegatsField  = card.querySelector('.arme-bdegats-field');
-  const porteeField   = card.querySelector('.arme-portee-field');
-  const totalAttaque  = card.querySelector('.arme-total-attaque');
-  const totalDegats   = card.querySelector('.arme-total-degats');
-  if (!header || !detailsGrid || !caracField || !magieField || !bspecialField || !bdegatsField) return;
-
-  const enMobile = window.innerWidth <= ARME_MOBILE_BREAKPOINT;
-  if (enMobile) {
-    if (caracField.parentElement !== detailsGrid) detailsGrid.insertBefore(caracField, magieField);
-    if (bspecialField.parentElement !== totalAttaque) totalAttaque?.prepend(bspecialField);
-    if (bdegatsField.parentElement !== totalDegats) totalDegats?.prepend(bdegatsField);
-  } else {
-    if (caracField.parentElement !== header) header.insertBefore(caracField, maitriseWrap);
-    if (bdegatsField.parentElement !== detailsGrid) detailsGrid.insertBefore(bdegatsField, porteeField);
-    if (bspecialField.parentElement !== detailsGrid) detailsGrid.insertBefore(bspecialField, bdegatsField);
-  }
-}
-function ajusterToutesLesArmes() {
-  document.querySelectorAll('.arme-card').forEach(ajusterArmeCardLayout);
-}
-window.addEventListener('resize', ajusterToutesLesArmes);
 
 // Attaque et dégâts d'une arme, bonus des états actifs compris.
 // formule : dés de l'arme + dés des états (« 1d8+1d6 ») ; bonusDeg : constantes.
@@ -1482,12 +1463,46 @@ function calculArme(arme) {
   return { toucher, bonusDeg, formule, toucherEtats, etatsArme };
 }
 
+// « 1d6 » ou « +1d6 » saisi : toujours affiché « (+1d6) ».
+function texteDegatsCond(arme) {
+  const cond = (arme.degats_conditionnels ?? '').trim();
+  return cond ? `(+${cond.replace(/^\+/, '')})` : '';
+}
+
+// Résumé d'un objet replié : « +6 · 1d4+4 (+1d6) » pour une arme (une seule fois si
+// ses attaques sont identiques), « CA 14 » ou « CA +2 » pour une armure ou un bouclier.
+function resumeObjet(item) {
+  const parties = [];
+  if (carac && tagSpecifique(item.id, 'arme')) {
+    const attaques = armesDeLObjet(item.id).map(a => {
+      const { toucher, bonusDeg, formule } = calculArme(a);
+      return `${fmt(toucher)} · ${formule}${fmt(bonusDeg)} ${texteDegatsCond(a)}`.trim();
+    });
+    parties.push(...new Set(attaques));
+  }
+  if (tagSpecifique(item.id, 'armure')) {
+    const ca = valeurArmure(item);
+    parties.push('CA ' + (emplacementArmure(item) === 'bouclier' ? fmt(ca) : ca));
+  }
+  return parties.join(' / ');
+}
+
+function majResumeObjet(card, item) {
+  const resume = card?.querySelector('.equipement-resume');
+  if (!resume) return;
+  resume.textContent = resumeObjet(item);
+  resume.title = resume.textContent;
+  resume.hidden = !resume.textContent;
+}
+
 function recalculerArmeCard(card, arme) {
   if (!carac) return;
   const { toucher, bonusDeg, formule, toucherEtats, etatsArme } = calculArme(arme);
-  const bonusStr = bonusDeg >= 0 ? '+' + bonusDeg : String(bonusDeg);
+  const bonusStr = fmt(bonusDeg);
+  const objet = objetDeLArme(arme);
+  if (objet) majResumeObjet(document.querySelector(`.equipement-card[data-id="${objet.id}"]`), objet);
 
-  if (!card.matches('.arme-integree, .arme-groupee') && objetDeLArme(arme)) {
+  if (!card.matches('.arme-integree, .arme-groupee') && objet) {
     card.querySelector('.arme-nom-input').value = nomArme(arme);
   }
 
@@ -1515,13 +1530,11 @@ function recalculerArmeCard(card, arme) {
   const cond = (arme.degats_conditionnels ?? '').trim();
   if (condEl) {
     condEl.hidden = !cond;
-    condEl.textContent = cond ? `(+${cond.replace(/^\+/, '')})` : '';
+    condEl.textContent = texteDegatsCond(arme);
     condEl.title = cond
       ? (arme.degats_conditionnels_note ? arme.degats_conditionnels_note + ' — ' : '') + 'lancer ' + cond
       : '';
   }
-  card.classList.toggle('sans-portee', !(arme.portee ?? '').trim());
-  card.classList.toggle('sans-cond', !cond && !(arme.degats_conditionnels_note ?? '').trim());
 }
 
 function recalculerArmes() {
@@ -2072,6 +2085,7 @@ function renderEquipementCard(item) {
       <div class="fiche-field equipement-nom-field">
         <input type="text" class="equipement-nom-input" placeholder="Nom de l'objet" aria-label="Nom de l'objet" />
       </div>
+      <span class="equipement-resume" hidden></span>
       <div class="fiche-field equipement-qty-field">
         <input type="number" class="equipement-qty-input" min="1" title="Quantité" aria-label="Quantité" />
       </div>
@@ -2086,14 +2100,14 @@ function renderEquipementCard(item) {
       </div>
     </div>
     <div class="equipement-row equipement-row-detail">
-      <div class="fiche-field equipement-poids-field">
+      <div class="fiche-field equipement-poids-field champ-facultatif">
         <label>Poids (kg)</label>
         <div class="equipement-poids-row">
           <input type="number" class="equipement-poids-input" min="0" step="0.1" placeholder="—" />
           <span class="equipement-poids-unit" aria-hidden="true">kg</span>
         </div>
       </div>
-      <div class="fiche-field equipement-valeur-field">
+      <div class="fiche-field equipement-valeur-field champ-facultatif">
         <label>Valeur (pc)</label>
         <div class="equipement-valeur-row">
           <input type="number" class="equipement-valeur-input" min="0" step="1" placeholder="0" />
@@ -2119,18 +2133,12 @@ function renderEquipementCard(item) {
         <label class="armure-ca-label">CA de base</label>
         <input type="number" class="armure-ca-input" min="0" />
       </div>
-      <div class="fiche-field">
+      <div class="fiche-field champ-facultatif">
         <label>Bonus magie</label>
         <input type="number" class="armure-bonus-input" />
       </div>
-      <label class="armure-portee-wrap">
-        <input type="checkbox" class="case-maitrise mode-jeu-ok armure-portee-cb" /> Équipée
-      </label>
     </div>
     <div class="equipement-specifique equipement-attaques" hidden>
-      <label class="armure-portee-wrap arme-equipee-wrap">
-        <input type="checkbox" class="case-maitrise mode-jeu-ok arme-equipee-cb" /> Équipée
-      </label>
       <div class="equipement-attaques-liste"></div>
       <button type="button" class="btn-structurel equipement-ajout-attaque">+ Ajouter une attaque</button>
     </div>
@@ -2153,6 +2161,8 @@ function renderEquipementCard(item) {
   const zoneArmure = card.querySelector('.equipement-armure');
   const zoneAttaques = card.querySelector('.equipement-attaques');
   card.dataset.id = item.id;
+  const caseEquipee = creerCaseEquipee(item);
+  card.querySelector('.equipement-qty-field').before(caseEquipee);
 
   function refreshSpecifiques() {
     const estArme = !!tagSpecifique(item.id, 'arme');
@@ -2161,9 +2171,8 @@ function renderEquipementCard(item) {
       ...(estArme ? armesDeLObjet(item.id).map(a => renderArmeCard(a, { integree: true })) : []));
 
     const estArmure = !!tagSpecifique(item.id, 'armure');
-    // Objet à la fois arme et armure : la case de l'armure suffit.
-    zoneAttaques.querySelector('.arme-equipee-wrap').hidden = estArmure;
-    zoneAttaques.querySelector('.arme-equipee-cb').checked = !!item.equipe;
+    caseEquipee.hidden = !estArme && !estArmure;
+    caseEquipee.querySelector('input').checked = !!item.equipe;
 
     zoneArmure.hidden = !estArmure;
     const { armure_type, armure_ca, armure_bonus } = champsArmure(item);
@@ -2171,7 +2180,15 @@ function renderEquipementCard(item) {
     zoneArmure.querySelector('.armure-ca-label').textContent = armure_type === 'bouclier' ? 'Bonus de CA' : 'CA de base';
     zoneArmure.querySelector('.armure-ca-input').value = armure_ca;
     zoneArmure.querySelector('.armure-bonus-input').value = armure_bonus;
-    zoneArmure.querySelector('.armure-portee-cb').checked = !!item.equipe;
+    marquerChampsVides(card);
+    majResumeObjet(card, item);
+  }
+
+  // Une attaque ajoutée s'ouvre, prête à être remplie.
+  async function ajouterAttaque() {
+    const creee = await addArme(nouvelleArme({ equipement_id: item.id, nom: item.nom }));
+    armes.push(creee);
+    cartesDepliees.add(cleAttaqueObjet(creee.id));
   }
 
   // Le tag « Arme » crée une première attaque (ou reprend celle du même nom,
@@ -2184,7 +2201,7 @@ function renderEquipementCard(item) {
         await updateArme(existante.id, { equipement_id: item.id });
         existante.equipement_id = item.id;
       } else {
-        armes.push(await addArme(nouvelleArme({ equipement_id: item.id, nom: item.nom })));
+        await ajouterAttaque();
       }
       remplirArmes();
     } else if (systeme === 'armure' && !item.armure_type) {
@@ -2229,18 +2246,11 @@ function renderEquipementCard(item) {
   zoneAttaques.querySelector('.equipement-ajout-attaque').addEventListener('click', async () => {
     try {
       showSave('saving');
-      armes.push(await addArme(nouvelleArme({ equipement_id: item.id, nom: item.nom })));
+      await ajouterAttaque();
       showSave('ok');
       refreshSpecifiques();
       remplirArmes();
     } catch (err) { showSave('error'); console.error(err); }
-  });
-
-  zoneAttaques.querySelector('.arme-equipee-cb').addEventListener('change', async e => {
-    const cb = e.target;
-    cb.disabled = true;
-    await equiperArme(item, cb.checked);
-    cb.disabled = false;
   });
 
   zoneArmure.querySelector('.armure-type-select').addEventListener('change', async e => {
@@ -2267,8 +2277,10 @@ function renderEquipementCard(item) {
     scheduleItemSave();
     remplirArmurePortee();
   });
-  zoneArmure.querySelector('.armure-portee-cb').addEventListener('change', e => {
-    porterObjet(e.target.checked ? item : null, emplacementArmure(item));
+  // Après les écouteurs des champs, qui ont mis l'objet à jour.
+  card.addEventListener('input', () => {
+    marquerChampsVides(card);
+    majResumeObjet(card, item);
   });
 
   // Bascule le statut conteneur de l'objet (menu ⋮).
@@ -4031,7 +4043,7 @@ async function porterObjet(item, emplacement) {
   } catch (err) { showSave('error'); console.error(err); }
   document.querySelectorAll('.equipement-card').forEach(c => {
     const o = equipement.find(x => x.id === c.dataset.id);
-    const cb = c.querySelector('.armure-portee-cb');
+    const cb = c.querySelector('.arme-equiper-cb');
     if (o && cb) cb.checked = !!o.equipe;
   });
   remplirArmurePortee();
