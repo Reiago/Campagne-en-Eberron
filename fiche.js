@@ -3951,7 +3951,7 @@ function decocherBonusBouclier() {
   renderBonusCA();
 }
 
-// Listes « Armure portée » et « Bouclier porté », puis recalcul de la CA.
+// Listes « Armure équipée » et « Bouclier équipé », puis recalcul de la CA.
 function remplirArmurePortee() {
   const porte = objetPorte('armure');
   const manuelle = !porte && (perso.type_armure ?? 'sans') !== 'sans';
