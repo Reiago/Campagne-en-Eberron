@@ -3117,6 +3117,18 @@ function resetSortsInnesRepos(types) {
   if (changed) remplirSortsListe();
 }
 
+// Repos long : tous les emplacements de sorts redeviennent disponibles.
+function libererEmplacementsSorts() {
+  const utilises = emplacementsSorts.filter(e => (e.emplacements_utilises ?? 0) !== 0);
+  if (!utilises.length) return;
+  utilises.forEach(emp => {
+    emp.emplacements_utilises = 0;
+    scheduleEmplacementSave(emp);
+  });
+  remplirEmplacementsSorts();
+  remplirSortsListe();
+}
+
 // ── Bloc 10 : Traits & Capacités ──────────────────────────────────────────────
 function remplirTraits() {
   if (!perso) return;
@@ -4450,7 +4462,7 @@ function remplirPV() {
     toggleReposPanel();
   });
 
-  // Repos long : PV max, récupère la moitié des dés de vie, réinitialise JDS
+  // Repos long : PV max, récupère la moitié des dés de vie, réinitialise JDS et emplacements de sorts
   document.getElementById('btn-repos-long')?.addEventListener('click', () => {
     const niveau   = perso.niveau ?? 1;
     const recup    = Math.max(1, Math.floor(niveau / 2));
@@ -4472,6 +4484,7 @@ function remplirPV() {
     recalculerPVTempBar();
     resetCapacitesRepos(['court', 'long', 'aube']);
     resetSortsInnesRepos(['court', 'long', 'aube']);
+    libererEmplacementsSorts();
     desactiverEtats();
   });
 }
