@@ -91,9 +91,8 @@ const DEBOUNCE_MS = 500;
 // Repliées par défaut. Les cartes dépliées sont mémorisées par id, le temps de la
 // visite, car les listes sont reconstruites après un tri, un filtre ou un ajout.
 const cartesDepliees = new Set();
-// Poignée des attaques et des sorts : même geste que sur un objet de l'équipement, sans le glisser.
+// Poignée des attaques, des sorts et des capacités : même geste que sur un objet de l'équipement, sans le glisser.
 const POIGNEE_REPLI = '<button type="button" class="equipement-poignee poignee-repli" aria-label="Afficher ou masquer le détail" title="Afficher ou masquer le détail">⠿</button>';
-const CHEVRON_REPLI = '<button type="button" class="carte-chevron" aria-label="Afficher ou masquer le détail">▾</button>';
 let persoTimer = null, caracTimer = null;
 let persoPendingPatch = {}, caracPendingPatch = {};
 
@@ -125,6 +124,7 @@ document.getElementById('btn-mode')?.addEventListener('click', () => {
   if (armes.length) remplirArmes();
   // De même pour le niveau ou le nombre d'utilisations d'un sort.
   if (sorts.length) remplirSortsListe();
+  if (capacites.length) remplirCapacites();
 });
 
 // ── Journal des jets de dés (session, sans base) ──────────────────────────────
@@ -928,10 +928,10 @@ function recalculerDeplacements() {
 }
 
 // ── Cartes repliables (armes, équipement, sorts, capacités) ──────────────────────────
-// La poignée ⠿ (le chevron pour les capacités) bascule toujours ; un clic sur le fond de la carte aussi, limité à
+// La poignée ⠿ bascule toujours ; un clic sur le fond de la carte aussi, limité à
 // l'en-tête une fois dépliée pour ne pas la refermer en consultant le détail.
 function initCarteRepliable(card, id, selecteurEntete, surBascule) {
-  const selecteurBascule = '.carte-chevron, .equipement-poignee';
+  const selecteurBascule = '.equipement-poignee';
   const bascule = card.querySelector(selecteurBascule);
   const appliquer = () => {
     const depliee = cartesDepliees.has(id);
@@ -2811,14 +2811,18 @@ function remplirSortsListe() {
   if (autres.length) ajouterSection('Épuisés ou non préparés', autres);
 }
 
-// Déplace le sort dans l'autre partie si son statut a changé. La liste étant
-// reconstruite, le focus suit le sort (sur la poignée si le bouton est désactivé).
-function reclasserSort(card, sort, selecteurFocus) {
-  if (card.dataset.statut === statutSort(sort)) return;
-  remplirSortsListe();
-  const carte = document.querySelector(`.sort-card[data-id="${sort.id}"]`);
+// Reconstruit la liste (sorts ou capacités) si le statut de la carte a changé, pour la
+// déplacer dans l'autre partie. Le focus suit (sur la poignée si le bouton est désactivé).
+function reclasserCarte(card, statut, remplirListe, selecteurFocus) {
+  if (card.dataset.statut === statut) return;
+  remplirListe();
+  const carte = document.querySelector(`.${card.classList[0]}[data-id="${card.dataset.id}"]`);
   const cible = carte?.querySelector(selecteurFocus);
   (cible && !cible.disabled ? cible : carte?.querySelector('.equipement-poignee'))?.focus({ preventScroll: true });
+}
+
+function reclasserSort(card, sort, selecteurFocus) {
+  reclasserCarte(card, statutSort(sort), remplirSortsListe, selecteurFocus);
 }
 
 function renderSortCard(sort) {
@@ -3223,18 +3227,49 @@ function remplirNotes() {
   });
 }
 
+// Une capacité sans utilisations à compter est passive (effet permanent), sauf si elle
+// demande une action : elle s'emploie alors à volonté.
+function estCapacitePassive(cap) {
+  return !cap.max_utilisations && !cap.action_requise;
+}
+
+// 'utilisable' | 'epuise'
+function statutCapacite(cap) {
+  const max = cap.max_utilisations ?? 0;
+  return max > 0 && (cap.utilisations_actuelles ?? 0) >= max ? 'epuise' : 'utilisable';
+}
+
+function reclasserCapacite(card, cap, selecteurFocus) {
+  reclasserCarte(card, statutCapacite(cap), remplirCapacites, selecteurFocus);
+}
+
+// Capacités utilisables en tête (les passives à la suite), puis les épuisées.
 function remplirCapacites() {
   const container = document.getElementById('capacites-container');
   if (!container) return;
   container.innerHTML = '';
 
+  const ajouterSection = (titre, liste, messageVide) => {
+    const h = document.createElement('h3');
+    h.className = 'bloc-subtitle';
+    h.textContent = titre;
+    container.append(h, ...liste.map(renderCapaciteCard));
+    if (liste.length) return;
+    const p = document.createElement('p');
+    p.className = 'capacites-empty';
+    p.textContent = messageVide;
+    container.appendChild(p);
+  };
   if (!capacites.length) {
-    const empty = document.createElement('p');
-    empty.className = 'capacites-empty';
-    empty.textContent = 'Aucune capacité — ajoutez-en une en Mode Édition.';
-    container.appendChild(empty);
+    ajouterSection('Capacités', [], 'Aucune capacité — ajoutez-en une en Mode Édition.');
   } else {
-    capacites.forEach(cap => container.appendChild(renderCapaciteCard(cap)));
+    const utilisables = capacites.filter(c => statutCapacite(c) === 'utilisable');
+    const epuisees = capacites.filter(c => statutCapacite(c) === 'epuise');
+    ajouterSection('Capacités utilisables', [
+      ...utilisables.filter(c => !estCapacitePassive(c)),
+      ...utilisables.filter(estCapacitePassive),
+    ], 'Aucune capacité utilisable.');
+    if (epuisees.length) ajouterSection('Capacités épuisées', epuisees);
   }
 
   // remplirCapacites() est désormais appelée plusieurs fois par session (import
@@ -3259,10 +3294,11 @@ function remplirCapacites() {
         showSave('ok');
         capacites.push(created);
         cartesDepliees.add(created.id);
-        const cont = document.getElementById('capacites-container');
-        const emptyEl = cont?.querySelector('.capacites-empty');
-        if (emptyEl) emptyEl.remove();
-        cont?.appendChild(renderCapaciteCard(created));
+        remplirCapacites();
+        // La nouvelle carte n'est pas forcément la dernière de la liste.
+        const carte = document.querySelector(`.capacite-card[data-id="${created.id}"]`);
+        carte.scrollIntoView({ block: 'center' });
+        carte.querySelector('.capacite-nom-input').focus({ preventScroll: true });
       } catch (err) { showSave('error'); console.error(err); }
     });
   }
@@ -3272,6 +3308,7 @@ function renderCapaciteCard(cap) {
   const card = document.createElement('div');
   card.className = 'capacite-card';
   card.dataset.id = cap.id;
+  card.dataset.statut = statutCapacite(cap);
   card.classList.toggle('no-desc', !cap.description);
 
   const origine = cap.origine ?? 'perso';
@@ -3280,66 +3317,64 @@ function renderCapaciteCard(cap) {
   const origineModifiable = !cap.catalogue_id;
   card.innerHTML = `
     <div class="capacite-header">
+      ${POIGNEE_REPLI}
       <div class="fiche-field capacite-nom-field">
-        <label>Nom</label>
-        <input type="text" class="capacite-nom-input" placeholder="Rage" />
+        <input type="text" class="capacite-nom-input" title="Nom de la capacité" aria-label="Nom de la capacité" placeholder="Rage" />
       </div>
-      <div class="fiche-field capacite-max-field">
-        <label>Max</label>
-        <input type="number" class="capacite-max-input" min="0" />
+      <span class="capacite-resume"></span>
+      <span class="capacite-epuise" title="Plus d'utilisation disponible">Épuisée</span>
+      <div class="capacite-usage-row">
+        <div class="capacite-cases"></div>
+        <span class="capacite-rechargement-info"></span>
+        <input type="number" class="capacite-depense-input mode-jeu-ok" min="1" value="1" title="Nombre d'utilisations à dépenser" />
+        <button class="btn-capacite-utiliser mode-jeu-ok">Utiliser (−1)</button>
       </div>
-      <div class="fiche-field capacite-rechargement-field">
-        <label>Rechargement</label>
-        <select class="capacite-rechargement-select">
-          ${Object.entries(RECHARGEMENTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+      <button class="btn-structurel capacite-del-btn" title="Supprimer cette capacité">✕</button>
+    </div>
+    <div class="capacite-details-grid">
+      <div class="fiche-field">
+        <label>Origine</label>
+        <select class="capacite-origine-select" ${origineModifiable ? '' : 'disabled title="Origine fixée par le catalogue"'}>
+          ${Object.entries(ORIGINE_LABELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
         </select>
       </div>
-      <div class="fiche-field capacite-action-field">
+      <div class="fiche-field capacite-champ-large">
+        <label>Catégorie</label>
+        <input type="text" class="capacite-categorie-input" />
+      </div>
+      <div class="fiche-field">
         <label>Action</label>
         <select class="capacite-action-select">
           <option value="">— Aucune —</option>
           ${ACTIONS_REQUISES.map(a => `<option value="${a}">${a}</option>`).join('')}
         </select>
       </div>
-      ${CHEVRON_REPLI}
-      <button class="btn-structurel capacite-del-btn" title="Supprimer cette capacité">✕</button>
-    </div>
-    <div class="edition-only">
-      <div class="capacite-details-row">
-        <div class="fiche-field capacite-duree-field">
-          <label>Durée</label>
-          <input type="text" class="capacite-duree-input" placeholder="1 minute" />
-        </div>
-        <div class="fiche-field capacite-de-field">
-          <label>Dé</label>
-          <input type="text" class="capacite-de-input" placeholder="1d4" />
-        </div>
-        <div class="fiche-field capacite-pvtemp-field">
-          <label>PV temp.</label>
-          <input type="number" class="capacite-pvtemp-input" min="0" placeholder="0" />
-        </div>
+      <div class="fiche-field">
+        <label>Utilisations max</label>
+        <input type="number" class="capacite-max-input" min="0" title="0 = passif, ou à volonté si une action est choisie" />
+      </div>
+      <div class="fiche-field">
+        <label>Rechargement</label>
+        <select class="capacite-rechargement-select">
+          ${Object.entries(RECHARGEMENTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="fiche-field">
+        <label>Durée</label>
+        <input type="text" class="capacite-duree-input" placeholder="1 minute" />
+      </div>
+      <div class="fiche-field">
+        <label>Dé</label>
+        <input type="text" class="capacite-de-input" placeholder="1d4" />
+      </div>
+      <div class="fiche-field">
+        <label>PV temp.</label>
+        <input type="number" class="capacite-pvtemp-input" min="0" placeholder="0" />
       </div>
     </div>
-    <div class="capacite-usage-row">
-      <span class="capacite-usage-label">Utilisations</span>
-      <div class="capacite-cases"></div>
-      <input type="number" class="capacite-depense-input mode-jeu-ok" min="1" value="1" title="Nombre d'utilisations à dépenser" />
-      <button class="btn-capacite-utiliser mode-jeu-ok">Utiliser (−1)</button>
-      <span class="capacite-infos jeu-only"></span>
-    </div>
+    <div class="capacite-infos"></div>
     <details class="capacite-description-wrap">
-      <summary>
-        <span class="capacite-summary-content">
-          Description
-          <span class="capacite-meta-sep">—</span>
-          <span class="capacite-origine-badge${origineModifiable ? ' jeu-only' : ''}" data-origine="${origine}">${ORIGINE_LABELS[origine] ?? origine}</span>
-          ${origineModifiable ? `<select class="capacite-origine-select edition-only" title="Origine de la capacité">
-            ${Object.entries(ORIGINE_LABELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
-          </select>` : ''}
-          <span class="capacite-meta-sep">—</span>
-          <input type="text" class="capacite-categorie-input" placeholder="Catégorie" />
-        </span>
-      </summary>
+      <summary>Description</summary>
       <textarea class="capacite-description-input mode-jeu-ok" rows="3" placeholder="Description de la capacité…"></textarea>
     </details>
   `;
@@ -3350,8 +3385,7 @@ function renderCapaciteCard(cap) {
   card.querySelector('.capacite-rechargement-select').value = cap.rechargement ?? 'long';
   card.querySelector('.capacite-action-select').value = cap.action_requise ?? '';
   card.querySelector('.capacite-description-input').value = cap.description ?? '';
-  const origineSelect = card.querySelector('.capacite-origine-select');
-  if (origineSelect) origineSelect.value = origine;
+  card.querySelector('.capacite-origine-select').value = origine;
   card.querySelector('.capacite-duree-input').value = cap.duree ?? '';
   card.querySelector('.capacite-de-input').value = cap.de ?? '';
   card.querySelector('.capacite-pvtemp-input').value = cap.pv_temporaires ?? '';
@@ -3387,21 +3421,13 @@ function renderCapaciteCard(cap) {
   card.querySelector('.capacite-categorie-input').addEventListener('input', e => {
     cap.categorie = e.target.value;
     scheduleCapaciteSave();
+    renderCapaciteInfos(card, cap);
   });
-  // Le champ vit dans <summary> (pour rester sur la ligne "Description") :
-  // sans ça, cliquer dedans pour l'éditer replierait/déplierait le détail.
-  card.querySelector('.capacite-categorie-input').addEventListener('click', e => e.stopPropagation());
-  if (origineSelect) {
-    // Même raison que la catégorie : le select vit dans <summary>.
-    origineSelect.addEventListener('click', e => e.stopPropagation());
-    origineSelect.addEventListener('change', e => {
-      cap.origine = e.target.value;
-      const badge = card.querySelector('.capacite-origine-badge');
-      badge.dataset.origine = cap.origine;
-      badge.textContent = ORIGINE_LABELS[cap.origine] ?? cap.origine;
-      scheduleCapaciteSave();
-    });
-  }
+  card.querySelector('.capacite-origine-select').addEventListener('change', e => {
+    cap.origine = e.target.value;
+    scheduleCapaciteSave();
+    renderCapaciteInfos(card, cap);
+  });
   card.querySelector('.capacite-max-input').addEventListener('input', e => {
     cap.max_utilisations = Math.max(0, Number(e.target.value) || 0);
     if ((cap.utilisations_actuelles ?? 0) > cap.max_utilisations) cap.utilisations_actuelles = cap.max_utilisations;
@@ -3411,10 +3437,13 @@ function renderCapaciteCard(cap) {
   card.querySelector('.capacite-rechargement-select').addEventListener('change', e => {
     cap.rechargement = e.target.value;
     scheduleCapaciteSave();
+    renderCapaciteCases(card, cap);
   });
   card.querySelector('.capacite-action-select').addEventListener('change', e => {
     cap.action_requise = e.target.value;
     scheduleCapaciteSave();
+    renderCapaciteCases(card, cap);
+    renderCapaciteInfos(card, cap);
   });
   card.querySelector('.capacite-description-input').addEventListener('input', e => {
     cap.description = e.target.value;
@@ -3450,6 +3479,7 @@ function renderCapaciteCard(cap) {
     depenseInput.value = 1;
     renderCapaciteCases(card, cap);
     if (cap.pv_temporaires) appliquerPVTemporaires(cap.pv_temporaires);
+    reclasserCapacite(card, cap, '.btn-capacite-utiliser');
   });
 
   card.querySelector('.capacite-del-btn').addEventListener('click', async () => {
@@ -3458,14 +3488,7 @@ function renderCapaciteCard(cap) {
       await deleteCapacite(cap.id);
       showSave('ok');
       capacites = capacites.filter(c => c.id !== cap.id);
-      card.remove();
-      const container = document.getElementById('capacites-container');
-      if (container && !capacites.length) {
-        const empty = document.createElement('p');
-        empty.className = 'capacites-empty';
-        empty.textContent = 'Aucune capacité — ajoutez-en une en Mode Édition.';
-        container.appendChild(empty);
-      }
+      remplirCapacites();
       if (cap.catalogue_id) remplirPanneauCapacitesCatalogue();
       // ON DELETE SET NULL côté base : refléter le lien rompu sur les états.
       if (etats.some(e => e.capacite_id === cap.id)) {
@@ -3484,17 +3507,26 @@ function renderCapaciteCard(cap) {
   return card;
 }
 
-// Ligne compacte du Mode Jeu : « 1 minute · [1d4] · 4 PV temp. » ; le dé est cliquable.
+// Ligne repliée : « Classe · Action bonus · 1 minute ». Dépliée en Mode Jeu, la carte
+// ajoute la catégorie, le dé (cliquable) et les PV temporaires.
 function renderCapaciteInfos(card, cap) {
+  const origine = cap.origine ?? 'perso';
+  const texteOrigine = ORIGINE_LABELS[origine] ?? origine;
+  card.querySelector('.capacite-resume').textContent =
+    [texteOrigine, cap.action_requise, cap.duree].filter(Boolean).join(' · ');
+
   const el = card.querySelector('.capacite-infos');
-  if (!el) return;
   el.innerHTML = '';
-  const morceaux = [];
-  if (cap.duree) {
+  const badge = document.createElement('span');
+  badge.className = 'capacite-origine-badge';
+  badge.dataset.origine = origine;
+  badge.textContent = texteOrigine;
+  const morceaux = [badge];
+  [cap.categorie, cap.action_requise, cap.duree].filter(Boolean).forEach(texte => {
     const span = document.createElement('span');
-    span.textContent = cap.duree;
+    span.textContent = texte;
     morceaux.push(span);
-  }
+  });
   if (cap.de) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -3518,7 +3550,6 @@ function renderCapaciteInfos(card, cap) {
     }
     el.appendChild(m);
   });
-  el.classList.toggle('vide', !morceaux.length);
 }
 
 // Lance une formule de dés (« 1d4 », « 1d6+2 », « 1d4+1d6 »…).
@@ -3547,16 +3578,15 @@ function majBoutonUtiliser(card, cap) {
   input.max = Math.max(1, restantes);
   const n = max <= 1 ? 1 : Math.min(Math.max(1, Number(input.value) || 1), Math.max(1, restantes));
   btn.textContent = `Utiliser (−${n})`;
-  btn.disabled = max <= 0 || restantes <= 0;
+  btn.hidden = max <= 0;
+  btn.disabled = restantes <= 0;
 }
 
 function renderCapaciteCases(card, cap) {
   const container = card.querySelector('.capacite-cases');
-  const btnUtiliser = card.querySelector('.btn-capacite-utiliser');
   if (!container) return;
   container.innerHTML = '';
   const max = cap.max_utilisations ?? 0;
-  card.classList.toggle('sans-utilisation', max <= 0);
   for (let i = 0; i < max; i++) {
     const cb = document.createElement('input');
     cb.type = 'checkbox';
@@ -3567,10 +3597,17 @@ function renderCapaciteCases(card, cap) {
       cap.utilisations_actuelles = container.querySelectorAll('input:checked').length;
       scheduleCapaciteSaveExterne(cap);
       renderCapaciteCases(card, cap);
+      reclasserCapacite(card, cap, '.capacite-used-cb');
     });
     container.appendChild(cb);
   }
-  if (btnUtiliser) btnUtiliser.disabled = max <= 0 || (cap.utilisations_actuelles ?? 0) >= max;
+  const info = card.querySelector('.capacite-rechargement-info');
+  const passive = estCapacitePassive(cap);
+  info.classList.toggle('capacite-passive', passive);
+  info.title = passive ? 'Effet permanent, sans utilisation à compter' : '';
+  if (passive) info.textContent = 'Passif';
+  else if (max === 0) info.textContent = 'À volonté';
+  else info.textContent = cap.rechargement === 'jamais' ? '' : '/ ' + (RECHARGEMENTS[cap.rechargement ?? 'long'] ?? '').toLowerCase();
   majBoutonUtiliser(card, cap);
 }
 
@@ -3596,12 +3633,7 @@ function resetCapacitesRepos(types) {
       changed = true;
     }
   });
-  if (changed) {
-    document.querySelectorAll('.capacite-card').forEach(card => {
-      const cap = capacites.find(c => c.id === card.dataset.id);
-      if (cap) renderCapaciteCases(card, cap);
-    });
-  }
+  if (changed) remplirCapacites();
 }
 
 // ── États activables (Changement, Deux armes, Rage…) ──────────────────────────
@@ -3744,8 +3776,7 @@ async function basculerEtat(etat) {
         }
         cap.utilisations_actuelles = (cap.utilisations_actuelles ?? 0) + 1;
         scheduleCapaciteSaveExterne(cap);
-        const card = document.querySelector(`.capacite-card[data-id="${cap.id}"]`);
-        if (card) renderCapaciteCases(card, cap);
+        remplirCapacites();
       }
       if (cap.pv_temporaires) appliquerPVTemporaires(cap.pv_temporaires);
     }

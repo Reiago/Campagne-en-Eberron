@@ -2019,23 +2019,6 @@ body.mode-jeu .repos-panel input[type="number"]:focus {
 }
 
 /* ── Cartes repliables (armes, équipement, sorts, capacités) ────────────────────────── */
-.carte-chevron {
-  background: transparent;
-  border: none;
-  color: var(--text-dim);
-  cursor: pointer;
-  flex: 0 0 auto;
-  align-self: center;
-  font-size: 20px;
-  line-height: 1;
-  padding: 0.35rem 0.5rem;
-  transition: transform 0.15s, color 0.15s;
-}
-/* Zone d'appui élargie pour le doigt, sans prendre plus de place */
-.carte-chevron { position: relative; }
-.carte-chevron::after { content: ''; position: absolute; inset: -9px -6px; }
-.carte-chevron:hover { color: var(--gold-light); }
-.carte-repliable.expanded .carte-chevron { transform: rotate(180deg); }
 .carte-repliable:not(.expanded) {
   cursor: pointer;
   padding: 0.5rem 0.75rem;
@@ -2546,7 +2529,7 @@ input.equipement-qty-input { text-align: center; }
   -webkit-user-select: none;
 }
 .equipement-poignee:hover { color: var(--gold-light); }
-/* Attaques et sorts : la poignée déplie et replie, sans glisser */
+/* Attaques, sorts et capacités : la poignée déplie et replie, sans glisser */
 .equipement-poignee.poignee-repli { cursor: pointer; touch-action: auto; }
 .equipement-card.en-deplacement { opacity: 0.45; }
 .equipement-card.cible-depot {
@@ -3153,9 +3136,6 @@ body.mode-jeu input[type="checkbox"].mode-jeu-ok:checked {
 }
 
 .capacite-nom-field { flex: 1 1 90px; min-width: 0; }
-.capacite-max-field { flex: 0 0 80px; }
-.capacite-rechargement-field { flex: 0 0 130px; }
-.capacite-action-field { flex: 0 0 140px; }
 
 .capacite-meta-sep { color: var(--border-strong); flex-shrink: 0; }
 
@@ -3196,22 +3176,6 @@ body.mode-jeu input[type="checkbox"].mode-jeu-ok:checked {
   background: rgba(127,196,196,0.08);
 }
 
-/* Origine modifiable (Mode Édition) : même gabarit que le badge */
-.capacite-origine-select {
-  flex-shrink: 0;
-  font-family: var(--font-heading);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 2px 4px;
-  border-radius: 3px;
-  border: 1px solid var(--border-strong);
-  background: var(--stone-light);
-  color: var(--text-main);
-  cursor: pointer;
-}
-.capacite-origine-select option { background: var(--stone-mid); }
-
 .capacite-del-btn {
   background: transparent;
   border: 1px solid transparent;
@@ -3230,17 +3194,8 @@ body.mode-jeu input[type="checkbox"].mode-jeu-ok:checked {
 .capacite-usage-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.6rem;
-}
-
-.capacite-usage-label {
-  font-family: var(--font-heading);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-dim);
+  gap: 0.5rem;
+  flex: 0 1 auto;
 }
 
 .capacite-cases {
@@ -3251,6 +3206,7 @@ body.mode-jeu input[type="checkbox"].mode-jeu-ok:checked {
 }
 
 .btn-capacite-utiliser {
+  white-space: nowrap;
   background: rgba(201,168,108,0.08);
   border: 1px solid var(--gold-dim);
   border-radius: 4px;
@@ -3266,28 +3222,29 @@ body.mode-jeu input[type="checkbox"].mode-jeu-ok:checked {
 .btn-capacite-utiliser:hover { background: rgba(201,168,108,0.18); }
 .btn-capacite-utiliser:disabled { opacity: 0.4; cursor: default; }
 
-/* Durée / dé / PV temporaires (Mode Édition) */
-.capacite-details-row {
-  display: flex;
+/* Réglages (Mode Édition) */
+.capacite-details-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
   gap: 0.6rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.75rem;
+  margin: 0.6rem 0 0.75rem;
 }
-.capacite-duree-field { flex: 1 1 140px; min-width: 0; }
-.capacite-de-field { flex: 0 0 90px; }
-.capacite-pvtemp-field { flex: 0 0 90px; }
+.capacite-details-grid .fiche-field { grid-column: span 2; min-width: 0; }
+.capacite-details-grid .capacite-champ-large { grid-column: span 3; }
 
-/* Ligne compacte du Mode Jeu : « 1 minute · 1d4 · 4 PV temp. » */
+/* Même détail en Mode Jeu : « Classe · Action · 1 minute · 1d4 · 4 PV temp. » */
 .capacite-infos {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
+  margin: 0.6rem 0;
   font-style: italic;
   font-size: 13px;
   color: var(--text-dim);
 }
-body.mode-jeu .capacite-infos.jeu-only { display: flex !important; }
-body.mode-jeu .capacite-infos.vide { display: none !important; }
+body.mode-jeu .capacite-details-grid,
+body.mode-edition .capacite-infos { display: none; }
 
 .capacite-de-btn {
   background: transparent;
@@ -3323,22 +3280,6 @@ body.mode-jeu input.capacite-depense-input {
 .capacite-depense-input::-webkit-inner-spin-button { display: none; }
 .capacite-depense-input[hidden] { display: none; }
 
-.capacite-categorie-input {
-  flex: 1 1 auto;
-  min-width: 60px;
-  background: transparent;
-  border: none;
-  color: var(--text-dim);
-  font-family: var(--font-body, inherit);
-  font-style: italic;
-  font-size: 13px;
-  letter-spacing: normal;
-  text-transform: none;
-  padding: 0;
-}
-.capacite-categorie-input:focus { outline: none; color: var(--text-bright); }
-.capacite-categorie-input::placeholder { color: var(--text-dim); opacity: 0.7; }
-
 .capacite-description-wrap summary {
   cursor: pointer;
   font-family: var(--font-heading);
@@ -3348,39 +3289,56 @@ body.mode-jeu input.capacite-depense-input {
   color: var(--text-dim);
 }
 
-/* Badge + catégorie vivent dans <summary>, à côté du libellé "Description",
-   pour rester groupés sur la même ligne que le déplié/replié. */
-.capacite-summary-content {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  max-width: 100%;
-  vertical-align: middle;
-}
-
 .capacite-description-input { resize: vertical; min-height: 48px; width: 100%; margin-top: 0.4rem; }
 
-/* Capacité repliée : nom, cases d'utilisation et bouton « Utiliser » */
+/* Ligne d'une capacité : nom, résumé, utilisations (ou « Passif ») */
+.capacite-card.carte-repliable .capacite-header {
+  flex-wrap: nowrap;
+  align-items: center;
+  margin-bottom: 0;
+}
+.capacite-card.carte-repliable .capacite-del-btn { align-self: center; margin-top: 0; }
 .capacite-card.expanded .capacite-header { cursor: pointer; }
-.capacite-card:not(.expanded) { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.6rem; }
-.capacite-card:not(.expanded) .capacite-header { display: contents; }
-.capacite-card:not(.expanded) .capacite-nom-field { order: 1; flex: 1 1 0; }
-.capacite-card:not(.expanded) .capacite-usage-row { order: 2; margin-bottom: 0; gap: 0.5rem; }
-.capacite-card:not(.expanded) .carte-chevron { order: 3; }
-.capacite-card:not(.expanded) .capacite-del-btn { order: 4; align-self: center; margin-top: 0; }
-.capacite-card:not(.expanded) .capacite-nom-field label,
-.capacite-card:not(.expanded) .capacite-max-field,
-.capacite-card:not(.expanded) .capacite-rechargement-field,
-.capacite-card:not(.expanded) .capacite-action-field,
-.capacite-card:not(.expanded) .capacite-usage-label,
-.capacite-card:not(.expanded) .capacite-description-wrap,
-.capacite-card.sans-utilisation:not(.expanded) .capacite-usage-row { display: none; }
-body .capacite-card:not(.expanded) > .edition-only,
-body .capacite-card:not(.expanded) .capacite-infos.jeu-only { display: none !important; }
-@media (max-width: 480px) {
-  /* Cases et bouton passent sous le nom, qui reste lisible en entier */
-  .capacite-card:not(.expanded) .capacite-usage-row { order: 5; flex: 1 1 100%; }
+.capacite-card.carte-repliable .capacite-nom-field { flex-basis: 11rem; }
+/* À l'étroit, le résumé cède sa place avant le nom et les utilisations */
+.capacite-resume {
+  flex: 0 100 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text-dim);
+}
+.capacite-epuise {
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: #D87060;
+}
+.capacite-card:not([data-statut="epuise"]) .capacite-epuise { display: none; }
+.capacite-rechargement-info {
+  white-space: nowrap;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text-dim);
+}
+.capacite-rechargement-info.capacite-passive { color: var(--gold-light); }
+.capacite-card.expanded .capacite-resume,
+.capacite-card.carte-repliable:not(.expanded) .capacite-details-grid,
+.capacite-card.carte-repliable:not(.expanded) .capacite-infos,
+.capacite-card.carte-repliable:not(.expanded) .capacite-description-wrap { display: none; }
+@media (max-width: 700px) {
+  .capacite-details-grid { grid-template-columns: repeat(2, 1fr); }
+  .capacite-details-grid .fiche-field,
+  .capacite-details-grid .capacite-champ-large { grid-column: span 1; }
+  /* Place au nom : le résumé se lit dans le détail, les utilisations passent dessous */
+  .capacite-card.carte-repliable .capacite-header { flex-wrap: wrap; gap: 0.2rem 0.4rem; }
+  .capacite-nom-input { padding-inline: 0.2rem; }
+  .capacite-card.carte-repliable .capacite-nom-field { flex-basis: 7rem; }
+  .capacite-resume { display: none; }
+  .capacite-usage-row { order: 1; margin-left: auto; }
 }
 
 .capacites-footer { margin-top: 0.25rem; }
