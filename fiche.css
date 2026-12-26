@@ -2128,6 +2128,23 @@ body.mode-jeu .arme-card.sans-cond .arme-cond-grid { display: none; }
   body.mode-jeu .arme-card.sans-portee .arme-portee-field { display: none; }
 }
 
+/* Sections du bloc Armes, et cadre d'une arme à plusieurs attaques */
+#armes-container > .bloc-subtitle:first-child { margin-top: 0; }
+.arme-groupe {
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 0.6rem 0.6rem 0.1rem;
+  margin-bottom: 0.75rem;
+}
+.arme-groupe-titre {
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: normal;
+  color: var(--text-main);
+  margin: 0 0 0.5rem 0.4rem;
+}
+.arme-groupe .arme-card { margin-bottom: 0.5rem; }
+
 /* Objet lié, et attaque affichée sur la carte de l'objet */
 .arme-lien-field { margin-bottom: 0.9rem; }
 .arme-card:not(.expanded) .arme-lien-field { display: none !important; }

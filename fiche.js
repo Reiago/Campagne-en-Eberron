@@ -13,7 +13,7 @@ import {
   getCompagnons, addCompagnon, updateCompagnon, deleteCompagnon,
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
-import { modificateur, bonusMaitrise, caCalculee, sommeBonusCA, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme, STATS, STAT_LABELS, COMP_CARAC, normaliserNom, avantageDeCondition, TYPES_DEGATS, TYPES_ARMURE, TAGS_SPECIFIQUES, systemeDuTag } from './calculs.js';
+import { modificateur, bonusMaitrise, caCalculee, sommeBonusCA, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme, attaqueADistance, STATS, STAT_LABELS, COMP_CARAC, normaliserNom, avantageDeCondition, TYPES_DEGATS, TYPES_ARMURE, TAGS_SPECIFIQUES, systemeDuTag } from './calculs.js';
 import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel, journaliserJet, initJournalJets } from './des.js';
 import { initDemandesJoueur } from './demandes-jets.js';
 
@@ -119,6 +119,9 @@ setMode(getMode());
 
 document.getElementById('btn-mode')?.addEventListener('click', () => {
   setMode(getMode() === 'jeu' ? 'edition' : 'jeu');
+  // Une portée ou un libellé modifié peut changer le classement des armes. Il est
+  // refait ici, pas pendant la saisie, pour ne pas déplacer la carte en cours.
+  if (armes.length) remplirArmes();
 });
 
 // ── Journal des jets de dés (session, sans base) ──────────────────────────────
@@ -1025,8 +1028,50 @@ async function lierArme(arme, itemId) {
 // Répercute une modification sur l'autre carte de la même attaque.
 function synchroniserCartesArme(arme, source) {
   document.querySelectorAll(`.arme-card[data-id="${arme.id}"]`).forEach(c => {
-    if (c !== source) c.replaceWith(renderArmeCard(arme, { integree: c.classList.contains('arme-integree') }));
+    if (c !== source) c.replaceWith(renderArmeCard(arme, {
+      integree: c.classList.contains('arme-integree'),
+      groupee: c.classList.contains('arme-groupee'),
+    }));
   });
+}
+
+// Regroupe les attaques par arme (objet lié ; une attaque sans objet reste seule)
+// et range les armes en sections : équipées, corps à corps, jet et distance.
+// Une arme utilisable des deux façons (dague) compte comme corps à corps.
+// Les équipées suivent le même ordre ; à égalité, l'ordre de saisie est gardé.
+function sectionsArmes() {
+  const aDistance = a => attaqueADistance(a, objetDeLArme(a)?.nom || a.nom);
+  const groupes = new Map();
+  armes.forEach(a => {
+    const objet = objetDeLArme(a);
+    const cle = objet?.id ?? a.id;
+    if (!groupes.has(cle)) groupes.set(cle, { objet, attaques: [] });
+    groupes.get(cle).attaques.push(a);
+  });
+  const liste = [...groupes.values()];
+  liste.forEach(g => {
+    g.attaques.sort((a, b) => aDistance(a) - aDistance(b));
+    g.distance = g.attaques.every(aDistance);
+  });
+  liste.sort((a, b) => a.distance - b.distance);
+  return [
+    { titre: 'Équipées', groupes: liste.filter(g => g.objet?.equipe) },
+    { titre: 'Corps à corps', groupes: liste.filter(g => !g.objet?.equipe && !g.distance) },
+    { titre: 'Jet et distance', groupes: liste.filter(g => !g.objet?.equipe && g.distance) },
+  ].filter(s => s.groupes.length);
+}
+
+// Une carte seule, ou un cadre au nom de l'arme si elle a plusieurs attaques.
+function renderGroupeArme({ objet, attaques }) {
+  if (attaques.length === 1) return renderArmeCard(attaques[0]);
+  const groupe = document.createElement('div');
+  groupe.className = 'arme-groupe';
+  const titre = document.createElement('h4');
+  titre.className = 'arme-groupe-titre';
+  titre.dataset.objetId = objet.id;
+  titre.textContent = objet.nom || 'Arme';
+  groupe.append(titre, ...attaques.map(a => renderArmeCard(a, { groupee: true })));
+  return groupe;
 }
 
 function remplirArmes() {
@@ -1040,7 +1085,12 @@ function remplirArmes() {
     empty.textContent = 'Aucune arme — ajoutez-en une en Mode Édition.';
     container.appendChild(empty);
   } else {
-    armes.forEach(arme => container.appendChild(renderArmeCard(arme)));
+    sectionsArmes().forEach(({ titre, groupes }) => {
+      const h = document.createElement('h3');
+      h.className = 'bloc-subtitle';
+      h.textContent = titre;
+      container.append(h, ...groupes.map(renderGroupeArme));
+    });
   }
 
   // onclick : la fonction est rappelée à chaque rechargement de l'équipement.
@@ -1052,9 +1102,11 @@ function remplirArmes() {
       showSave('ok');
       armes.push(created);
       cartesDepliees.add(created.id);
-      const emptyEl = container.querySelector('.armes-empty');
-      if (emptyEl) emptyEl.remove();
-      container.appendChild(renderArmeCard(created));
+      remplirArmes();
+      // La nouvelle carte n'est pas forcément la dernière de la liste.
+      const carte = container.querySelector(`.arme-card[data-id="${created.id}"]`);
+      carte.scrollIntoView({ block: 'center' });
+      carte.querySelector('.arme-nom-input').focus({ preventScroll: true });
     } catch (err) {
       showSave('error');
       console.error(err);
@@ -1064,10 +1116,13 @@ function remplirArmes() {
 
 // integree : carte affichée sur l'objet dans l'équipement (toujours dépliée ;
 // le nom étant celui de l'objet, elle ne montre que le libellé de l'attaque).
-function renderArmeCard(arme, { integree = false } = {}) {
+// groupee : carte du bloc Armes placée sous le nom de l'arme, avec le libellé aussi.
+function renderArmeCard(arme, { integree = false, groupee = false } = {}) {
+  const parLibelle = integree || groupee;
   const card = document.createElement('div');
   card.className = 'arme-card';
   card.classList.toggle('arme-integree', integree);
+  card.classList.toggle('arme-groupee', groupee);
   card.dataset.id = arme.id;
 
   const mId = 'arme-m-' + arme.id + (integree ? '-objet' : '');
@@ -1075,8 +1130,8 @@ function renderArmeCard(arme, { integree = false } = {}) {
   card.innerHTML = `
     <div class="arme-header">
       <div class="fiche-field arme-nom-field">
-        <label>${integree ? 'Libellé (facultatif)' : 'Nom'}</label>
-        <input type="text" class="arme-nom-input" placeholder="${integree ? 'Lancer, à deux mains…' : 'Épée longue'}" />
+        <label>${parLibelle ? 'Libellé (facultatif)' : 'Nom'}</label>
+        <input type="text" class="arme-nom-input" placeholder="${groupee ? 'Attaque' : integree ? 'Lancer, à deux mains…' : 'Épée longue'}" />
       </div>
       <div class="fiche-field arme-carac-field">
         <label>Carac.</label>
@@ -1155,8 +1210,8 @@ function renderArmeCard(arme, { integree = false } = {}) {
 
   // Initialiser les valeurs via propriétés JS (pas d'interpolation HTML)
   const nomInput = card.querySelector('.arme-nom-input');
-  nomInput.value = (integree ? arme.libelle : arme.nom) ?? '';
-  if (!integree && objetDeLArme(arme)) {
+  nomInput.value = (parLibelle ? arme.libelle : arme.nom) ?? '';
+  if (!parLibelle && objetDeLArme(arme)) {
     // Affiché par recalculerArmeCard ; se modifie sur l'objet lui-même.
     nomInput.readOnly = true;
     nomInput.title = 'Nom de l\'objet lié : à modifier dans l\'équipement';
@@ -1200,7 +1255,7 @@ function renderArmeCard(arme, { integree = false } = {}) {
 
   // Champs texte — pas de recalcul nécessaire
   nomInput.addEventListener('input', e => {
-    if (integree) arme.libelle = e.target.value;
+    if (parLibelle) arme.libelle = e.target.value;
     else arme.nom = e.target.value;
     scheduleArmeSave();
   });
@@ -1300,14 +1355,7 @@ function renderArmeCard(arme, { integree = false } = {}) {
       showSave('ok');
       armes = armes.filter(a => a.id !== arme.id);
       if (itemId) { await rafraichirEquipementDepuisDB(); return; }
-      card.remove();
-      const container = document.getElementById('armes-container');
-      if (container && !armes.length) {
-        const empty = document.createElement('p');
-        empty.className = 'armes-empty';
-        empty.textContent = 'Aucune arme — ajoutez-en une en Mode Édition.';
-        container.appendChild(empty);
-      }
+      remplirArmes();
     } catch (err) { showSave('error'); console.error(err); }
   });
 
@@ -1389,7 +1437,7 @@ function recalculerArmeCard(card, arme) {
   const { toucher, bonusDeg, formule, toucherEtats, etatsArme } = calculArme(arme);
   const bonusStr = bonusDeg >= 0 ? '+' + bonusDeg : String(bonusDeg);
 
-  if (!card.classList.contains('arme-integree') && objetDeLArme(arme)) {
+  if (!card.matches('.arme-integree, .arme-groupee') && objetDeLArme(arme)) {
     card.querySelector('.arme-nom-input').value = nomArme(arme);
   }
 
@@ -1430,6 +1478,9 @@ function recalculerArmes() {
   document.querySelectorAll('.arme-card').forEach(card => {
     const arme = armes.find(a => a.id === card.dataset.id);
     if (arme) recalculerArmeCard(card, arme);
+  });
+  document.querySelectorAll('.arme-groupe-titre').forEach(titre => {
+    titre.textContent = equipement.find(o => o.id === titre.dataset.objetId)?.nom || 'Arme';
   });
 }
 
@@ -2091,6 +2142,7 @@ function renderEquipementCard(item) {
       const champs = { ...champsArmure(item), equipe: false };
       await updateEquipement(item.id, champs);
       Object.assign(item, champs);
+      remplirArmes();
     }
     refreshSpecifiques();
     remplirArmurePortee();
@@ -2144,6 +2196,7 @@ function renderEquipementCard(item) {
       await updateEquipement(item.id, { equipe });
       item.equipe = equipe;
       showSave('ok');
+      remplirArmes();
     } catch (err) { showSave('error'); console.error(err); }
     cb.checked = !!item.equipe;
     cb.disabled = false;
@@ -3941,6 +3994,7 @@ async function porterObjet(item, emplacement) {
     if (o && cb) cb.checked = !!o.equipe;
   });
   remplirArmurePortee();
+  remplirArmes(); // un objet peut être à la fois arme et armure
 }
 
 // Le bouclier porté remplace la ligne « Bouclier » des bonus optionnels.
