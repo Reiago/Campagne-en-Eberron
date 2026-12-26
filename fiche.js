@@ -2023,12 +2023,12 @@ function renderEquipementCard(item) {
         <input type="number" class="armure-bonus-input" />
       </div>
       <label class="armure-portee-wrap">
-        <input type="checkbox" class="case-maitrise mode-jeu-ok armure-portee-cb" /> Portée
+        <input type="checkbox" class="case-maitrise mode-jeu-ok armure-portee-cb" /> Équipée
       </label>
     </div>
     <div class="equipement-specifique equipement-attaques" hidden>
       <label class="armure-portee-wrap arme-equipee-wrap">
-        <input type="checkbox" class="case-maitrise mode-jeu-ok arme-equipee-cb" /> Portée
+        <input type="checkbox" class="case-maitrise mode-jeu-ok arme-equipee-cb" /> Équipée
       </label>
       <div class="equipement-attaques-liste"></div>
       <button type="button" class="btn-structurel equipement-ajout-attaque">+ Ajouter une attaque</button>
