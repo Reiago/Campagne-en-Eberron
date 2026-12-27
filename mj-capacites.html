@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    try {
+      var t = localStorage.getItem('eberron-theme');
+      if (t && t !== 'eberron-gold') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
+  <title>Capacités — Eberron</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script type="module" src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Macondo&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="fiche.css" />
+  <link rel="stylesheet" href="mj.css" />
+</head>
+<body>
+
+<div id="mj-menu" class="fiche-topbar"></div>
+
+<main class="container mj-page">
+  <h1>Capacités</h1>
+
+  <p class="mj-aide">
+    Choisissez une race ou une classe pour gérer les capacités qui lui sont associées
+    (format Catégorie / Titre / Valeur, ex. « Augmentation de caractéristiques / Dextérité / +1 »).
+    Ces capacités apparaissent ensuite dans le panneau « Capacités disponibles » de la fiche des
+    personnages ayant choisi cette race/classe.
+  </p>
+  <select id="parent-select" aria-label="Race ou classe">
+    <option value="">— Choisir une race ou une classe —</option>
+  </select>
+
+  <div id="capacites-section" hidden>
+    <div class="ajout-form ajout-form-capacite" id="ajout-capacite-form">
+      <input type="text" id="ajout-cap-categorie" placeholder="Catégorie" />
+      <input type="text" id="ajout-cap-titre" placeholder="Titre" />
+      <input type="text" id="ajout-cap-valeur" placeholder="Valeur" />
+      <input type="number" id="ajout-cap-ordre" step="1" placeholder="Ordre" />
+      <button class="btn-gold" id="btn-ajout-capacite">+ Ajouter</button>
+    </div>
+    <div id="capacites-table" class="table-defile"><p class="loading">Chargement…</p></div>
+  </div>
+</main>
+
+<script type="module">
+  import {
+    getRacesCatalogue, getClassesCatalogue,
+    getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
+    addCapaciteCatalogue, updateCapaciteCatalogue, deleteCapaciteCatalogue,
+  } from './db.js';
+  import { initPageMJ } from './mj-menu.js';
+  import { esc, confirmModal, alertModal } from './mj-commun.js';
+
+  await initPageMJ();
+
+  let races = [];
+  let classes = [];
+  const parentSelect = document.getElementById('parent-select');
+  let capacitesCatalogue = [];
+  let parentActuel = null; // { type: 'race'|'classe', id }
+
+  function renderParentSelect() {
+    const sel = parentSelect;
+    sel.innerHTML = '<option value="">— Choisir une race ou une classe —</option>';
+    if (races.length) {
+      const grp = document.createElement('optgroup');
+      grp.label = 'Races';
+      races.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = 'race:' + r.id;
+        opt.textContent = r.nom;
+        grp.appendChild(opt);
+      });
+      sel.appendChild(grp);
+    }
+    if (classes.length) {
+      const grp = document.createElement('optgroup');
+      grp.label = 'Classes';
+      classes.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = 'classe:' + c.id;
+        opt.textContent = c.nom;
+        grp.appendChild(opt);
+      });
+      sel.appendChild(grp);
+    }
+  }
+
+  async function choisirParent() {
+    const val = parentSelect.value;
+    const section = document.getElementById('capacites-section');
+    if (!val) {
+      section.hidden = true;
+      parentActuel = null;
+      return;
+    }
+    const [type, id] = val.split(':');
+    parentActuel = { type, id };
+    section.hidden = false;
+    await chargerCapacites();
+  }
+
+  parentSelect.addEventListener('change', () => {
+    // Le choix reste dans l'adresse : recharger la page le conserve
+    history.replaceState(null, '', window.location.pathname
+      + (parentSelect.value ? '?' + parentSelect.value.replace(':', '=') : ''));
+    choisirParent();
+  });
+
+  async function chargerCapacites() {
+    const container = document.getElementById('capacites-table');
+    container.innerHTML = '<p class="loading">Chargement…</p>';
+    try {
+      capacitesCatalogue = parentActuel.type === 'race'
+        ? await getCapacitesCatalogueByRace(parentActuel.id)
+        : await getCapacitesCatalogueByClasse(parentActuel.id);
+      renderCapacitesTable();
+    } catch (e) {
+      container.innerHTML = `<p class="error-msg">Erreur : ${e.message}</p>`;
+    }
+  }
+
+  function renderCapacitesTable() {
+    const container = document.getElementById('capacites-table');
+    if (!capacitesCatalogue.length) {
+      container.innerHTML = '<p class="loading">Aucune capacité pour cette race/classe.</p>';
+      return;
+    }
+    container.innerHTML = `
+      <table class="rc-table">
+        <thead><tr><th>Catégorie</th><th>Titre</th><th>Valeur</th><th>Ordre</th><th></th></tr></thead>
+        <tbody>
+          ${capacitesCatalogue.map(cap => `
+            <tr data-id="${cap.id}">
+              <td><input type="text" class="cap-categorie" value="${esc(cap.categorie)}" /></td>
+              <td><input type="text" class="cap-titre" value="${esc(cap.titre)}" /></td>
+              <td><input type="text" class="cap-valeur" value="${esc(cap.valeur)}" /></td>
+              <td><input type="number" step="1" class="cap-ordre" value="${cap.ordre ?? 0}" /></td>
+              <td><button class="btn-del-rc" title="Supprimer">✕</button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+    container.querySelectorAll('tbody tr').forEach(row => {
+      const id = row.dataset.id;
+      const champs = {
+        categorie: row.querySelector('.cap-categorie'),
+        titre: row.querySelector('.cap-titre'),
+        valeur: row.querySelector('.cap-valeur'),
+        ordre: row.querySelector('.cap-ordre'),
+      };
+      let timer = null;
+      const save = () => {
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+          try {
+            const data = {
+              categorie: champs.categorie.value,
+              titre: champs.titre.value,
+              valeur: champs.valeur.value,
+              ordre: Number(champs.ordre.value) || 0,
+            };
+            await updateCapaciteCatalogue(id, data);
+            // Un ajout ou une suppression reconstruit le tableau depuis la liste
+            Object.assign(capacitesCatalogue.find(c => String(c.id) === id) ?? {}, data);
+          } catch (e) { await alertModal('Erreur de sauvegarde : ' + e.message); }
+        }, 500);
+      };
+      Object.values(champs).forEach(input => input.addEventListener('input', save));
+
+      row.querySelector('.btn-del-rc').addEventListener('click', async () => {
+        if (!(await confirmModal('Supprimer cette capacité du catalogue ? Les personnages qui l\'ont déjà ajoutée à leur fiche la conservent, seule la référence au catalogue disparaît.'))) return;
+        try {
+          await deleteCapaciteCatalogue(id);
+          capacitesCatalogue = capacitesCatalogue.filter(c => c.id !== id);
+          renderCapacitesTable();
+        } catch (e) { await alertModal('Erreur : ' + e.message); }
+      });
+    });
+  }
+
+  document.getElementById('btn-ajout-capacite').addEventListener('click', async () => {
+    if (!parentActuel) return;
+    const categorie = document.getElementById('ajout-cap-categorie').value.trim();
+    const titre = document.getElementById('ajout-cap-titre').value.trim();
+    const valeur = document.getElementById('ajout-cap-valeur').value.trim();
+    if (!categorie || !titre || !valeur) { await alertModal('Catégorie, titre et valeur sont obligatoires.'); return; }
+    const data = {
+      categorie, titre, valeur,
+      ordre: Number(document.getElementById('ajout-cap-ordre').value) || 0,
+      race_id: parentActuel.type === 'race' ? parentActuel.id : null,
+      classe_id: parentActuel.type === 'classe' ? parentActuel.id : null,
+    };
+    try {
+      const created = await addCapaciteCatalogue(data);
+      capacitesCatalogue.push(created);
+      renderCapacitesTable();
+      document.getElementById('ajout-cap-categorie').value = '';
+      document.getElementById('ajout-cap-titre').value = '';
+      document.getElementById('ajout-cap-valeur').value = '';
+      document.getElementById('ajout-cap-ordre').value = '';
+    } catch (e) {
+      await alertModal('Erreur : ' + e.message);
+    }
+  });
+
+  try {
+    [races, classes] = await Promise.all([getRacesCatalogue(), getClassesCatalogue()]);
+    renderParentSelect();
+    // Arrivée depuis la page Races ou Classes : ?race=… ou ?classe=…
+    const params = new URLSearchParams(window.location.search);
+    const type = ['race', 'classe'].find(t => params.has(t));
+    if (type) parentSelect.value = `${type}:${params.get(type)}`;
+    if (parentSelect.value) await choisirParent();
+    else parentSelect.value = '';
+  } catch (e) {
+    const erreur = document.createElement('p');
+    erreur.className = 'error-msg';
+    erreur.textContent = 'Erreur : ' + e.message;
+    parentSelect.replaceWith(erreur);
+  }
+</script>
+</body>
+</html>

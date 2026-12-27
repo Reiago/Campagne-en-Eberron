@@ -1,12 +1,13 @@
-// Combat (mj.html) : ordre d'initiative et suivi des tours. Les réponses des joueurs
+// Combat (mj-combat.html) : ordre d'initiative et suivi des tours. Les réponses des joueurs
 // aux demandes d'initiative et les monstres ajoutés par le MJ sont classés du plus
 // haut au plus bas. Les jets des joueurs viennent de la base ; les monstres, les
 // tours joués et le départage des égalités restent dans le navigateur du MJ
-// (localStorage).
+// (localStorage). Une demande d'initiative peut partir de n'importe quelle page du
+// MJ : la fenêtre de demande appelle actualiserCombat() pour tenir l'état à jour.
 
 import { getInitiativesRecentes, annulerDemandesJets, ecouterDemandesJets } from './db.js';
-import { calculerJetConditionnel } from './des.js';
-import { el } from './demandes-jets-mj.js';
+import { calculerJetConditionnel, journaliserJet } from './des.js';
+import { el, modale } from './mj-commun.js';
 
 const CLE = 'mj-initiative';
 const DUREE_MS = 24 * 3600 * 1000;   // comme les demandes de jet
@@ -30,60 +31,76 @@ function lireEtat() {
   };
 }
 
-// Renvoie { relanceCombat(ids) } : vrai si demander l'initiative à ces personnages
-// lancerait un nouveau combat.
-export function initInitiativeMJ({ conteneur, entete, titreRound, btnRound, btnFin, form, erreur, modale }) {
-  let etat = lireEtat();
-  let demandes = [];
+let etat = lireEtat();
+let demandes = [];
+let rendre = () => {};   // la page Combat y branche son affichage
 
-  const enregistrer = () => {
-    try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch { /* reste en mémoire */ }
-    rendre();
-  };
+function enregistrer() {
+  try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch { /* reste en mémoire */ }
+  rendre();
+}
 
-  // Combat en cours, déduit des demandes d'initiative (de la plus ancienne à la plus
-  // récente). Une demande à un personnage déjà classé lance un nouveau combat ;
-  // une demande à des retardataires seulement les ajoute au combat en cours.
-  // Une ligne annulée ne compte pas comme classée.
-  function combat() {
-    const groupes = new Map();
-    demandes.forEach(d => {
-      if (etat.depuis && d.created_at <= etat.depuis) return;
-      if (!groupes.has(d.groupe_id)) groupes.set(d.groupe_id, []);
-      groupes.get(d.groupe_id).push(d);
-    });
-    let debut = null;
-    let parPerso = new Map();
-    [...groupes].reverse().forEach(([groupeId, rangees]) => {
-      if (debut === null || rangees.some(d => parPerso.has(d.personnage_id))) {
-        debut = groupeId;
-        parPerso = new Map();
-      }
-      rangees.filter(d => d.statut !== 'annule').forEach(d => parPerso.set(d.personnage_id, d));
-    });
-    return { debut, demandes: [...parPerso.values()] };
-  }
+// L'état a pu changer dans un autre onglet, ou sur une autre page avant un retour
+// en arrière du navigateur
+const relireEtat = () => { etat = lireEtat(); rendre(); };
+window.addEventListener('storage', e => { if (e.key === CLE) relireEtat(); });
+window.addEventListener('pageshow', e => { if (e.persisted) relireEtat(); });
 
-  // Un joueur qui n'avait pas répondu ne doit pas garder à l'écran la demande
-  // d'un combat terminé.
-  function annulerEnAttente(estAncienne) {
-    const groupes = new Set(demandes.filter(d => d.statut === 'en_attente' && estAncienne(d)).map(d => d.groupe_id));
-    groupes.forEach(id => annulerDemandesJets(id).catch(err => console.warn('[combat]', err.message)));
-  }
-
-  // Nouveau combat : on repart sans les monstres ni les tours du précédent. Les
-  // monstres préparés avant la première demande d'initiative sont gardés.
-  function suivreCombat() {
-    const { debut } = combat();
-    if (!debut || debut === etat.combat) return;
-    if (etat.combat) {
-      const { created_at } = demandes.find(d => d.groupe_id === debut);
-      annulerEnAttente(d => d.created_at < created_at);
+// Combat en cours, déduit des demandes d'initiative (de la plus ancienne à la plus
+// récente). Une demande à un personnage déjà classé lance un nouveau combat ;
+// une demande à des retardataires seulement les ajoute au combat en cours.
+// Une ligne annulée ne compte pas comme classée.
+function combat() {
+  const groupes = new Map();
+  demandes.forEach(d => {
+    if (etat.depuis && d.created_at <= etat.depuis) return;
+    if (!groupes.has(d.groupe_id)) groupes.set(d.groupe_id, []);
+    groupes.get(d.groupe_id).push(d);
+  });
+  let debut = null;
+  let parPerso = new Map();
+  [...groupes].reverse().forEach(([groupeId, rangees]) => {
+    if (debut === null || rangees.some(d => parPerso.has(d.personnage_id))) {
+      debut = groupeId;
+      parPerso = new Map();
     }
-    etat = etat.combat ? { ...etatVide(), depuis: etat.depuis, combat: debut } : { ...etat, combat: debut };
-    enregistrer();
-  }
+    rangees.filter(d => d.statut !== 'annule').forEach(d => parPerso.set(d.personnage_id, d));
+  });
+  return { debut, demandes: [...parPerso.values()] };
+}
 
+// Un joueur qui n'avait pas répondu ne doit pas garder à l'écran la demande
+// d'un combat terminé.
+function annulerEnAttente(estAncienne) {
+  const groupes = new Set(demandes.filter(d => d.statut === 'en_attente' && estAncienne(d)).map(d => d.groupe_id));
+  groupes.forEach(id => annulerDemandesJets(id).catch(err => console.warn('[combat]', err.message)));
+}
+
+// Nouveau combat : on repart sans les monstres ni les tours du précédent. Les
+// monstres préparés avant la première demande d'initiative sont gardés.
+function suivreCombat() {
+  const { debut } = combat();
+  if (!debut || debut === etat.combat) return;
+  if (etat.combat) {
+    const { created_at } = demandes.find(d => d.groupe_id === debut);
+    annulerEnAttente(d => d.created_at < created_at);
+  }
+  etat = etat.combat ? { ...etatVide(), depuis: etat.depuis, combat: debut } : { ...etat, combat: debut };
+  enregistrer();
+}
+
+export async function actualiserCombat() {
+  demandes = await getInitiativesRecentes();
+  suivreCombat();
+  rendre();
+}
+
+// Demander l'initiative à ces personnages lancerait-il un nouveau combat ?
+// (d'après la dernière lecture d'actualiserCombat)
+export const relanceCombat = ids => combat().demandes.some(d => ids.includes(d.personnage_id));
+
+// Affichage et commandes de la page Combat
+export function initInitiativeMJ({ conteneur, entete, titreRound, btnRound, btnFin, form, erreur }) {
   function lignes() {
     const joueurs = combat().demandes.map(d => ({
       id: d.personnage_id, nom: d.personnage?.nom || '(sans nom)', joueur: true,
@@ -100,7 +117,7 @@ export function initInitiativeMJ({ conteneur, entete, titreRound, btnRound, btnF
     return { classes, attente: tous.filter(l => l.total === null) };
   }
 
-  function rendre() {
+  rendre = () => {
     const { classes, attente } = lignes();
     entete.hidden = !classes.length && !attente.length;
     if (entete.hidden) {
@@ -153,7 +170,7 @@ export function initInitiativeMJ({ conteneur, entete, titreRound, btnRound, btnF
       if (l === actif) li.setAttribute('aria-current', 'true');
       return li;
     })));
-  }
+  };
 
   form.addEventListener('submit', e => {
     e.preventDefault();
@@ -166,6 +183,7 @@ export function initInitiativeMJ({ conteneur, entete, titreRound, btnRound, btnF
     montrer('');
     const jet = total.value === '' ? calculerJetConditionnel(Number(bonus.value))
       : { total: Number(total.value), detail: 'Initiative fixée' };
+    if (total.value === '') journaliserJet({ ...jet, label: `${nom.value.trim()} : Initiative` });
     etat.monstres.push({ id: `m${Date.now()}-${Math.random()}`, nom: nom.value.trim(), total: jet.total, detail: jet.detail, t: Date.now() });
     enregistrer();
     form.reset();
@@ -194,13 +212,5 @@ export function initInitiativeMJ({ conteneur, entete, titreRound, btnRound, btnF
   });
 
   rendre();
-  ecouterDemandesJets('initiative', async () => {
-    demandes = await getInitiativesRecentes();
-    suivreCombat();
-    rendre();
-  });
-
-  return {
-    relanceCombat: ids => combat().demandes.some(d => ids.includes(d.personnage_id)),
-  };
+  ecouterDemandesJets('initiative', actualiserCombat);
 }

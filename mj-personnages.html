@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    try {
+      var t = localStorage.getItem('eberron-theme');
+      if (t && t !== 'eberron-gold') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
+  <title>Personnages — Eberron</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script type="module" src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Macondo&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="fiche.css" />
+  <link rel="stylesheet" href="mj.css" />
+</head>
+<body>
+
+<div id="mj-menu" class="fiche-topbar"></div>
+
+<main class="container mj-page">
+  <h1>Personnages</h1>
+
+  <div class="mj-transfert">
+    <button type="button" class="btn-mj" id="btn-export-fiches">⇩ Exporter des fiches</button>
+    <button type="button" class="btn-mj" id="btn-import-fiches">⇧ Importer des fiches…</button>
+    <input type="file" id="input-import-fiches" accept=".json,application/json" hidden />
+    <span class="mj-statut" id="mj-statut" hidden></span>
+  </div>
+  <div class="perso-grid" id="perso-grid">
+    <p class="loading">Chargement des personnages…</p>
+  </div>
+</main>
+
+<script type="module">
+  import { getAllPersonnages, createPersonnage, deletePersonnage } from './db.js';
+  import {
+    exporterFiche, exporterFiches, importerFiche, lireFichiers,
+    nomFichierExportGroupe, telechargerJSON, FORMAT_GROUPE, VERSION,
+  } from './fiche-transfert.js';
+  import { initPageMJ } from './mj-menu.js';
+  import { el, esc, modale, confirmModal, alertModal } from './mj-commun.js';
+
+  await initPageMJ();
+
+  const ICON_TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+    <path d="M10 11v6"/><path d="M14 11v6"/></svg>`;
+
+  const ICON_PLUS = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <circle cx="24" cy="24" r="21"/><path d="M24 14v20"/><path d="M14 24h20"/></svg>`;
+
+  // ── Liste des personnages ──
+  const grid = document.getElementById('perso-grid');
+  let personnages = [];
+
+  function render() {
+    const cartes = personnages.map(p => `
+      <div class="perso-item">
+        <a class="perso-card" href="fiche.html?id=${p.id}">
+          <div class="perso-nom">${esc(p.nom) || '(sans nom)'}</div>
+          <div class="perso-info">${esc(p.classe?.nom) || '—'}${p.race?.nom ? ' · ' + esc(p.race.nom) : ''}</div>
+          <div class="perso-niveau">Niveau ${p.niveau ?? '?'}</div>
+        </a>
+        <button type="button" class="perso-delete" data-id="${p.id}"
+                title="Supprimer ce personnage" aria-label="Supprimer ${esc(p.nom) || 'ce personnage'}">${ICON_TRASH}</button>
+      </div>
+    `).join('');
+    grid.innerHTML = cartes + `
+      <button type="button" class="perso-add" id="perso-add"
+              title="Créer un personnage" aria-label="Créer un personnage">${ICON_PLUS}</button>`;
+  }
+
+  grid.addEventListener('click', async (e) => {
+    const del = e.target.closest('.perso-delete');
+    if (del) {
+      const perso = personnages.find(p => p.id === del.dataset.id);
+      if (!perso) return;
+      const nom = perso.nom || '(sans nom)';
+      const ok = await confirmModal(
+        `Supprimer définitivement « ${nom} » ? Toute sa fiche (caractéristiques, équipement, sorts, capacités…) sera effacée. Cette action est irréversible.`
+      );
+      if (!ok) return;
+      del.disabled = true;
+      try {
+        await deletePersonnage(perso.id);
+        personnages = personnages.filter(p => p.id !== perso.id);
+        render();
+      } catch (err) {
+        del.disabled = false;
+        await alertModal(`Impossible de supprimer « ${nom} » : ${err.message}`);
+      }
+      return;
+    }
+
+    const add = e.target.closest('.perso-add');
+    if (add) {
+      add.disabled = true;
+      try {
+        const perso = await createPersonnage();
+        window.location.href = `fiche.html?id=${perso.id}`;
+      } catch (err) {
+        add.disabled = false;
+        await alertModal(`Impossible de créer le personnage : ${err.message}`);
+      }
+    }
+  });
+
+  // ── Export / import groupé ──
+  const btnExport = document.getElementById('btn-export-fiches');
+  const btnImport = document.getElementById('btn-import-fiches');
+  const inputImport = document.getElementById('input-import-fiches');
+  const statut = document.getElementById('mj-statut');
+
+  const setStatut = (texte, erreur = false) => {
+    statut.textContent = texte;
+    statut.classList.toggle('erreur', erreur);
+    statut.hidden = !texte;
+  };
+  const occupe = actif => { btnExport.disabled = actif; btnImport.disabled = actif; };
+
+  const descriptionPerso = p => [p.classe?.nom, p.race?.nom, p.niveau ? `niveau ${p.niveau}` : null]
+    .filter(Boolean).join(' · ');
+
+  // Export : cocher les fiches, puis un seul fichier JSON
+  btnExport.addEventListener('click', async () => {
+    if (!personnages.length) {
+      await alertModal('Aucun personnage à exporter.');
+      return;
+    }
+    const cases = personnages.map(p => el('input', { type: 'checkbox', checked: true, value: p.id }));
+    const liste = el('ul', { className: 'modal-liste' }, ...personnages.map((p, i) => el('li', {},
+      el('label', {}, cases[i], el('span', {},
+        el('span', { className: 'ligne-nom', textContent: p.nom || '(sans nom)' }),
+        el('span', { className: 'ligne-sous', textContent: descriptionPerso(p) || '—' }))))));
+    const toutes = el('button', { type: 'button', className: 'btn-lien', textContent: 'Tout cocher' });
+    const aucune = el('button', { type: 'button', className: 'btn-lien', textContent: 'Tout décocher' });
+    toutes.addEventListener('click', () => cases.forEach(c => { c.checked = true; }));
+    aucune.addEventListener('click', () => cases.forEach(c => { c.checked = false; }));
+
+    const ok = await modale({
+      titre: 'Exporter des fiches',
+      contenu: el('div', {},
+        el('p', { textContent: 'Les fiches cochées seront enregistrées dans un seul fichier JSON.' }),
+        el('p', {}, toutes, ' · ', aucune),
+        liste),
+      boutons: [
+        { label: 'Exporter', classe: 'btn-modal-primary', valeur: true },
+        { label: 'Annuler', classe: 'btn-modal-cancel', valeur: null },
+      ],
+      valider: () => (cases.some(c => c.checked) ? null : 'Cochez au moins une fiche.'),
+    });
+    if (!ok) return;
+
+    const ids = cases.filter(c => c.checked).map(c => c.value);
+    occupe(true);
+    setStatut(`Export de ${ids.length} fiche${ids.length > 1 ? 's' : ''}…`);
+    try {
+      const data = await exporterFiches(ids);
+      telechargerJSON(data, nomFichierExportGroupe(data));
+      setStatut(`Exporté : ${nomFichierExportGroupe(data)}`);
+    } catch (err) {
+      setStatut('Export impossible : ' + err.message, true);
+    } finally {
+      occupe(false);
+    }
+  });
+
+  // Import : pour chaque fiche du fichier, remplacer la fiche du même nom,
+  // en créer une nouvelle, ou l'ignorer
+  btnImport.addEventListener('click', () => inputImport.click());
+
+  const normNom = s => String(s ?? '').trim().toLocaleLowerCase('fr');
+
+  inputImport.addEventListener('change', async () => {
+    const fichier = inputImport.files[0];
+    inputImport.value = '';
+    if (!fichier) return;
+    setStatut('');
+
+    let fiches;
+    try {
+      if (fichier.size > 50 * 1024 * 1024) throw new Error('Fichier trop volumineux (plus de 50 Mo).');
+      let brut;
+      try { brut = JSON.parse(await fichier.text()); }
+      catch { throw new Error('Ce fichier n\'est pas un fichier JSON lisible.'); }
+      fiches = lireFichiers(brut);
+    } catch (err) {
+      await alertModal(err.message);
+      return;
+    }
+
+    try { personnages = await getAllPersonnages(); render(); } catch { /* liste déjà affichée */ }
+
+    const selects = fiches.map(f => {
+      const homonymes = personnages.filter(p => normNom(p.nom) === normNom(f.personnage.nom));
+      const options = homonymes.map(p => el('option', {
+        value: 'remplacer:' + p.id,
+        textContent: homonymes.length > 1
+          ? `Remplacer « ${p.nom} » (${descriptionPerso(p) || 'fiche existante'})`
+          : `Remplacer la fiche existante${p.user_id ? ' (le compte joueur lié est conservé)' : ''}`,
+      }));
+      options.push(el('option', { value: 'creer', textContent: 'Créer une nouvelle fiche' }));
+      options.push(el('option', { value: 'ignorer', textContent: 'Ne pas importer' }));
+      return el('select', {}, ...options);
+    });
+    const liste = el('ul', { className: 'modal-liste' }, ...fiches.map((f, i) => el('li', {},
+      el('span', { className: 'ligne-nom', textContent: f.personnage.nom || '(sans nom)' }),
+      el('span', { className: 'ligne-sous', textContent: descriptionPerso(f.personnage) || '—' }),
+      selects[i])));
+    const caseSauvegarde = el('input', { type: 'checkbox', checked: true });
+
+    const ok = await modale({
+      titre: `Importer ${fiches.length} fiche${fiches.length > 1 ? 's' : ''}`,
+      contenu: el('div', {},
+        el('p', { textContent: 'Une fiche remplacée perd tout son contenu actuel (identité, caractéristiques, '
+          + 'équipement, sorts, capacités, notes…). Une fiche sans homonyme sur le site est créée.' }),
+        liste,
+        el('label', { className: 'modal-option' }, caseSauvegarde,
+          'Télécharger d\'abord une sauvegarde des fiches remplacées')),
+      boutons: [
+        { label: 'Importer', classe: 'btn-modal-primary', valeur: true },
+        { label: 'Annuler', classe: 'btn-modal-cancel', valeur: null },
+      ],
+      valider: () => {
+        const choix = selects.map(s => s.value);
+        if (choix.every(c => c === 'ignorer')) return 'Aucune fiche à importer.';
+        const cibles = choix.filter(c => c.startsWith('remplacer:'));
+        if (new Set(cibles).size !== cibles.length) {
+          return 'Deux fiches du fichier remplaceraient la même fiche : choisissez « Créer » pour l\'une d\'elles.';
+        }
+        return null;
+      },
+    });
+    if (!ok) return;
+
+    const plan = fiches.map((data, i) => {
+      const choix = selects[i].value;
+      return { data, choix, cible: choix.startsWith('remplacer:') ? choix.slice('remplacer:'.length) : null };
+    }).filter(p => p.choix !== 'ignorer');
+
+    occupe(true);
+    const resultats = [];
+    try {
+      // Fiches actuelles des cibles : sauvegarde et remise en état en cas d'échec
+      const avants = new Map();
+      const aRemplacer = plan.filter(p => p.cible);
+      for (const [i, p] of aRemplacer.entries()) {
+        setStatut(`Lecture des fiches à remplacer (${i + 1}/${aRemplacer.length})…`);
+        avants.set(p.cible, await exporterFiche(p.cible));
+      }
+      if (caseSauvegarde.checked && avants.size) {
+        const sauvegarde = { format: FORMAT_GROUPE, version: VERSION, exporte_le: new Date().toISOString(),
+          fiches: [...avants.values()] };
+        telechargerJSON(sauvegarde, nomFichierExportGroupe(sauvegarde).replace(/\.json$/, '-sauvegarde.json'));
+      }
+
+      for (const [i, p] of plan.entries()) {
+        const nom = p.data.personnage.nom || '(sans nom)';
+        setStatut(`Import ${i + 1}/${plan.length} : ${nom}…`);
+        let creeId = null;
+        try {
+          let cible = p.cible;
+          if (!cible) {
+            creeId = (await createPersonnage({ nom })).id;
+            cible = creeId;
+          }
+          const avertissements = await importerFiche(cible, p.data, avants.get(cible) ?? null);
+          resultats.push({ nom, ok: true, texte: p.cible ? 'remplacée' : 'créée', avertissements });
+        } catch (err) {
+          // Une fiche créée pour l'occasion ne doit pas rester à moitié remplie
+          if (creeId) { try { await deletePersonnage(creeId); } catch { /* au mieux */ } }
+          resultats.push({ nom, ok: false, texte: err.message, avertissements: [] });
+        }
+      }
+    } catch (err) {
+      resultats.push({ nom: 'Import interrompu', ok: false, texte: err.message, avertissements: [] });
+    } finally {
+      occupe(false);
+    }
+
+    try { personnages = await getAllPersonnages(); render(); } catch { /* au mieux */ }
+    const echecs = resultats.filter(r => !r.ok).length;
+    setStatut(echecs ? `Import terminé avec ${echecs} erreur${echecs > 1 ? 's' : ''}.` : 'Import terminé.', echecs > 0);
+
+    await modale({
+      titre: echecs ? 'Import terminé, avec des erreurs' : 'Import terminé',
+      contenu: el('ul', { className: 'modal-liste' }, ...resultats.map(r => el('li', {},
+        el('span', { className: r.ok ? 'ok' : 'ko', textContent: r.ok ? '✓ ' : '✗ ' }),
+        el('span', { className: 'ligne-nom', textContent: r.nom }),
+        ` : ${r.texte}`,
+        ...r.avertissements.map(a => el('span', { className: 'ligne-sous', textContent: a }))))),
+      boutons: [{ label: 'OK', classe: 'btn-modal-cancel', valeur: true }],
+    });
+  });
+
+  try {
+    personnages = await getAllPersonnages();
+    render();
+  } catch (e) {
+    grid.innerHTML = `<p class="error-msg">Erreur : ${esc(e.message)}</p>`;
+  }
+</script>
+</body>
+</html>

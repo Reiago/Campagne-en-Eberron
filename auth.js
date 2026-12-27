@@ -2,7 +2,7 @@ import { supabase } from './supabase_config.js';
 
 // Pages publiques : Accueil, BD, Relations (et comptes rendus de session).
 // Pages réservées aux comptes connectés (joueurs, MJ) : Fiche, Paramètres.
-// Pages réservées au MJ : Maître du jeu, bases d'équipement, races & classes.
+// Pages réservées au MJ : mj.html et les pages listées dans mj-menu.js.
 
 // Page à rouvrir après la connexion. Gardée en sessionStorage plutôt qu'en ?next=,
 // car certains serveurs (npx serve) perdent la query string en redirigeant login.html → /login.

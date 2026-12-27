@@ -5009,7 +5009,7 @@ function afficherSansPersonnage(estMJ) {
   const main = document.getElementById('fiche-main');
   if (!main) return;
   main.innerHTML = estMJ
-    ? '<div class="bloc-a-venir">Ce compte est un compte de maître du jeu : aucun personnage ne lui est associé. Les fiches des joueurs s\'ouvrent depuis la page <a href="mj.html">Maître du jeu</a>.</div>'
+    ? '<div class="bloc-a-venir">Ce compte est un compte de maître du jeu : aucun personnage ne lui est associé. Les fiches des joueurs s\'ouvrent depuis la page <a href="mj-personnages.html">Personnages</a> du maître du jeu.</div>'
     : '<div class="bloc-a-venir">Pour le moment, le maître du jeu n\'a pas encore associé de personnage à votre compte.<br>Votre fiche apparaîtra ici dès que ce sera fait.</div>';
 }
 
