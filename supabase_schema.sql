@@ -82,7 +82,7 @@ CREATE TABLE capacites_catalogue (
 
 -- Liste officielle imposée par la campagne (issue #30) — le contenu des
 -- capacités associées à chaque race/classe reste à saisir via la page MJ
--- races-classes-base.html, capacites_catalogue démarre vide.
+-- mj-capacites.html, capacites_catalogue démarre vide.
 INSERT INTO races_catalogue (nom, ordre) VALUES
   ('Changelin', 1), ('Demi elfe', 2), ('Demi orc', 3), ('Drakeide', 4), ('Elfe', 5),
   ('Féral', 6), ('Forgelier', 7), ('Gnome', 8), ('Hobbit', 9), ('Humain', 10),

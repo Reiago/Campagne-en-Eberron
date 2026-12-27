@@ -182,9 +182,11 @@ export async function initDemandesJoueur(user) {
         });
         enAttente = enAttente.filter(d => d.id !== demande.id);
         if (retour) {
+          // Même `id` que dans le journal du MJ : un MJ qui joue aussi ne voit pas son jet en double
+          const id = 'demande-' + demande.id;
           journaliserJet(demande.secret
-            ? { label: demande.libelle + ' (jet secret)', detail: 'Résultat connu du MJ seul', total: '—' }
-            : { label: demande.libelle + ' (demande du MJ)', detail: reponse.detail,
+            ? { id, label: demande.libelle + ' (jet secret)', detail: 'Résultat connu du MJ seul', total: '—' }
+            : { id, label: demande.libelle + ' (demande du MJ)', detail: reponse.detail,
               total: reponse.resultat, classe: reponse.classe });
         }
         montrerResultat(demande, reponse, retour);

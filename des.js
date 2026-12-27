@@ -230,12 +230,21 @@ export function viderJournal() {
   ecrireJournal([]);
 }
 
-// Branche le bouton d'ouverture et la modale du journal.
-export function initJournalJets({ bouton, modale, liste, btnVider, btnFermer, compteur }) {
+// Branche le bouton d'ouverture et la modale du journal. `autresJets` ({ lire,
+// vider }) mêle aux jets de l'onglet ceux d'une autre source : les réponses des
+// joueurs, côté MJ. Renvoie { rendre }, à appeler quand cette source change.
+export function initJournalJets({ bouton, modale, liste, btnVider, btnFermer, compteur, autresJets = null }) {
   if (!bouton || !modale || !liste) return;
 
+  const lireTout = () => {
+    if (!autresJets) return lireJournal();
+    const autres = autresJets.lire();
+    const ids = new Set(autres.map(j => j.id));
+    return [...autres, ...lireJournal().filter(j => !ids.has(j.id))].sort((a, b) => b.t - a.t);
+  };
+
   const rendre = () => {
-    const jets = lireJournal();
+    const jets = lireTout();
     if (compteur) {
       compteur.textContent = jets.length ? String(jets.length) : '';
       compteur.hidden = !jets.length;
@@ -262,9 +271,10 @@ export function initJournalJets({ bouton, modale, liste, btnVider, btnFermer, co
 
   bouton.addEventListener('click', () => { rendre(); modale.hidden = false; btnFermer?.focus(); });
   btnFermer?.addEventListener('click', fermer);
-  btnVider?.addEventListener('click', () => viderJournal());
+  btnVider?.addEventListener('click', () => { autresJets?.vider(); viderJournal(); });
   modale.addEventListener('click', e => { if (e.target === modale) fermer(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modale.hidden) fermer(); });
   document.addEventListener(JOURNAL_EVENT, rendre);
   rendre();
+  return { rendre };
 }

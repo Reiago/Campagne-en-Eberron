@@ -1,7 +1,10 @@
-// Demandes de jet, côté MJ (mj.html) : formulaire de demande et suivi des
-// résultats en direct. Côté joueur : demandes-jets.js.
+// Demandes de jet, côté MJ : fenêtre ouverte depuis la barre du haut de toutes ses
+// pages (mj-menu.js), avec le formulaire de demande et les résultats en direct.
+// Côté joueur : demandes-jets.js.
 
-import { addDemandesJets, annulerDemandesJets, getDemandesRecentes, ecouterDemandesJets } from './db.js';
+import { addDemandesJets, annulerDemandesJets, getAllPersonnages, getDemandesRecentes, ecouterDemandesJets } from './db.js';
+import { actualiserCombat, relanceCombat } from './initiative-mj.js';
+import { auPremierPlan, el } from './mj-commun.js';
 import { STATS, STAT_LABELS, COMP_LABELS } from './calculs.js';
 import { analyserFormule } from './des.js';
 
@@ -13,26 +16,111 @@ const TYPES = {
   libre: 'Autre jet (formule de dés)',
 };
 
-export const el = (tag, props = {}, ...enfants) => {
-  const n = Object.assign(document.createElement(tag), props);
-  n.append(...enfants.filter(e => e != null));
-  return n;
-};
+// Identifiants de résultats gardés dans le navigateur : ceux que le MJ a vus (pour
+// le compteur du bouton) et ceux qu'il a retirés du journal. null : jamais écrit.
+const CLE_VUS = 'mj-demandes-vues';
+const CLE_RETIRES = 'mj-journal-retires';
+function lireIds(cle) {
+  try {
+    const ids = JSON.parse(localStorage.getItem(cle));
+    return Array.isArray(ids) ? new Set(ids) : null;
+  } catch { return null; }
+}
+function ecrireIds(cle, ids) {
+  try { localStorage.setItem(cle, JSON.stringify(ids)); } catch { /* stockage plein ou bloqué */ }
+}
 
-// `modale` : fonction transfertModal() de mj.html ; `lirePersonnages` renvoie la
-// liste à jour des personnages de la page ; `relanceCombat(ids)` dit si leur
-// demander l'initiative lancerait un nouveau combat (initiative-mj.js).
-export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonnages, relanceCombat }) {
+// `bouton` ouvre la fenêtre (formulaire, puis résultats en dessous) ; `compteur`
+// signale les résultats pas encore vus ; `surChangement` est appelée quand la liste
+// des demandes a été relue. Renvoie :
+// - ouvrir({ type, tous }) : type de jet présélectionné, tous les joueurs cochés
+// - journal : les résultats des joueurs, pour initJournalJets (des.js)
+// - demarrer() : lance l'écoute des réponses
+export function initDemandesMJ({ bouton, compteur, surChangement }) {
+  let demandes = [];
+  let lues = false;    // la liste a été lue au moins une fois
+  const faites = () => demandes.filter(d => d.statut === 'fait');
+
+  // ── Fenêtre ──
+  const zoneForm = el('div');
+  const titreResultats = el('h3', { className: 'section-label', textContent: 'Résultats' });
+  const conteneur = el('div', { className: 'dj-mj-liste' });
+  conteneur.setAttribute('aria-live', 'polite');
+  const corps = el('div', { className: 'dj-mj-corps' }, zoneForm, titreResultats, conteneur);
+  const statut = el('span', { className: 'mj-statut', hidden: true });
+  statut.setAttribute('role', 'status');
+  const btnEnvoyer = el('button', { type: 'button', className: 'btn-modal-primary', textContent: 'Envoyer la demande' });
+  const btnFermer = el('button', { type: 'button', className: 'btn-modal-cancel', textContent: 'Fermer' });
+  const box = el('div', { className: 'modal-box dj-mj-fenetre', tabIndex: -1 },
+    el('h2', { className: 'modal-titre', id: 'dj-mj-fenetre-titre', textContent: 'Demander un jet' }),
+    corps,
+    el('div', { className: 'modal-actions dj-mj-pied' }, statut, btnEnvoyer, btnFermer));
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-labelledby', 'dj-mj-fenetre-titre');
+  const overlay = el('div', { className: 'modal-overlay', hidden: true }, box);
+  document.body.append(overlay);
+
   const setStatut = (texte, erreur = false) => {
     statut.textContent = texte;
     statut.classList.toggle('erreur', erreur);
     statut.hidden = !texte;
   };
+  const montrerResultats = () => titreResultats.scrollIntoView({ block: 'start' });
 
-  bouton.addEventListener('click', async () => {
+  let ouverture = 0;   // ignore un chargement terminé après une nouvelle ouverture
+  let envoyer = null;  // envoi du formulaire affiché
+  let focusAvant = null;
+
+  function fermer() {
+    overlay.hidden = true;
+    envoyer = null;
+    ouverture += 1;
+    if (focusAvant?.isConnected) focusAvant.focus();
+  }
+  btnFermer.addEventListener('click', fermer);
+  btnEnvoyer.addEventListener('click', () => envoyer?.());
+  // Un message d'envoi ou de refus ne vaut plus dès que le formulaire change
+  zoneForm.addEventListener('input', () => setStatut(''));
+  overlay.addEventListener('click', e => { if (e.target === overlay) fermer(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && auPremierPlan(overlay)) fermer(); });
+
+  async function ouvrir({ type: typeInitial = 'competence', tous: tousCoches = false } = {}) {
+    const numero = ++ouverture;
+    const nouveaux = nbNouveaux();
+    focusAvant = document.activeElement;
+    envoyer = null;
+    btnEnvoyer.disabled = true;
+    setStatut('');
+    zoneForm.replaceChildren(el('p', { className: 'loading', textContent: 'Chargement des personnages…' }));
+    overlay.hidden = false;
+    corps.scrollTop = 0;
+    box.focus();
+    marquerVus();
+
+    let personnages;
+    try {
+      // Le combat sert à l'avertissement d'une nouvelle initiative ; il est relu à l'envoi
+      [personnages] = await Promise.all([getAllPersonnages(), actualiserCombat().catch(() => {})]);
+    } catch (err) {
+      if (numero === ouverture) {
+        zoneForm.replaceChildren(el('p', { className: 'error-msg', textContent: 'Personnages indisponibles : ' + err.message }));
+      }
+      return;
+    }
+    if (numero !== ouverture) return;
+    afficherFormulaire(personnages, typeInitial, tousCoches);
+    btnEnvoyer.disabled = false;
+    // Ouverte pour lire de nouveaux résultats, plutôt que pour une demande préremplie
+    if (nouveaux && !tousCoches) montrerResultats();
+  }
+  bouton.addEventListener('click', () => ouvrir());
+
+  function afficherFormulaire(tousLesPersos, typeInitial, tousCoches) {
     // Les personnages joués d'abord : les autres ne peuvent pas recevoir de demande
-    const personnages = [...lirePersonnages()].sort((a, b) => !!b.user_id - !!a.user_id);
-    const cases = personnages.map(p => el('input', { type: 'checkbox', value: p.id, disabled: !p.user_id }));
+    const personnages = [...tousLesPersos].sort((a, b) => !!b.user_id - !!a.user_id);
+    const cases = personnages.map(p => el('input', { type: 'checkbox', value: p.id, disabled: !p.user_id,
+      checked: tousCoches && !!p.user_id }));
     const liste = el('ul', { className: 'modal-liste dj-mj-persos' }, ...personnages.map((p, i) => el('li', {},
       el('label', {}, cases[i], el('span', {},
         el('span', { className: 'ligne-nom', textContent: p.nom || '(sans nom)' }),
@@ -47,6 +135,7 @@ export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonna
 
     const options = entrees => entrees.map(([value, textContent]) => el('option', { value, textContent }));
     const type = el('select', { id: 'dj-type' }, ...options(Object.entries(TYPES)));
+    type.value = typeInitial;
     const comp = el('select', { id: 'dj-comp' }, ...options(Object.entries(COMP_LABELS)));
     comp.value = 'perception';
     const stat = el('select', { id: 'dj-stat' }, ...options(STATS.map(s => [s, STAT_LABELS[s]])));
@@ -83,60 +172,75 @@ export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonna
     dd.addEventListener('input', majChamps);
     majChamps();
 
-    const ok = await modale({
-      titre: 'Demander un jet',
-      contenu: el('div', {},
-        el('p', { className: 'dj-mj-qui' }, 'À qui ? ', tous), liste,
-        champ('Type de jet', type), cComp, cStat, cFormule, cIntitule, avisCombat,
-        cDd, oDdVisible, oSecret,
-        champ('Message aux joueurs (facultatif)', message)),
-      boutons: [
-        { label: 'Envoyer la demande', classe: 'btn-modal-primary', valeur: true },
-        { label: 'Annuler', classe: 'btn-modal-cancel', valeur: null },
-      ],
-      valider: () => {
-        if (!cases.some(c => c.checked)) return 'Cochez au moins un personnage.';
-        if (type.value === 'libre' && !analyserFormule(formule.value)?.des.length) {
-          return 'Formule de dés non reconnue. Exemples : 1d20, 2d6+3.';
+    zoneForm.replaceChildren(
+      el('p', { className: 'dj-mj-qui' }, 'À qui ? ', tous), liste,
+      champ('Type de jet', type), cComp, cStat, cFormule, cIntitule, avisCombat,
+      cDd, oDdVisible, oSecret,
+      champ('Message aux joueurs (facultatif)', message));
+
+    const controler = () => {
+      if (!cases.some(c => c.checked)) return 'Cochez au moins un personnage.';
+      if (type.value === 'libre' && !analyserFormule(formule.value)?.des.length) {
+        return 'Formule de dés non reconnue. Exemples : 1d20, 2d6+3.';
+      }
+      // validity : un champ numérique mal rempli a une valeur vide
+      if (!cDd.hidden && !dd.validity.valid) return 'Le DD doit être un nombre entier de 1 à 99.';
+      return null;
+    };
+
+    envoyer = async () => {
+      const refus = controler();
+      if (refus) { setStatut(refus, true); return; }
+      const numero = ouverture;
+      btnEnvoyer.disabled = true;
+      setStatut('Envoi…');
+      try {
+        if (type.value === 'initiative' && avisCombat.hidden) {
+          // Un combat a pu commencer depuis l'ouverture de la fenêtre
+          await actualiserCombat();
+          majChamps();
+          if (!avisCombat.hidden) {
+            setStatut('Un combat vient de commencer : lisez l\'avertissement, puis renvoyez si vous voulez le remplacer.', true);
+            avisCombat.scrollIntoView({ block: 'center' });
+            return;
+          }
         }
-        // validity : un champ numérique mal rempli a une valeur vide
-        if (!cDd.hidden && !dd.validity.valid) return 'Le DD doit être un nombre entier de 1 à 99.';
-        return null;
-      },
+        await addDemandesJets(cases.filter(c => c.checked).map(c => c.value), lireDemande());
+        if (type.value === 'initiative') await actualiserCombat().catch(() => {});
+        await rafraichir();
+        if (numero !== ouverture) return;
+        setStatut('Demande envoyée.');
+        cases.forEach(c => { c.checked = false; });
+        message.value = '';
+        majChamps();
+        montrerResultats();
+      } catch (err) {
+        if (numero === ouverture) setStatut('Envoi impossible : ' + err.message, true);
+      } finally {
+        if (numero === ouverture) btnEnvoyer.disabled = false;
+      }
+    };
+
+    const lireDemande = () => ({
+      type_jet: type.value,
+      ...{
+        competence:      () => ({ cle: comp.value, libelle: COMP_LABELS[comp.value] }),
+        sauvegarde:      () => ({ cle: stat.value, libelle: 'Sauvegarde : ' + STAT_LABELS[stat.value] }),
+        caracteristique: () => ({ cle: stat.value, libelle: STAT_LABELS[stat.value] }),
+        initiative:      () => ({ cle: null, libelle: 'Initiative' }),
+        libre:           () => {
+          const cle = formule.value.replace(/\s+/g, '').toLowerCase();
+          return { cle, libelle: intitule.value.trim() || 'Jet de ' + cle };
+        },
+      }[type.value](),
+      message: message.value.trim() || null,
+      dd: cDd.hidden || !dd.value ? null : Number(dd.value),
+      dd_visible: !oDdVisible.hidden && ddVisible.checked,
+      secret: secret.checked,
     });
-    if (!ok) return;
+  }
 
-    const jet = {
-      competence:      () => ({ cle: comp.value, libelle: COMP_LABELS[comp.value] }),
-      sauvegarde:      () => ({ cle: stat.value, libelle: 'Sauvegarde : ' + STAT_LABELS[stat.value] }),
-      caracteristique: () => ({ cle: stat.value, libelle: STAT_LABELS[stat.value] }),
-      initiative:      () => ({ cle: null, libelle: 'Initiative' }),
-      libre:           () => {
-        const cle = formule.value.replace(/\s+/g, '').toLowerCase();
-        return { cle, libelle: intitule.value.trim() || 'Jet de ' + cle };
-      },
-    }[type.value]();
-    const ids = cases.filter(c => c.checked).map(c => c.value);
-
-    bouton.disabled = true;
-    setStatut('Envoi…');
-    try {
-      await addDemandesJets(ids, {
-        type_jet: type.value, ...jet, message: message.value.trim() || null,
-        dd: cDd.hidden || !dd.value ? null : Number(dd.value),
-        dd_visible: !oDdVisible.hidden && ddVisible.checked,
-        secret: secret.checked,
-      });
-      setStatut('Demande envoyée.');
-      await rafraichir();
-    } catch (err) {
-      setStatut('Envoi impossible : ' + err.message, true);
-    } finally {
-      bouton.disabled = false;
-    }
-  });
-
-  function rendre(demandes) {
+  function rendre() {
     const groupes = new Map();
     demandes.forEach(d => {
       if (!groupes.has(d.groupe_id)) groupes.set(d.groupe_id, []);
@@ -182,12 +286,58 @@ export function initDemandesMJ({ bouton, conteneur, statut, modale, lirePersonna
 
   async function rafraichir() {
     try {
-      rendre(await getDemandesRecentes());
+      demandes = await getDemandesRecentes();
     } catch (err) {
       conteneur.replaceChildren(el('p', { className: 'error-msg',
         textContent: 'Demandes de jet indisponibles : ' + err.message }));
+      return;
     }
+    lues = true;
+    rendre();
+    // Premier passage dans ce navigateur : les résultats déjà là ne sont pas nouveaux
+    if (!lireIds(CLE_VUS) || (!overlay.hidden && !document.hidden)) marquerVus();
+    else majCompteur();
+    surChangement();
   }
 
-  ecouterDemandesJets('mj', rafraichir);
+  // ── Compteur de nouveaux résultats ──
+  function nbNouveaux() {
+    const vus = lireIds(CLE_VUS);
+    return vus ? faites().filter(d => !vus.has(d.id)).length : 0;
+  }
+  function majCompteur() {
+    const n = nbNouveaux();
+    compteur.textContent = n || '';
+    compteur.hidden = !n;
+    const titre = 'Demander un jet' + (n ? ` (${n} nouveau${n > 1 ? 'x' : ''} résultat${n > 1 ? 's' : ''})` : '');
+    bouton.title = titre;
+    bouton.setAttribute('aria-label', titre);
+  }
+  function marquerVus() {
+    if (!lues) return;
+    ecrireIds(CLE_VUS, faites().map(d => d.id));
+    majCompteur();
+  }
+  // Vus ou retirés du journal dans un autre onglet
+  window.addEventListener('storage', e => {
+    if (e.key === CLE_VUS) majCompteur();
+    if (e.key === CLE_RETIRES) surChangement();
+  });
+
+  // ── Résultats des joueurs dans le journal du MJ ──
+  const journal = {
+    lire() {
+      const retires = lireIds(CLE_RETIRES);
+      return faites().filter(d => !retires?.has(d.id)).map(d => ({
+        id: 'demande-' + d.id,
+        t: Date.parse(d.repondu_at ?? d.created_at),
+        label: `${d.personnage?.nom || '(sans nom)'} : ${d.libelle}${d.secret ? ' (secret)' : ''}`,
+        detail: [d.detail, d.reussite == null ? null : d.reussite ? 'Réussite' : 'Échec'].filter(Boolean).join(' · '),
+        total: d.resultat,
+      }));
+    },
+    vider: () => { if (lues) ecrireIds(CLE_RETIRES, faites().map(d => d.id)); },
+  };
+
+  return { ouvrir, journal, demarrer: () => ecouterDemandesJets('mj', rafraichir) };
 }

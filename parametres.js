@@ -1,4 +1,4 @@
-import { requireAuth, logout, updatePassword } from './auth.js';
+import { requireAuth, isMJ, logout, updatePassword } from './auth.js';
 import { initDemandesJoueur } from './demandes-jets.js';
 import { alerteActive, reglerAlerte, volumeAlerte, reglerVolumeAlerte, alerter } from './alerte.js';
 import { THEMES, getTheme, setTheme } from './theme.js';
@@ -53,6 +53,12 @@ document.getElementById('form-mdp').addEventListener('submit', async e => {
 const ficheId = new URLSearchParams(window.location.search).get('id');
 const backLink = document.getElementById('btn-retour');
 if (backLink && ficheId) backLink.href = 'fiche.html?id=' + encodeURIComponent(ficheId);
+else if (backLink && await isMJ(user).catch(() => false)) {
+  backLink.href = 'mj.html';
+  backLink.title = 'Retour à l\'espace MJ';
+  backLink.setAttribute('aria-label', backLink.title);
+  backLink.querySelector('.btn-mode-txt').textContent = backLink.title;
+}
 
 const themeSelect = document.getElementById('param-theme');
 THEMES.forEach(({ value, label }) => {

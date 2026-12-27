@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    try {
+      var t = localStorage.getItem('eberron-theme');
+      if (t && t !== 'eberron-gold') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
+  <title>Combat — Eberron</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script type="module" src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Macondo&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="fiche.css" />
+  <link rel="stylesheet" href="mj.css" />
+</head>
+<body>
+
+<div id="mj-menu" class="fiche-topbar"></div>
+
+<main class="container mj-page">
+  <h1>Combat</h1>
+
+  <div class="mj-transfert">
+    <button type="button" class="btn-mj btn-mj-principal" id="btn-demander-init" disabled>Demander l'initiative…</button>
+  </div>
+  <div class="init-bloc">
+    <div class="init-entete" id="init-entete" hidden>
+      <span class="init-round" id="init-round" role="status"></span>
+      <button type="button" class="btn-mj" id="init-round-suivant">Round suivant</button>
+      <button type="button" class="btn-mj" id="init-fin">Fin du combat</button>
+    </div>
+    <div id="init-liste" aria-live="polite"></div>
+    <form class="init-form" id="init-form" novalidate>
+      <div class="dj-champ init-champ-nom">
+        <label for="init-nom">Monstre ou PNJ</label>
+        <input type="text" id="init-nom" name="nom" maxlength="60" placeholder="Gobelins" autocomplete="off" />
+      </div>
+      <div class="dj-champ">
+        <label for="init-bonus">Bonus au d20</label>
+        <input type="number" id="init-bonus" name="bonus" step="1" min="-20" max="50" placeholder="0" />
+      </div>
+      <div class="dj-champ">
+        <label for="init-total">Ou initiative fixe</label>
+        <input type="number" id="init-total" name="total" step="1" min="-20" max="99" />
+      </div>
+      <button type="submit" class="btn-mj">Ajouter</button>
+    </form>
+    <p class="mj-statut erreur" id="init-erreur" role="alert" hidden></p>
+  </div>
+</main>
+
+<script type="module">
+  import { initPageMJ } from './mj-menu.js';
+  import { initInitiativeMJ } from './initiative-mj.js';
+
+  const { demanderJet } = await initPageMJ();
+
+  const btnInitiative = document.getElementById('btn-demander-init');
+  btnInitiative.addEventListener('click', () => demanderJet({ type: 'initiative', tous: true }));
+  btnInitiative.disabled = false;
+
+  initInitiativeMJ({
+    conteneur: document.getElementById('init-liste'),
+    form: document.getElementById('init-form'),
+    entete: document.getElementById('init-entete'),
+    titreRound: document.getElementById('init-round'),
+    btnRound: document.getElementById('init-round-suivant'),
+    btnFin: document.getElementById('init-fin'),
+    erreur: document.getElementById('init-erreur'),
+  });
+</script>
+</body>
+</html>
