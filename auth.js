@@ -1,7 +1,7 @@
 import { supabase } from './supabase_config.js';
 
 // Pages publiques : Accueil, BD, Relations (et comptes rendus de session).
-// Pages réservées aux comptes connectés (joueurs, MJ) : Fiche, Paramètres.
+// Pages réservées aux comptes connectés (joueurs, MJ) : Fiche, Livret à imprimer, Paramètres.
 // Pages réservées au MJ : mj.html et les pages listées dans mj-menu.js.
 
 // Page à rouvrir après la connexion. Gardée en sessionStorage plutôt qu'en ?next=,

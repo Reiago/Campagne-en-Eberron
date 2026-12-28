@@ -62,7 +62,7 @@
 .btn-accueil { font-size: 16px; line-height: 1; }
 button.btn-icone { background: transparent; cursor: pointer; padding: 0; font: inherit; }
 .btn-journal { position: relative; }
-.btn-journal svg { display: block; }
+.btn-journal svg, .btn-livret svg { display: block; }
 .journal-compteur {
   position: absolute;
   top: -0.35rem;

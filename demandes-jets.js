@@ -1,7 +1,7 @@
 // Demandes de jet du MJ, côté joueur : une modale s'ouvre sur la page en cours
 // (fiche, accueil, BD…) dès que le MJ demande un jet. Le joueur lance les dés du
 // site ou saisit le résultat de ses propres dés.
-// Chargé par nav.js, fiche.js et parametres.js. Côté MJ : demandes-jets-mj.js.
+// Chargé par nav.js, fiche.js, parametres.js et livret.js. Côté MJ : demandes-jets-mj.js.
 
 import {
   getPersonnagesDuCompte, getPersonnageById, getCaracteristiques, getCompetences,
