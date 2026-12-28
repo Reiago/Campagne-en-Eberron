@@ -14,46 +14,20 @@ import {
   getRacesCatalogue, getClassesCatalogue, getCapacitesCatalogueByRace, getCapacitesCatalogueByClasse,
 } from './db.js';
 import { modificateur, bonusMaitrise, caCalculee, sommeBonusCA, bonusCompetence, perceptionPassive, pvParNiveau, sautLongueur, sautHauteur, chargeMax, bonusToucher, ddSorts, bonusAttaqueSorts, sommeEtats, bonusToucherEtats, bonusDegatsEtats, etatConcerneArme, attaqueADistance, STATS, STAT_LABELS, COMP_CARAC, normaliserNom, avantageDeCondition, TYPES_DEGATS, TYPES_ARMURE, TAGS_SPECIFIQUES, systemeDuTag } from './calculs.js';
+import {
+  PORTRAITS, UNITE_FORMATTERS, NIVEAUX_SORTS_LABELS, RECHARGEMENTS, SOURCES_SORTS, ARMES_CONCERNEES,
+  ARMURE_PAR_DEFAUT, ORIGINE_LABELS, TAUX_PC, capitaliser, fmt, fmtMetres, formatBonusDegats,
+} from './fiche-commun.js';
 import { lancerJet, lancerDe, lancerJetMort, lancerDegats, lancerJetConditionnel, journaliserJet, initJournalJets } from './des.js';
 import { initDemandesJoueur } from './demandes-jets.js';
 
 // ── Constantes ─────────────────────────────────────────────────────────────────
-// Images des protagonistes, retrouvées par le nom de la fiche (et non par son id)
-// pour fonctionner à l'identique sur les bases locale et de production.
-const PORTRAITS = [
-  { motif: /\bda mao\b/i,   fichier: 'da-mao' },
-  { motif: /\baristote\b/i, fichier: 'aristote' },
-  { motif: /\bzarn\b/i,     fichier: 'zarn' },
-  { motif: /\bbrix\b/i,     fichier: 'brix' },
-  { motif: /\bmarteau\b/i,  fichier: 'marteau' },
-  { motif: /\bfrack\b/i,    fichier: 'frack' },
-];
-// Formate une valeur numérique avec son unité, pour qu'elle reste identifiable
-// une fois affichée sans titre de champ (ex: "25 ans", "1 m 92").
-const UNITE_FORMATTERS = {
-  age: v => `${v} ans`,
-  poids_kg: v => `${v} kg`,
-  taille_cm: v => {
-    if (v < 100) return `${v} cm`;
-    return `${Math.floor(v / 100)} m ${v % 100}`;
-  },
-};
 const ALIGNEMENTS = [
   'Loyal Bon', 'Neutre Bon', 'Chaotique Bon',
   'Loyal Neutre', 'Vrai Neutre', 'Chaotique Neutre',
   'Loyal Mauvais', 'Neutre Mauvais', 'Chaotique Mauvais',
 ];
-const NIVEAUX_SORTS_LABELS = { 0: 'Sorts mineurs' };
-for (let i = 1; i <= 9; i++) NIVEAUX_SORTS_LABELS[i] = 'Niveau ' + i;
-const RECHARGEMENTS = { court: 'Repos court', long: 'Repos long', aube: "À l'aube", jamais: 'Jamais' };
 const ACTIONS_REQUISES = ['Action', 'Action bonus', 'Réaction', 'Libre'];
-const SOURCES_SORTS = { classe: 'Classe', marque: 'Marque', race: 'Race', objet: 'Objet', don: 'Don' };
-const ARMES_CONCERNEES = { toutes: 'Toutes les armes', force: 'Armes de Force', dexterite: 'Armes de Dextérité' };
-const ARMURE_PAR_DEFAUT = { armure_type: 'legere', armure_ca: 11 };
-const ORIGINE_LABELS = { perso: 'Perso', race: 'Race', classe: 'Classe', marque: 'Marque', don: 'Don', objet: 'Objet' };
-// Taux de conversion en pièces de cuivre (PC), utilisés pour la valeur des
-// objets et le résumé de monnaie (objets tagués "Monnaie").
-const TAUX_PC = { pp: 1000, po: 100, pe: 50, pa: 10, pc: 1 };
 // Tri & filtres de l'inventaire (état local, non persisté en DB).
 let equipementSortKey = 'nom-asc';
 let equipementFilterTagIds = new Set();
@@ -66,11 +40,6 @@ const COMPARATEURS_EQUIPEMENT = {
   'poids-asc': (a, b) => (a.poids ?? 0) - (b.poids ?? 0),
   'poids-desc': (a, b) => (b.poids ?? 0) - (a.poids ?? 0),
 };
-
-// Capitalise la première lettre pour l'affichage.
-function capitaliser(str) {
-  return str ? str.charAt(0).toUpperCase() + str.slice(1) : str;
-}
 
 // ── État ───────────────────────────────────────────────────────────────────────
 let perso = null, carac = null, competences = [], armes = [], equipement = [];
@@ -147,6 +116,8 @@ const ficheId = params.get('id');
 
 const gearLink = document.querySelector('.btn-gear');
 if (gearLink && ficheId) gearLink.href = 'parametres.html?id=' + encodeURIComponent(ficheId);
+const livretLink = document.querySelector('.btn-livret');
+if (livretLink && ficheId) livretLink.href = 'livret.html?id=' + encodeURIComponent(ficheId);
 
 const SANS_PERSONNAGE = 'Aucun personnage associé à ce compte.';
 try {
@@ -843,11 +814,6 @@ function remplirDeplacements() {
   });
 
   recalculerDeplacements();
-}
-
-// Distance en mètres, format français : 16,5 m ; 8,25 m ; 9 m
-function fmtMetres(v) {
-  return Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' m';
 }
 
 function recalculerVitesses() {
@@ -3665,11 +3631,6 @@ function remplirEtats() {
 }
 
 // « +2 », « +1d6 », « 1d6+2 » → « +2 », « +1d6 », « +1d6+2 »
-function formatBonusDegats(formule) {
-  const f = String(formule ?? '').replace(/\s+/g, '');
-  return /^[+-]/.test(f) ? f : '+' + f;
-}
-
 // « +1,5 m (Changement) + 3 m (Élan) » pour un champ chiffré des états actifs.
 function detailEtatsChamp(champ, formatter) {
   return etats
@@ -5000,10 +4961,6 @@ function recalculerPerceptionPassive() {
 }
 
 // ── Utilitaires ────────────────────────────────────────────────────────────────
-function fmt(n) {
-  return n >= 0 ? '+' + n : String(n);
-}
-
 // Compte sans personnage : ce n'est pas une erreur, on explique la situation.
 function afficherSansPersonnage(estMJ) {
   const main = document.getElementById('fiche-main');
